@@ -15,17 +15,21 @@ export function pickShow({ rows, cases }) {
   return { item, from, to, past: rows.filter(row => row.time < from), rows: rows.filter(row => row.time >= from && row.time <= to) };
 }
 
-/** onTime(время в показе) зовём каждый кадр, onRow(перевод), когда он пришёл, onEnd в конце. */
-export function playShow({ from, to, rows }, { onTime, onRow, onEnd, clock = window, speed = SPEED }) {
-  let frame = 0, next = 0, last = null, now = from;
-  const tick = stamp => {
-    now += Math.min(250, stamp - (last ?? stamp)) * speed; // если окно подвисло, показ не перескакивает через переводы
-    last = stamp;
-    while (next < rows.length && rows[next].time <= now) onRow(rows[next++]);
-    onTime(Math.min(now, to));
-    if (now >= to) return onEnd();
-    frame = clock.requestAnimationFrame(tick);
-  };
-  frame = clock.requestAnimationFrame(tick);
-  return () => clock.cancelAnimationFrame(frame);
+/** Часы показа. Их толкает окошко пса: step(сколько миллисекунд прошло). */
+export class ShowClock {
+  paused = false;
+  #next = 0;
+
+  /** onRow(перевод), когда он пришёл; onTime(время, какая часть показа прошла); onEnd в конце. */
+  constructor({ from, to, rows }, { onRow, onTime, onEnd }, speed = SPEED) {
+    Object.assign(this, { from, to, rows, onRow, onTime, onEnd, speed, now: from });
+  }
+
+  step(ms) {
+    if (this.paused || this.now >= this.to) return;
+    this.now = Math.min(this.to, this.now + Math.min(250, ms) * this.speed); // окно подвисло: показ не перескакивает вперёд
+    while (this.#next < this.rows.length && this.rows[this.#next].time <= this.now) this.onRow(this.rows[this.#next++]);
+    this.onTime(this.now, (this.now - this.from) / (this.to - this.from));
+    if (this.now >= this.to) this.onEnd();
+  }
 }

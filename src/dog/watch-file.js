@@ -6,11 +6,15 @@ const PAUSE = 3000;
 /** Chrome и Edge дают ручку файла, по ней видно изменения. В других браузерах файл читается только один раз. */
 export const canWatch = () => 'showOpenFilePicker' in window;
 
+/** Человек выбирает файл. null, если передумал. */
 export async function pickFile() {
   try {
     const [handle] = await window.showOpenFilePicker({ types: [{ description: 'Таблица с переводами', accept: { 'text/csv': ['.csv'] } }] });
     return handle;
-  } catch { return null; } // человек передумал
+  } catch (problem) {
+    if (problem.name === 'AbortError') return null;
+    throw problem;
+  }
 }
 
 /**

@@ -33,11 +33,44 @@ export function standing(phase = 0, speed = 0, tail = 0, ear = 0) {
   </g>`;
 }
 
+const TAIL = `<path d="M-44-5C-60-3-60 6-42 4C-28 2-18 4-10 1" fill="none" stroke="${COAT}" stroke-width="4.500" stroke-linecap="round"/>`;
+const PAWS = `<path d="M-26-7H-1C5-7 5 0-1 0H-28Z" fill="${TAN}"/><path d="M18-9C32-10 52-9 70-8C78-7 78 0 70 0H16Z" fill="${TAN}"/>`;
+const HAUNCH = `<path d="M-46-3C-50-17-40-28-27-28C-14-28-8-18-10-8C-10-3-14 0-19 0H-43Z" fill="${DARK}"/>`;
+
+/** Лает. open от 0 до 1: насколько открыта пасть; tail: на сколько градусов поднят хвост. */
+export function barking(open = 1, tail = 0) {
+  return `${leg(FRONT, 27, -62, -9, 5, true)}${leg(BACK, -31, -61, 7, -6, true)}
+    <path d="M-38-71C-46-78-55-88-57-98C-58-107-50-110-47-103" transform="rotate(${tail.toFixed(1)} -38 -71)" fill="none" stroke="${COAT}" stroke-width="4.200" stroke-linecap="round"/>
+    <path d="M-39-70C-34-79-23-85-12-84C-2-83 10-82 20-84C30-87 40-82 44-74C44-66 41-60 36-55C30-46 20-43 11-47C3-53-6-61-16-62C-25-62-34-61-40-65Z" fill="${COAT}"/>
+    <path d="M45-76C44-69 42-62 36-55C31-48 24-45 17-45C27-51 35-61 39-75Z" fill="${TAN}"/>
+    <g transform="rotate(${(-4 - open * 13).toFixed(1)} 32 -76)">
+      <g transform="rotate(${(open * 15).toFixed(1)} 58 -95)"><path d="M58-99H86L84-91H60Z" fill="#6e3022"/><path d="M53-96C66-95.500 76-94.500 86-91.500C89-90.500 88-87.700 84.500-87.800C74-87.500 64-87.500 52-85Z" fill="${TAN}"/></g>
+      <path d="M12-81C28-87 37-99 45-111C48-117 56-117 62-112C73-109 85-104 95-100C98.500-98.500 97-95.300 92-95.500C82-95.500 74-97 67-97.500C60-95 54-91 50-84C47-76 43-66 38-58C26-60 14-70 12-81Z" fill="${COAT}"/>
+      <path d="M66-111C75-108 86-103 95-100C98.500-98.500 97-95.300 92-95.500C82-95.500 74-97 66-97.500C70-101 71-106 66-111Z" fill="${TAN}"/>
+      <path d="M33-96L53-88L49.500-80L29-90Z" fill="var(--collar)"/>
+      <circle cx="62.500" cy="-107" r="1.900" fill="var(--eye)"/><circle cx="95" cy="-98.500" r="2.500" fill="var(--eye)"/>
+      <g transform="translate(49 -113) rotate(16)"><path d="M2-3C-6 0-14 12-16 27C-14 35-7 34-4 26C0 16 8 9 9 1Z" fill="${DARK}"/></g>
+    </g>
+    ${leg(BACK, -27, -66, -3, 2, false)}${leg(FRONT, 24, -62, 2, 0, false)}`;
+}
+
+/** Лежит с поднятой головой: слушает и ждёт. */
+export function resting(breath = 0, ear = 0) {
+  return `${TAIL}
+    <g transform="scale(1 ${(1 + breath * 0.012).toFixed(3)})">
+      <path d="M-48-4C-53-20-43-34-26-35C-10-36 4-34 13-39C24-45 33-55 40-65C43-71 51-71 57-66C68-63 80-58 90-54C94-52 92-48 86-48C76-47 65-48 57-49C51-48 47-41 46-33C46-22 46-11 43 0H-44Z" fill="${COAT}"/>${HAUNCH}
+      <path d="M46-33C46-24 46-14 44-6L33-8C38-16 41-24 41.500-33Z" fill="${TAN}"/>
+      <path d="M61-65C70-62 81-57 90-54C94-52 92-48 86-48C77-47 68-48 60-49.500C65-54 66-60 61-65Z" fill="${TAN}"/>
+      <path d="M29.500-52L48.500-43L46-35.500L25.500-46.500Z" fill="var(--collar)"/>
+      <circle cx="57.500" cy="-60.500" r="1.900" fill="var(--eye)"/><circle cx="90" cy="-52.500" r="2.500" fill="var(--eye)"/>
+      <g transform="translate(44 -67) rotate(${ear.toFixed(1)})"><path d="M2-3C-6 0-14 12-16 27C-14 35-7 34-4 26C0 16 8 9 9 1Z" fill="${DARK}"/></g>
+    </g>${PAWS}`;
+}
+
 /** Пёс спит. breath от −1 до 1: вдох и выдох. */
 export function lying(breath = 0) {
-  return `<path d="M-44-5C-60-3-60 6-42 4C-28 2-18 4-10 1" fill="none" stroke="${COAT}" stroke-width="4.500" stroke-linecap="round"/>
-    <g transform="scale(1 ${(1 + breath * 0.025).toFixed(3)})"><path d="M-48-4C-53-20-43-35-26-36C-8-37 8-33 22-31C34-29 42-22 43-13L42 0H-44Z" fill="${COAT}"/><path d="M-46-3C-50-17-40-28-27-28C-14-28-8-18-10-8C-10-3-14 0-19 0H-43Z" fill="${DARK}"/></g>
-    <path d="M-26-7H-1C5-7 5 0-1 0H-28Z" fill="${TAN}"/><path d="M18-9C32-10 52-9 70-8C78-7 78 0 70 0H16Z" fill="${TAN}"/>
+  return `${TAIL}
+    <g transform="scale(1 ${(1 + breath * 0.025).toFixed(3)})"><path d="M-48-4C-53-20-43-35-26-36C-8-37 8-33 22-31C34-29 42-22 43-13L42 0H-44Z" fill="${COAT}"/>${HAUNCH}</g>${PAWS}
     <path d="M33-27L46-20L43-9L31-13Z" fill="var(--collar)"/>
     <path d="M41-23C43-32 56-33 63-28C72-24 83-20 90-15C94-12 92-8 87-8C73-7 57-7 48-9C41-11 40-17 41-23Z" fill="${COAT}"/>
     <path d="M67-26C75-23 84-19 90-15C94-12 92-8 87-8C76-7 66-8 60-10C65-14 68-20 67-26Z" fill="${TAN}"/>

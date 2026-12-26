@@ -20,7 +20,7 @@ export async function lookAtWindow(names, { onSee, onEnd, clock = window }) {
   }
 
   const eyes = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
-  const video = Object.assign(document.createElement('video'), { srcObject: stream, muted: true });
+  const video = Object.assign(clock.document.createElement('video'), { srcObject: stream, muted: true });
   let timer = 0, over = false, last = null;
   const stop = reason => {
     if (over) return;

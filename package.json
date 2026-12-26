@@ -11,6 +11,7 @@
     "results": "node tools/results.mjs",
     "check": "node tools/check.mjs",
     "limits": "node tools/limits.mjs",
+    "live": "node tools/live.mjs",
     "offline": "node tools/offline.mjs"
   },
   "dependencies": {}

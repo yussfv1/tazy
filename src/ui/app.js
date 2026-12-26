@@ -3,8 +3,8 @@
 import { analyze } from '../core/analyze.js';
 import { decodeFile, readTransactions } from '../core/csv.js';
 
-export const TABS = ['data', 'risks', 'graph', 'check', 'rules'];
-const FREE = ['data', 'check', 'rules']; // эти экраны работают и без файла
+export const TABS = ['data', 'risks', 'graph', 'dog', 'check', 'rules'];
+const FREE = ['data', 'dog', 'check', 'rules']; // эти экраны работают и без файла
 
 export const app = {
   tab: 'data',
@@ -20,12 +20,18 @@ export const app = {
   marked: new Set(),   // что человек отметил для проверки: «case:3», «row:T000743», «account:ACC0162»
 };
 
-let draw = () => {};
+let draw = () => {}, opened = () => {};
+let fresh = null; // строки, которые дописали в файл, а на экранах их ещё нет
 export const onChange = callback => { draw = callback; };
+/** Отметку поставили из окошка пса: обновляем экран, если на нём её видно. */
+export const redraw = () => { if (app.tab !== 'dog') draw(); };
+/** Открыли другой файл или всё забыли. */
+export const onOpen = callback => { opened = callback; };
 
 /** Открыть экран и, если нужно, поменять выбор: go('graph', { focus: { type: 'case', id: 3 } }) */
 export function go(tab, changes = {}) {
   Object.assign(app, changes, { tab });
+  applyRows();
   history.pushState({ tab, selected: app.selected, focus: app.focus }, '', `#${tab}`);
   draw();
 }
@@ -36,13 +42,15 @@ export const select = (type, id) => go(app.tab, { selected: { type, id } });
 export function openFromAddress(state) {
   const tab = state?.tab ?? location.hash.slice(1);
   app.tab = (app.result ? TABS : FREE).includes(tab) ? tab : 'data';
-  app.selected = state?.selected ?? null;
-  app.focus = state?.focus ?? null;
+  const alive = target => (target && (!target.id || find(target)) ? target : null); // дело могло исчезнуть, если файл уже другой
+  app.selected = app.result ? alive(state?.selected) : null;
+  app.focus = app.result ? alive(state?.focus) : null;
   draw();
 }
 
-export const openFile = async (file, handle = null) => openText(decodeFile(await file.arrayBuffer()), file.name, handle);
-export const openHandle = async handle => openFile(await handle.getFile(), handle);
+/** tab: на каком экране остаться после открытия. */
+export const openFile = async (file, handle = null, tab = 'data') => openText(decodeFile(await file.arrayBuffer()), file.name, handle, tab);
+export const openHandle = async (handle, tab) => openFile(await handle.getFile(), handle, tab);
 
 export async function openExample() {
   const answer = await fetch('data/transactions.csv');
@@ -50,23 +58,67 @@ export async function openExample() {
   return openText(decodeFile(await answer.arrayBuffer()), 'transactions.csv');
 }
 
-export async function openText(text, name, handle = null) {
+export async function openText(text, name, handle = null, tab = 'data') {
   app.busy = true;
   draw();
   await new Promise(done => setTimeout(done, 30)); // даём экрану показать «Читаю», потом считаем
   try {
     const { rows, problems, problemCount, error } = readTransactions(text);
     if (error) return showError(error, name, problems);
-    openRows(rows, name, { problems, problemCount, handle });
+    openRows(rows, name, { problems, problemCount, handle, tab });
   } catch (problem) {
     console.error(problem);
     showError('Внутри приложения что-то сломалось на этом файле. Прежние данные на месте.', name);
   }
 }
 
-export function openRows(rows, name, { problems = [], problemCount = 0, handle = null } = {}) {
+export function openRows(rows, name, { problems = [], problemCount = 0, handle = null, tab = 'data' } = {}) {
+  fresh = null;
   Object.assign(app, { file: name, handle, result: analyze(rows), problems, problemCount, error: null, busy: false, marked: new Set() });
-  go('data', { selected: null, focus: null });
+  opened();
+  go(tab, { selected: null, focus: null });
+}
+
+/** «Пёс, забудь всё»: как будто файл не открывали. */
+export function forgetFile() {
+  fresh = null;
+  Object.assign(app, { file: null, handle: null, result: null, problems: [], problemCount: 0, error: null, marked: new Set() });
+  opened();
+  go(app.tab, { selected: null, focus: null });
+}
+
+/** В файл дописали строки. Если человек сейчас работает с экраном, не дёргаем его: пересчитаем при следующем нажатии. */
+export function updateRows(rows) {
+  fresh = rows;
+  if (!document.hidden && app.tab !== 'dog') return;
+  applyRows();
+  draw();
+}
+
+/** После пересчёта номера дел сдвигаются, поэтому выбор и отметки человека переносим на те же самые дела. */
+export function applyRows() {
+  if (!fresh) return;
+  const old = app.result, now = analyze(fresh);
+  fresh = null;
+  const has = ({ rows }, { id }) => rows.some(row => row.id === id);
+  const move = target => {
+    if (target?.type === 'case') {
+      const { kind, rows: [first] } = old.cases.find(item => item.number === target.id);
+      const same = now.cases.find(item => item.kind === kind && has(item, first)) ?? now.cases.find(item => has(item, first));
+      return same ? { type: 'case', id: same.number } : null;
+    }
+    if (target?.type === 'group') {
+      const { shared } = old.groups.find(group => group.number === target.id);
+      const same = now.groups.find(group => group.shared.some(({ id }) => id === shared[0].id));
+      return same ? { type: 'group', id: same.number } : null;
+    }
+    return target;
+  };
+  const marks = [...app.marked].map(key => { const [type, id] = key.split(':'); return move({ type, id: type === 'case' || type === 'group' ? Number(id) : id }); });
+  Object.assign(app, {
+    result: now, selected: app.selected?.id ? move(app.selected) : app.selected, focus: move(app.focus),
+    marked: new Set(marks.filter(Boolean).map(({ type, id }) => `${type}:${id}`)),
+  });
 }
 
 /** Плохой файл не ломает приложение: показываем причину, а прежние данные остаются. */
@@ -84,8 +136,11 @@ export function find({ type, id }) {
 
 export const isMarked = (type, id) => app.marked.has(`${type}:${id}`);
 
+export function setMark(type, id, on) {
+  if (on) app.marked.add(`${type}:${id}`); else app.marked.delete(`${type}:${id}`);
+}
+
 export function toggleMark(type, id) {
-  const key = `${type}:${id}`;
-  if (!app.marked.delete(key)) app.marked.add(key);
+  setMark(type, id, !isMarked(type, id));
   draw();
 }

@@ -1,9 +1,11 @@
 // Начало приложения: шапка, переключение экранов, перетаскивание файла.
 import { app, go, onChange, openFile, openFromAddress, openHandle } from './ui/app.js';
+import { onPost, waitingAlarms } from './ui/post.js';
 import { dataScreen } from './ui/data-screen.js';
 import { risksScreen } from './ui/risks-screen.js';
 import { graphScreen } from './ui/graph-screen.js';
 import { checkScreen } from './ui/check-screen.js';
+import { dogScreen, refreshDogScreen } from './ui/dog-screen.js';
 import { rulesScreen } from './ui/rules-screen.js';
 import { installButton, prepareInstall } from './ui/install.js';
 import { el, fill } from './ui/dom.js';
@@ -13,6 +15,7 @@ const SCREENS = {
   data: { title: 'Данные', draw: dataScreen },
   risks: { title: 'Риски', draw: risksScreen, needsFile: true },
   graph: { title: 'Граф', draw: graphScreen, needsFile: true },
+  dog: { title: 'Пёс', draw: dogScreen },
   check: { title: 'Проверка', draw: checkScreen },
   rules: { title: 'Как считает', draw: rulesScreen },
 };
@@ -31,7 +34,8 @@ function open(tab) {
 function drawTabs() {
   fill(tabs, Object.entries(SCREENS).map(([id, { title, needsFile }]) => {
     if (needsFile && !app.result) return el('span', { title: 'Сначала откройте файл' }, title);
-    return el('a', { href: `#${id}`, 'aria-current': app.tab === id ? 'page' : null, onclick: open(id) }, title);
+    const alarms = id === 'dog' && waitingAlarms();
+    return el('a', { href: `#${id}`, 'aria-current': app.tab === id ? 'page' : null, onclick: open(id) }, title, alarms > 0 && el('span.alarms', { title: 'Тревоги ждут решения' }, String(alarms)));
   }));
 }
 
@@ -47,6 +51,11 @@ onChange(() => {
   if (shown !== app.tab) window.scrollTo(0, 0);
   else if (fromList) main.querySelector('.list [aria-current]')?.focus({ preventScroll: true });
   shown = app.tab;
+});
+
+onPost(() => {
+  drawTabs();
+  if (app.tab === 'dog') refreshDogScreen();
 });
 
 window.addEventListener('popstate', event => openFromAddress(event.state));

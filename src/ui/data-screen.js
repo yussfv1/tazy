@@ -2,16 +2,24 @@
 import { COLUMNS } from '../core/csv.js';
 import { money, number, period, plural, stamp } from '../core/words.js';
 import { meadow } from '../dog/meadow.js';
-import { app, go, openExample, openFile } from './app.js';
+import { canWatch, pickFile } from '../dog/watch-file.js';
+import { app, go, openExample, openFile, openHandle } from './app.js';
 import { el } from './dom.js';
 import { dataTable } from './table.js';
 
 export const dataScreen = () => (app.result ? loaded() : start());
 
-/** Кнопка выбора файла. Сам input прячем, но с клавиатуры он работает. */
-export function fileButton(title, style = 'button.main') {
-  const input = el('input', { type: 'file', accept: '.csv,text/csv', hidden: true, onchange: () => input.files[0] && openFile(input.files[0]) });
-  return el('span', null, el(style, { type: 'button', onclick: () => input.click() }, title), input);
+/** Кнопка выбора файла. Edge и Chrome открывают его так, что пёс потом сможет заметить новые строки. Остальным хватает обычного input. */
+export function fileButton(title, style = 'button.main', tab = 'data') {
+  const input = el('input', { type: 'file', accept: '.csv,text/csv', hidden: true, onchange: () => input.files[0] && openFile(input.files[0], null, tab) });
+  const choose = async () => {
+    if (!canWatch()) return input.click();
+    try {
+      const handle = await pickFile();
+      if (handle) await openHandle(handle, tab);
+    } catch { input.click(); }
+  };
+  return el('span', null, el(style, { type: 'button', onclick: choose }, title), input);
 }
 
 function start() {

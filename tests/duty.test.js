@@ -7,7 +7,9 @@ import { analyze } from '../src/core/analyze.js';
 import { nextStep, trailTo } from '../src/core/next.js';
 import { MINUTE, clock } from '../src/core/words.js';
 import { Duty } from '../src/dog/duty.js';
-import { pickShow, playShow } from '../src/dog/show.js';
+import { ShowClock, pickShow } from '../src/dog/show.js';
+import { Alarms } from '../src/dog/alarms.js';
+import { alarmText } from '../src/dog/talk.js';
 import { sniff } from '../src/dog/sniff.js';
 import { pay, usualLife } from './help.js';
 
@@ -90,11 +92,10 @@ test('показ: берём цепочку до банкомата, а прош
 
 test('показ идёт кадр за кадром и не теряет переводы, даже если окно подвисло', () => {
   const show = pickShow({ rows, cases }), came = [];
-  let queue = [], over = false, stamp = 0;
-  const clock = { requestAnimationFrame: tick => queue.push(tick), cancelAnimationFrame() {} };
-  playShow(show, { clock, onTime() {}, onRow: row => came.push(row.id), onEnd: () => { over = true; } });
-  while (queue.length && stamp < 1e6) { const [tick] = queue; queue = []; tick(stamp += 5000); }
-  assert.ok(over);
+  let over = 0;
+  const clock = new ShowClock(show, { onTime() {}, onRow: row => came.push(row.id), onEnd: () => { over++; } });
+  for (let i = 0; i < 1000; i++) clock.step(5000);
+  assert.equal(over, 1);
   assert.deepEqual(came, show.rows.map(row => row.id));
 });
 
@@ -107,4 +108,32 @@ test('вставленный текст: находим счета и опера
   assert.deepEqual(found.accounts, ['ACC0162']);
   assert.deepEqual(found.rows.map(row => row.id), ['T000743']);
   assert.deepEqual(found.strangers, ['ACC9999']);
+});
+
+test('очередь тревог: знакомый след обновляется, а чужая тревога ждёт своей очереди', () => {
+  const show = pickShow({ rows, cases }), duty = new Duty(show.past), alarms = new Alarms();
+  const [first, second] = show.item.rows;
+  alarms.add(duty.add(show.rows.filter(row => row.time <= first.time)));
+  assert.equal(alarms.current.row.id, first.id);
+  const stranger = { item: { rows: [{ id: 'чужой' }] }, trail: [] };
+  alarms.add([stranger]);
+  alarms.add(duty.add(show.rows.filter(row => row.time <= second.time)));
+  assert.equal(alarms.current.row.id, second.id);
+  assert.equal(alarms.waiting, 1);
+  const closed = alarms.close();
+  assert.equal(alarms.current, stranger);
+  alarms.reopen(closed);
+  assert.equal(alarms.current.row.id, second.id);
+});
+
+test('слова тревоги: каждый шаг цепочки пёс рассказывает по-новому, а у банкомата называет снятую сумму', () => {
+  const show = pickShow({ rows, cases }), duty = new Duty(show.past);
+  const said = show.rows.flatMap(row => duty.add([row])).map(alarm => alarmText(alarm).map(part => part.strong ?? part.wide ?? part).join('').replaceAll('\u00A0', ' '));
+  assert.deepEqual(said, [
+    'ACC0158 отправил 476 000 ₸. Раньше он таких сумм не отправлял. Если это обман, дальше их отправят около 12:16.',
+    'Через 22 минуты 98% ушли дальше, на счёт ACC0162. Деньги не задержались.',
+    '476 000 ₸ за 49 минут прошли через 2 счёта и идут дальше. Похоже на цепочку.',
+    '476 000 ₸ за 62 минуты прошли через 3 счёта и идут дальше. Похоже на цепочку.',
+    '405 600 ₸ сняли в банкомате. Весь путь занял 81 минуту, деньги прошли через 4 счёта.',
+  ]);
 });

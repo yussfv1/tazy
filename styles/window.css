@@ -1,0 +1,155 @@
+/* Окошко пса. Стоит и поверх программ, и на странице, поэтому размеры считает от себя (cqi), а не от экрана. */
+.dogbox { --sky: #d3f0f3; --drift-front: #e4f4f6; position: relative; width: 100%; height: 100%; overflow: hidden; container-type: size; background: var(--sky); color: var(--ink); outline: none; }
+.dogbox .steppe { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dogbox .inside {
+  --pad: clamp(8px, 3.3cqi, 16px); --tall: clamp(28px, min(9.4cqi, 12cqb), 40px);
+  position: absolute; inset: 0; display: grid; grid-template: auto auto minmax(0, 1fr) auto auto / minmax(0, 1fr);
+  font: clamp(13px, 4.15cqi, 17px)/1.36 var(--text); pointer-events: none;
+}
+.dogbox .strip { grid-row: 1; }
+.dogbox .say { grid-row: 2; }
+.dogbox .stage { grid-row: 3; }
+.dogbox .do { grid-row: 4; }
+.dogbox .ask { grid-row: 5; }
+.dogbox .inside > * { pointer-events: auto; }
+.dogbox .inside > :is(.stage, .say) { pointer-events: none; }
+.dogbox .say > *, .dogbox .stage > * { pointer-events: auto; }
+.dogbox [hidden] { display: none !important; }
+
+/* Степь */
+.dogbox .sun { fill: #fff6d6; }
+.dogbox .far { fill: var(--hill-far); }
+.dogbox .near { fill: var(--hill-near); }
+.dogbox .snow { fill: #fff; }
+.dogbox .drift { fill: var(--drift-front); }
+.dogbox .grass { fill: none; stroke: #b98a55; stroke-width: 1.2; stroke-linecap: round; opacity: .75; }
+.dogbox .shade { fill: #cbe5ea; }
+.dogbox .zzz { fill: var(--accent); font-family: var(--title); font-weight: 700; }
+.dogbox .bark { fill: none; stroke: var(--fox); stroke-width: 4.4; stroke-linecap: round; animation: bark 2.4s 3; }
+.dogbox .cloud-back { fill: #2c5662; }
+.dogbox .cloud-front { fill: var(--ink); }
+.dogbox .cloud.arrives { animation: cloud .4s cubic-bezier(.2, .7, .3, 1); }
+@keyframes cloud { from { transform: translateY(-110px); } }
+@keyframes bark { 0%, 14%, 28% { opacity: 1; } 7%, 21% { opacity: 0; } }
+
+/* След */
+.dogbox .band { fill: none; stroke: var(--fox); stroke-opacity: .15; stroke-linecap: round; }
+.dogbox .band.calm { stroke: var(--print); stroke-opacity: .22; }
+.dogbox .paw { fill: var(--fox); }
+.dogbox .paw.calm { fill: var(--print); }
+.dogbox .paw.next { opacity: calc(.12 + .5 * var(--fade)); animation: next 4.2s calc(var(--i) * .22s) 4 both; }
+@keyframes next { 0%, 100% { opacity: calc(.12 + .5 * var(--fade)); } 1% { opacity: 0; } 14%, 40% { opacity: 1; } }
+.dogbox .coin circle { fill: #fff; stroke: var(--ink); stroke-width: 1.8; }
+.dogbox .steppe .coin text { font-size: 12px; font-weight: 700; fill: var(--ink); }
+.dogbox[data-view=alarm] :is(.trail, .nodes) { cursor: pointer; }
+
+/* Магазин, лист и окна под снегом */
+.dogbox .path-in { fill: none; stroke: #8cc3ce; stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: .1 5.6; }
+.dogbox .path-in.hot { stroke: var(--fox); stroke-width: 2.8; }
+.dogbox .shop .wall { fill: #f3ead9; }
+.dogbox .shop .glass { fill: #bfe6ec; }
+.dogbox .shop .door { fill: var(--tan); }
+.dogbox .shop .awning { fill: var(--collar); }
+.dogbox .shop .roof { fill: #fff; stroke: var(--hill-near); stroke-width: 1.5; }
+.dogbox .paper { fill: #fff; stroke: var(--mute); stroke-width: 1.6; }
+.dogbox .cap { fill: var(--mute); }
+.dogbox .lines { fill: none; stroke: #9db4ba; stroke-width: 3; }
+.dogbox .mound { fill: #f7fcfd; stroke: #b9dde4; stroke-width: 1.6; }
+
+.dogbox .stop .body { stroke: #fff; stroke-width: 2; }
+.dogbox .stop.high .body { fill: var(--high); }
+.dogbox .stop.medium .body { fill: var(--medium); }
+.dogbox .stop.low .body { fill: var(--low); stroke: var(--low-line); stroke-width: 1.5; }
+.dogbox .stop .halo { fill: #fff; stroke: var(--ink); stroke-width: 1.7; }
+.dogbox .stop.unknown circle { fill: #fff; stroke: var(--mute); stroke-width: 1.6; stroke-dasharray: 3.4 3.4; }
+.dogbox .steppe text { font-family: var(--text); text-anchor: middle; }
+.dogbox .steppe .score { fill: var(--ink); font-family: var(--title); font-weight: 700; }
+.dogbox .stop.high .score { fill: #fff; }
+.dogbox .stop.unknown .score { fill: var(--mute); font-size: 15px; }
+.dogbox .dot { stroke: #fff; stroke-width: 1.2; }
+.dogbox .dot.high { fill: var(--high); }
+.dogbox .dot.medium { fill: var(--medium); }
+.dogbox .dot.low { fill: var(--low); stroke: var(--low-line); }
+.dogbox .steppe :is(.id, .when, .sum) { paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; font-size: 12px; fill: var(--ink); font-variant-numeric: tabular-nums; }
+.dogbox .steppe .when { fill: var(--mute); }
+.dogbox .steppe .sum { font-weight: 700; }
+.dogbox .steppe .here .id { font-weight: 700; }
+
+.dogbox .sign rect { fill: var(--accent); stroke: #fff; stroke-width: 2; }
+.dogbox .sign .post { stroke: var(--mute); stroke-width: 5; }
+.dogbox .steppe .city { fill: #fff; font-size: 13.5px; font-weight: 600; }
+.dogbox .steppe .km { paint-order: stroke; stroke: #fff; stroke-width: 5px; stroke-linejoin: round; fill: var(--ink); font: 700 17px var(--title); }
+
+/* Слова пса */
+.dogbox .say { position: relative; padding: calc(var(--pad) * .85) var(--pad) calc(var(--pad) * .5); }
+.dogbox h2 { display: flex; align-items: center; gap: 9px; font-size: 1.38em; line-height: 1.15; }
+.dogbox h2 + p { margin-top: .28em; }
+.dogbox .say p { text-wrap: pretty; }
+.dogbox .badge { flex: none; width: 2.5em; height: 1.7em; font-size: 1em; }
+.dogbox h2 .badge { width: 2em; height: 1.42em; font-size: .95em; }
+.dogbox .say p > .badge { float: left; width: 2.3em; height: 2.2em; margin: .22em .75em 0 0; font-size: 1.25em; }
+.dogbox .badge.low { box-shadow: inset 0 0 0 1.5px var(--low-line); }
+.dogbox button.link { font-size: inherit; }
+.dogbox[data-mood=alarm] .say { color: #fff; }
+.dogbox[data-mood=alarm] .say > * { animation: words .5s; }
+@keyframes words { from, 45% { opacity: 0; } }
+.dogbox[data-mood=alarm] .say button.link { color: #a5e6ee; text-decoration-color: currentColor; }
+.dogbox .close { float: right; width: 1.9em; min-height: 0; height: 1.7em; margin: -.15em -.3em 0 .4em; padding: 0; border: 0; background: none; font-size: 1.15em; line-height: 1; }
+.dogbox .close:hover { background: rgb(14 34 41 / .08); }
+
+/* Кнопки и поле. Поле всегда внизу, на одном и том же месте. */
+.dogbox .do { display: flex; gap: 8px; padding: 0 var(--pad); }
+.dogbox :is(.do, .ask) button:not(.link), .dogbox .ask input { min-height: var(--tall); height: var(--tall); padding: 0 .78em; font-size: .94em; line-height: 1; }
+.dogbox .do button { flex: 0 1 auto; white-space: nowrap; }
+.dogbox .do button.marked { background: #fff; }
+.dogbox .ask { display: flex; align-items: center; gap: 10px; padding: calc(var(--pad) * .6) var(--pad) calc(var(--pad) * .8); }
+.dogbox .ask input { flex: 1; min-width: 0; width: 0; }
+.dogbox .ask input::placeholder { color: var(--mute); opacity: 1; }
+.dogbox .ask button.link { flex: none; font-size: .87em; }
+
+/* «Показ»: полоска, из которой видно, что это не настоящее время */
+.dogbox .strip { position: relative; display: flex; align-items: center; gap: 10px; padding: 4px var(--pad) 5px; background: var(--accent); color: #fff; font-size: .87em; }
+.dogbox .strip { white-space: nowrap; }
+.dogbox .strip b { margin-left: auto; font-family: var(--title); font-size: 1.3em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.dogbox .strip button.link { color: #fff; text-decoration-color: currentColor; }
+.dogbox .strip i { position: absolute; left: 0; bottom: 0; height: 3px; background: #a5e6ee; }
+
+/* Что пёс узнал в чужом окне: только номера, остальное серые полоски */
+.dogbox .stage { position: relative; }
+.dogbox .seen { position: absolute; inset: 2px var(--pad) 4px 30%; display: flex; flex-direction: column; gap: 5px; }
+.dogbox .seen ul { flex: 0 1 auto; min-height: 0; overflow: auto; border: 1.5px solid var(--mute); border-radius: 6px; background: #fff; }
+.dogbox .seen li + li { border-top: 1px solid var(--line); }
+.dogbox .seen p { flex: none; font-size: .9em; }
+.dogbox .seen button { display: flex; align-items: center; gap: 7px; width: 100%; min-height: clamp(27px, 11.5cqb, 44px); padding: 2px 8px; border: 0; border-radius: 0; font-size: 1em; font-weight: 600; text-align: left; }
+.dogbox .bar { flex: none; height: 7px; border-radius: 2px; background: #d5dfe2; }
+.dogbox .seen .badge { width: 2.3em; height: 1.55em; margin-left: 3px; }
+
+/* Снег прячет суммы и номера от тех, кто стоит за спиной */
+.dogbox .secret { white-space: nowrap; }
+.dogbox .heap { display: none; fill: #dbeef1; }
+.dogbox[data-hide] .inside .secret { border-radius: 9px 14px 7px 11px / 11px 8px 6px 7px; background: linear-gradient(#fff 72%, #c5dfe5 72%); color: transparent; cursor: help; user-select: none; }
+.dogbox[data-hide] .inside .secret:is(:hover, :focus) { background: none; color: inherit; }
+.dogbox[data-hide] .steppe .secret { cursor: help; }
+.dogbox[data-hide] .steppe .heap { display: block; }
+.dogbox[data-hide] .steppe .secret text { opacity: 0; }
+.dogbox[data-hide] .steppe .secret:hover text { opacity: 1; }
+.dogbox[data-hide] .steppe .secret:hover .heap { opacity: 0; }
+
+/* В маленьком окошке только главное, подробности появляются, когда его растянули */
+.dogbox :is(.narrow, .wide) { display: none; }
+@container (max-width: 319px) {
+  .dogbox .roomy { display: none; }
+  .dogbox .narrow { display: inline; }
+  .dogbox:is([data-view=account], [data-view=row]) .do { display: none; }
+  .dogbox .seen { left: var(--pad); }
+  .dogbox .do { gap: 6px; }
+  .dogbox .strip:not([hidden]) ~ .do { display: none; } /* в показе важнее погоня, а путь откроется щелчком по следу */
+}
+@container (max-height: 179px) { .dogbox .do { display: none; } }
+@container (min-width: 430px) {
+  .dogbox .wide { display: inline; }
+  .dogbox .steppe :is(.id, .when) { font-size: 13.5px; }
+  .dogbox .steppe .sum { font-size: 12.8px; }
+}
+.dogbox.motionless * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .dogbox * { animation: none !important; } }

@@ -3,6 +3,7 @@ import { app, go, onChange, openFile, openFromAddress } from './ui/app.js';
 import { dataScreen } from './ui/data-screen.js';
 import { risksScreen } from './ui/risks-screen.js';
 import { graphScreen } from './ui/graph-screen.js';
+import { checkScreen } from './ui/check-screen.js';
 import { rulesScreen } from './ui/rules-screen.js';
 import { el, fill } from './ui/dom.js';
 import { standing } from './dog/drawing.js';
@@ -11,6 +12,7 @@ const SCREENS = {
   data: { title: 'Данные', draw: dataScreen },
   risks: { title: 'Риски', draw: risksScreen, needsFile: true },
   graph: { title: 'Граф', draw: graphScreen, needsFile: true },
+  check: { title: 'Проверка', draw: checkScreen },
   rules: { title: 'Как считает', draw: rulesScreen },
 };
 
@@ -39,6 +41,7 @@ onChange(() => {
   document.title = app.tab === 'data' ? 'Тазы' : `${title}, Тазы`;
   document.body.classList.toggle('busy', app.busy);
   drawTabs();
+  tabs.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   fill(main, app.busy ? el('p.busy-text', { role: 'status' }, 'Пёс читает файл…') : draw());
   if (shown !== app.tab) window.scrollTo(0, 0);
   else if (fromList) main.querySelector('.list [aria-current]')?.focus({ preventScroll: true });

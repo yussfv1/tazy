@@ -3,7 +3,8 @@
 import { analyze } from '../core/analyze.js';
 import { decodeFile, readTransactions } from '../core/csv.js';
 
-export const TABS = ['data', 'risks', 'graph', 'rules'];
+export const TABS = ['data', 'risks', 'graph', 'check', 'rules'];
+const FREE = ['data', 'check', 'rules']; // эти экраны работают и без файла
 
 export const app = {
   tab: 'data',
@@ -33,7 +34,7 @@ export const select = (type, id) => go(app.tab, { selected: { type, id } });
 
 export function openFromAddress(state) {
   const tab = state?.tab ?? location.hash.slice(1);
-  app.tab = tab === 'rules' || (app.result && TABS.includes(tab)) ? tab : 'data';
+  app.tab = (app.result ? TABS : FREE).includes(tab) ? tab : 'data';
   app.selected = state?.selected ?? null;
   app.focus = state?.focus ?? null;
   draw();

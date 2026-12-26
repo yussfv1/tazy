@@ -159,7 +159,7 @@ function withoutTail(cells) {
   return cells.slice(0, length);
 }
 
-function chooseDelimiter(line) {
+export function chooseDelimiter(line) {
   const count = mark => line.split(mark).length;
   return DELIMITERS.reduce((best, mark) => (count(mark) > count(best) ? mark : best));
 }
@@ -168,7 +168,7 @@ function chooseDelimiter(line) {
  * Режем одну строку на значения. Внутри кавычек разделитель считается обычным знаком.
  * Кавычка работает только в начале значения, а перенос строки её закрывает: одна опечатка портит одну строку, а не весь файл.
  */
-function splitLine(line, delimiter) {
+export function splitLine(line, delimiter) {
   if (!line.includes('"')) return { cells: line.split(delimiter), open: false };
   const cells = [];
   let cell = '', quoted = false;

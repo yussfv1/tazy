@@ -34,6 +34,20 @@ test('отмечены перевод и счёт, а дела нет: деся�
   assert.equal(plain(scope), 'Отмечено для проверки: 1 перевод, 2 счёта. Остальное в отчёт не вошло.');
 });
 
+test('отмечена группа: в отчёте написано, чем связаны дела, и сами дела целиком', () => {
+  const { groups: [group], cases, scope } = report(['group:2']);
+  assert.equal(plain(scope), 'Отмечено для проверки: 1 группа, 2 дела. Остальное в отчёт не вошло.');
+  assert.deepEqual(cases.map(item => item.number), [2, 7]);
+  assert.equal(plain(group.title), '2 дела вокруг счёта ACC0188');
+  assert.match(plain(group.story), /^Счёт ACC0188 встречается сразу в нескольких делах/);
+  assert.equal(group.ask, 'Проверьте эти дела вместе: возможно, за ними стоят одни и те же люди.');
+  assert.deepEqual(group.cases.map(({ title, link }) => [plain(title), link]), [['Ночная серия: 5 переводов', 'ACC0188: ночная серия'], ['Кольцо: 4 счёта', 'ACC0188: участник кольца']]);
+});
+
+test('дело отмечено и само, и вместе с группой: второй раз не печатаем', () => {
+  assert.deepEqual(report(['group:2', 'case:2', 'case:6']).cases.map(item => item.number), [2, 6, 7]);
+});
+
 test('у счёта, чей владелец мог пострадать, есть совет сначала позвонить', () => {
   const { accounts } = report(['account:ACC0158', 'account:ACC0162']);
   assert.match(accounts.find(account => account.id === 'ACC0158').advice, /мог сам пострадать/);
@@ -99,7 +113,7 @@ test('дел меньше десяти: показаны все', () => {
 });
 
 test('отчёт никого не обвиняет', () => {
-  const all = report([...result.cases.map(({ number }) => `case:${number}`), ...[...result.accounts.keys()].map(id => `account:${id}`)]);
+  const all = report([...result.cases.map(({ number }) => `case:${number}`), ...result.groups.map(({ number }) => `group:${number}`), ...[...result.accounts.keys()].map(id => `account:${id}`)]);
   assert.doesNotMatch(JSON.stringify(all), /виновен|виноват|преступник|заблокир/i);
   assert.equal(ENDING, 'Оценка показывает, куда посмотреть. Она не доказывает вину. Решение принимает человек.');
 });

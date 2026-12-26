@@ -15,13 +15,15 @@ const texts = risk => risk.reasons.map(reason => reason.text);
 const byRisk = (a, b) => b.risk.score - a.risk.score;
 
 /**
- * @param marked что человек отметил для проверки: «case:3», «row:T000743», «account:ACC0162»
+ * @param marked что человек отметил для проверки: «case:3», «group:1», «row:T000743», «account:ACC0162»
  * @param now когда собрали отчёт
  */
 export function buildReport({ result, marked, file, now = new Date() }) {
   const { summary } = result;
   const isMarked = (type, id) => marked.has(`${type}:${id}`);
-  const cases = result.cases.filter(item => isMarked('case', item.number));
+  const groups = result.groups.filter(group => isMarked('group', group.number));
+  const inGroups = new Set(groups.flatMap(group => group.cases)); // вместе с группой печатаем и все её дела
+  const cases = result.cases.filter(item => isMarked('case', item.number) || inGroups.has(item));
   const rows = result.rows.filter(row => isMarked('row', row.id)).sort(byRisk);
   const accounts = [...result.accounts.values()].filter(account => isMarked('account', account.id)).sort(byRisk);
   const nothing = !cases.length && !rows.length && !accounts.length;
@@ -38,7 +40,8 @@ export function buildReport({ result, marked, file, now = new Date() }) {
       fact(summary.cases, 'дело', 'дела', 'дел'),
       fact(summary.suspicious, 'подозрительный перевод', 'подозрительных перевода', 'подозрительных переводов'),
     ],
-    scope: nothing ? aboutTop(result.cases.length) : aboutMarked(cases, rows, accounts),
+    scope: nothing ? aboutTop(result.cases.length) : aboutMarked(groups, cases, rows, accounts),
+    groups: groups.map(describeGroup),
     cases: (nothing ? result.cases.slice(0, TOP) : cases).map(describeCase),
     transfers: rows.map(row => describeRow(row, texts(row.risk))),
     accounts: accounts.map(describeAccount),
@@ -51,14 +54,24 @@ function aboutTop(count) {
   return `Для проверки ничего не отмечено, поэтому здесь ${shown}.`;
 }
 
-function aboutMarked(cases, rows, accounts) {
+function aboutMarked(groups, cases, rows, accounts) {
   const parts = [
+    groups.length && plural(groups.length, 'группа', 'группы', 'групп'),
     cases.length && countCases(cases.length),
     rows.length && countTransfers(rows.length),
     accounts.length && plural(accounts.length, 'счёт', 'счёта', 'счетов'),
   ];
   return `Отмечено для проверки: ${parts.filter(Boolean).join(', ')}. Остальное в отчёт не вошло.`;
 }
+
+/** Чем связаны дела группы: кем был общий счёт в каждом из них. */
+const describeGroup = group => ({
+  score: group.score, title: group.title, when: group.when, story: group.story, ask: sentence(group.ask),
+  cases: group.cases.map(item => ({
+    score: item.score, title: item.title, when: item.when, amount: money(item.amount),
+    link: group.shared.filter(({ id }) => item.roles[id]).map(({ id }) => `${id}: ${item.roles[id]}`).join(', '),
+  })),
+});
 
 function describeCase(item) {
   // Оценка дела равна оценке самого подозрительного перевода в нём, поэтому объясняем её причинами этого перевода

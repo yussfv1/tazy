@@ -1,0 +1,3 @@
+City;Amount;Комментарий;Transaction_ID;Timestamp;Receiver Account;Sender Account;Channel;Sender_Account_Age_Days
+Актобе;12500;обед;T000001;2026-11-14 09:12:45;ACC0201;ACC0101;MOBILE;640
+Астана;7300;;T000002;2026-11-14 10:05:10;ACC0202;ACC0102;card;

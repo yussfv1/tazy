@@ -1,0 +1,4 @@
+transaction_id,timestamp,sender_account,receiver_account,amount,channel,city,sender_account_age_days
+T000001,2026-11-14 09:12:45,ACC0101,ACC0201,12500,mobile,<img src=x onerror=alert(1)>,640
+<b>T000002</b>,2026-11-14 10:05:10,ACC0102,<script>alert(1)</script>,7300,card,Астана,512
+T000003,2026-11-14 11:47:32,=1+1,ACC0203,49900,web,Алматы,88

@@ -8,6 +8,7 @@ import { combine, levelOf, topReasons, SUSPICIOUS } from './score.js';
 import { calmReasons } from './calm.js';
 import { describeCases } from './cases.js';
 import { scoreAccounts } from './roles.js';
+import { findGroups } from './groups.js';
 
 /** @param {object[]} rows переводы из readTransactions(), по порядку времени */
 export function analyze(rows) {
@@ -26,7 +27,7 @@ export function analyze(rows) {
 
   const cases = describeCases(report.cases);
   scoreAccounts(book, cases);
-  return { rows, accounts: book.accounts, cases, summary: summarize(rows, book, cases) };
+  return { rows, accounts: book.accounts, cases, groups: findGroups(cases), summary: summarize(rows, book, cases) };
 }
 
 function judge(row, book, notes, alibi, met) {

@@ -15,8 +15,8 @@ export const app = {
   problemCount: 0,
   error: null,         // почему файл не открылся
   busy: false,
-  selected: null,      // что показано в карточке: { type: 'case' | 'row' | 'account', id }
-  focus: null,         // вокруг чего построен граф: { type: 'case' | 'account', id }
+  selected: null,      // что показано в карточке: { type: 'case' | 'group' | 'row' | 'account', id }
+  focus: null,         // вокруг чего построен граф: { type: 'case' | 'group' | 'account', id }
   marked: new Set(),   // что человек отметил для проверки: «case:3», «row:T000743», «account:ACC0162»
 };
 
@@ -77,6 +77,7 @@ function showError(text, name, problems = []) {
 
 export function find({ type, id }) {
   if (type === 'case') return app.result.cases.find(item => item.number === id);
+  if (type === 'group') return app.result.groups.find(item => item.number === id);
   if (type === 'row') return app.result.rows.find(row => row.id === id);
   return app.result.accounts.get(id);
 }

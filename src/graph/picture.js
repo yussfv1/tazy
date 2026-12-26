@@ -26,6 +26,20 @@ export function caseGraph(result, item, neighbours = false) {
   return picture.finish(shapeOf(item));
 }
 
+/** Группа дел: общий счёт стоит в одном месте, а каждое дело пристраивается к тому, что уже нарисовано. */
+export function groupGraph(result, group) {
+  const picture = new Picture(result, group.cases), waiting = new Set(group.cases);
+  picture.add(group.shared[0].id, 0, 'main');
+  while (waiting.size) {
+    const item = [...waiting].find(({ accounts }) => accounts.some(id => picture.nodes.has(id)));
+    waiting.delete(item);
+    const layers = caseLayers(item.rows), known = [...layers.keys()].find(id => picture.nodes.has(id));
+    const shift = picture.nodes.get(known).layer - layers.get(known);
+    for (const [id, layer] of layers) if (!picture.nodes.has(id)) picture.add(id, layer + shift, 'main');
+  }
+  return { ...picture.finish('columns'), route: group.rows };
+}
+
 const shapeOf = item => (item.kind === 'ring' ? 'ring' : 'columns');
 
 /** Счёт и его соседи на один или два шага: откуда деньги пришли и куда ушли дальше. */

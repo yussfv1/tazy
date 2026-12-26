@@ -7,6 +7,7 @@ import { app, isMarked, select } from './app.js';
 import { card } from './card.js';
 import { badge } from './score.js';
 import { choice, download, el, fill } from './dom.js';
+import { reportButtons } from '../report/buttons.js';
 
 const PART = 40;
 // Выбор человека живёт, пока открыта вкладка: ушёл на граф, вернулся, а список тот же
@@ -48,7 +49,7 @@ export function risksScreen() {
   return el('section.page.risks', { class: chosen && 'has-card' },
     el('div.title-row', null,
       el('h1', null, `${plural(summary.suspicious, 'подозрительный перевод', 'подозрительных перевода', 'подозрительных переводов')} из ${number(summary.count)}`),
-      el('button', { type: 'button', onclick: () => download('results.csv', resultsCsv(app.result.rows)) }, 'Скачать results.csv')),
+      el('div.actions', null, reportButtons(), el('button', { type: 'button', onclick: () => download('results.csv', resultsCsv(app.result.rows)) }, 'Скачать results.csv'))),
     el('p.ethics', null, 'Оценка подсказывает, куда посмотреть. Она ничего не доказывает: решение принимает человек.'),
     el('div.toolbar', null, lists,
       el('input', { type: 'search', placeholder: 'Найти счёт или операцию', 'aria-label': 'Поиск', value: view.query, oninput: event => change({ query: event.target.value }) })),

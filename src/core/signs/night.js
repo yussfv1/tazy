@@ -1,6 +1,6 @@
 // Серии: много переводов разным людям за несколько минут. Ночью это особенно похоже на взломанный счёт.
 import { clock, duration, transfers } from '../words.js';
-import { between, distinct, hour } from '../ledger.js';
+import { eachWindow, hour } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
 export const isNight = time => hour(time) >= NOSE.night.from || hour(time) < NOSE.night.to;
@@ -25,28 +25,25 @@ export default {
 
 function nightSeries(rows, report) {
   const { count, period, pause, weight } = NOSE.night;
-  for (let i = 0; i < rows.length; i++) {
-    const batch = between(rows, rows[i].time - 1, rows[i].time + period);
-    if (distinct(batch, 'to') < count || report.isTaken(batch[0])) continue;
+  eachWindow(rows, period, ['to'], (start, end, receivers) => {
+    if (receivers < count) return;
     // Серия длиннее получаса: добираем хвост, пока паузы между переводами короткие
-    for (let next = i + batch.length; next < rows.length && rows[next].time - batch.at(-1).time <= pause; next++) batch.push(rows[next]);
+    while (end < rows.length && rows[end].time - rows[end - 1].time <= pause) end++;
+    const batch = rows.slice(start, end);
     report.open('night', batch);
     for (const row of batch) {
       report.note(row, 'night', weight, `Ночью за ${duration(batch.at(-1).time - batch[0].time)} со счёта ушло ${transfers(batch.length)} разным людям`);
     }
-  }
+    return end;
+  });
 }
 
 function daySeries(rows, report) {
   const { count, period, weight } = NOSE.burst;
-  const noted = new Set();
-  for (let i = 0; i < rows.length; i++) {
-    const batch = between(rows, rows[i].time - 1, rows[i].time + period);
-    if (distinct(batch, 'to') < count) continue;
-    for (const row of batch) {
-      if (noted.has(row.id)) continue;
-      noted.add(row.id);
-      report.note(row, 'burst', weight, `За ${duration(batch.at(-1).time - batch[0].time)} со счёта ушло ${transfers(batch.length)} разным людям`);
-    }
-  }
+  let noted = 0; // до этого места переводы уже получили пометку
+  eachWindow(rows, period, ['to'], (start, end, receivers) => {
+    if (receivers < count) return;
+    const text = `За ${duration(rows[end - 1].time - rows[start].time)} со счёта ушло ${transfers(end - start)} разным людям`;
+    for (noted = Math.max(noted, start); noted < end; noted++) report.note(rows[noted], 'burst', weight, text);
+  });
 }

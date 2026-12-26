@@ -53,7 +53,7 @@ export async function openText(text, name) {
   await new Promise(done => setTimeout(done, 30)); // даём экрану показать «Читаю», потом считаем
   try {
     const { rows, problems, problemCount, error } = readTransactions(text);
-    if (error) return showError(error, name);
+    if (error) return showError(error, name, problems);
     openRows(rows, name, { problems, problemCount });
   } catch (problem) {
     console.error(problem);
@@ -67,8 +67,8 @@ export function openRows(rows, name, { problems = [], problemCount = 0 } = {}) {
 }
 
 /** Плохой файл не ломает приложение: показываем причину, а прежние данные остаются. */
-function showError(text, name) {
-  Object.assign(app, { error: { text, name }, busy: false });
+function showError(text, name, problems = []) {
+  Object.assign(app, { error: { text, name, problems: problems.slice(0, 5) }, busy: false });
   go('data');
 }
 

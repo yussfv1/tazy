@@ -110,3 +110,31 @@ test('город, новый счёт и банкомат сами по себе
   study([row]);
   assert.ok(row.risk.score < 70, `вышло ${row.risk.score}`);
 });
+
+test('перевод самому себе не делает ни кольца, ни цепочки, ни дробления', () => {
+  const ring = [pay('2026-11-10 10:00', 'A', 'B', 100_000), pay('2026-11-10 10:20', 'B', 'B', 99_000), pay('2026-11-10 10:40', 'B', 'A', 98_000)];
+  assert.ok(!study(ring).kinds.includes('ring'));
+  const split = ['10:00', '10:40', '11:30'].map(time => pay(`2026-11-10 ${time}`, 'A', 'A', 49_900));
+  assert.deepEqual(study(split).kinds, []);
+  assert.ok(split.every(row => row.risk.score < 40 && row.risk.alibi === 'self'));
+});
+
+test('города понимает на казахском и латиницей, а незнакомые не путает', () => {
+  const trip = (from, to) => study([...usualLife('A', 4000), pay('2026-11-10 12:00', 'A', 'M', 4000, { city: from }), pay('2026-11-10 12:20', 'A', 'M', 4000, { city: to })]).kinds;
+  assert.deepEqual(trip('Ақтөбе', 'Қарағанды'), ['teleport']);
+  assert.deepEqual(trip('Aktobe', 'г. Алматы'), ['teleport']);
+  assert.deepEqual(trip('Ақтөбе', 'Актобе'), []);
+  assert.deepEqual(trip('constructor', 'Алматы'), []);
+});
+
+test('счёт, на который за два дня пришло 20 000 платежей, не вешает разбор', () => {
+  const minute = Date.parse('2026-11-10T08:00:00Z'), row = (i, from, to, amount) => ({ id: `B${i}`, time: minute + i * 8000, from, to, amount, channel: 'mobile', city: 'Актобе', age: 900 });
+  const income = Array.from({ length: 20_000 }, (_, i) => row(i, `P${i % 9000}`, 'BANK', 3000 + i % 7000));
+  const both = Array.from({ length: 20_000 }, (_, i) => (i % 2 ? row(i, `P${i % 9000}`, 'BANK', 100_000) : row(i, 'BANK', `Q${i % 7000}`, 99_000)));
+  for (const rows of [[...income, row(20_000, 'BANK', 'Z', 5000)], both]) {
+    const began = performance.now();
+    study(rows);
+    const spent = performance.now() - began;
+    assert.ok(spent < 1500, `разбор занял ${Math.round(spent)} мс`);
+  }
+});

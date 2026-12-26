@@ -1,5 +1,6 @@
 // Чтение файла с переводами: разделители, кавычки, проверка колонок и каждой строки.
 // Строка с ошибкой не роняет приложение: её пропускаем и показываем человеку, что в ней не так.
+import { plural } from './words.js';
 
 export const COLUMNS = [
   { key: 'transaction_id', title: 'Номер операции', example: 'T000123' },
@@ -38,49 +39,59 @@ export function readTransactions(text) {
     return fail('Это не CSV. Если таблица открыта в Excel, сохраните её как «CSV (разделители — запятые)».');
   }
 
-  const table = splitTable(clean);
-  const header = table[0].cells.map(normalizeName);
+  const lines = clean.split(/\r\n|\n|\r/);
+  const top = lines.findIndex(line => line.trim() && !/^"?sep=/i.test(line)); // «sep=;» Excel иногда пишет над шапкой
+  if (top < 0) return fail('В файле нет шапки с названиями колонок.');
+  const delimiter = chooseDelimiter(lines[top]);
+  const header = withoutTail(splitLine(lines[top], delimiter).cells).map(normalizeName);
   const missing = COLUMNS.filter(column => !header.includes(column.key));
   if (missing.length) {
     return fail(`В файле не хватает колонок: ${missing.map(column => column.key).join(', ')}.`);
   }
 
   const place = Object.fromEntries(COLUMNS.map(column => [column.key, header.indexOf(column.key)]));
-  const rows = [];
-  const problems = [];
-  const seen = new Set();
+  const rows = [], problems = [], seen = new Set();
   let problemCount = 0;
 
-  for (const { cells, line } of table.slice(1)) {
-    const value = key => (cells[place[key]] ?? '').trim();
-    const result = readRow(value, seen);
+  for (let i = top + 1; i < lines.length; i++) {
+    const { cells, open } = splitLine(lines[i], delimiter);
+    if (!cells.some(cell => cell.trim())) continue; // пустая строка или хвост «;;;;» из Excel
+    const value = key => tidy(cells[place[key]]);
+    const broken = open ? `${value('transaction_id')}: кавычка открыта, но не закрыта` : wrongLength(cells, header.length, value);
+    const result = broken ? { problem: broken } : readRow(value, seen);
     if (result.problem) {
       problemCount++;
-      if (problems.length < MAX_PROBLEMS) problems.push({ line, text: result.problem });
+      if (problems.length < MAX_PROBLEMS) problems.push({ line: i + 1, text: result.problem });
       continue;
     }
     seen.add(result.row.id);
     rows.push(result.row);
   }
 
-  if (!rows.length) return { ...fail('В файле нет ни одной строки, которую можно прочитать.'), problems, problemCount };
+  if (!rows.length) return { ...fail(problemCount ? 'Ни одну строку не получилось прочитать.' : 'В файле только названия колонок, а переводов нет.'), problems, problemCount };
   rows.sort((a, b) => a.time - b.time || (a.id < b.id ? -1 : 1));
   return { rows, problems, problemCount, error: null };
 }
 
+/** Если значений меньше или больше, чем колонок, данные сдвинулись. Такую строку молча принимать нельзя. */
+function wrongLength(cells, columns, value) {
+  const count = cells.length < columns ? cells.length : withoutTail(cells).length;
+  if (count === columns || (count < columns && cells.length >= columns)) return null;
+  const guess = count < columns ? 'похоже, она обрезана' : 'похоже, внутри значения лишний разделитель';
+  return `${value('transaction_id')}: в строке ${plural(count, 'значение', 'значения', 'значений')} вместо ${columns}, ${guess}`;
+}
+
 function readRow(value, seen) {
-  const id = value('transaction_id');
-  const from = value('sender_account');
-  const to = value('receiver_account');
-  const time = parseTime(value('timestamp'));
-  const amount = parseAmount(value('amount'));
+  const id = value('transaction_id'), from = value('sender_account'), to = value('receiver_account');
+  const when = value('timestamp'), sum = value('amount');
+  const time = parseTime(when), amount = parseAmount(sum);
   const age = Number.parseInt(value('sender_account_age_days'), 10);
 
   if (!id) return { problem: 'нет номера операции' };
   if (seen.has(id)) return { problem: `номер ${id} уже встречался выше` };
   if (!from || !to) return { problem: `${id}: не указан счёт отправителя или получателя` };
-  if (time === null) return { problem: `${id}: непонятная дата «${value('timestamp')}»` };
-  if (amount === null) return { problem: `${id}: сумма «${value('amount')}» не похожа на число` };
+  if (time === null) return { problem: `${id}: ${aboutTime(when)}` };
+  if (amount === null) return { problem: `${id}: ${aboutAmount(sum)}` };
 
   return {
     row: {
@@ -94,66 +105,83 @@ function readRow(value, seen) {
 
 /** «2026-11-14 03:12:45» или «14.11.2026 03:12» в миллисекунды. Время считаем местным, пояс не двигаем. */
 export function parseTime(text) {
-  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(text);
-  const local = /^(\d{1,2})\.(\d{1,2})\.(\d{4})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(text);
+  const clock = '[ T]+(\\d{1,2}):(\\d{2})(?::(\\d{2})(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:?\\d{2})?$';
+  const iso = new RegExp(`^(\\d{4})-(\\d{1,2})-(\\d{1,2})${clock}`).exec(text);
+  const local = iso ? null : new RegExp(`^(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})${clock}`).exec(text);
   if (!iso && !local) return null;
 
   const [year, month, day] = iso ? [iso[1], iso[2], iso[3]] : [local[3], local[2], local[1]];
   const [hour, minute, second] = (iso ?? local).slice(4, 7).map(part => Number(part ?? 0));
-  const time = Date.UTC(year, month - 1, day, hour, minute, second);
-  const check = new Date(time);
-  const real = check.getUTCMonth() === month - 1 && check.getUTCDate() === Number(day) && hour < 24 && minute < 60;
+  const time = Date.UTC(year, month - 1, day, hour, minute, second), check = new Date(time);
+  const real = check.getUTCMonth() === month - 1 && check.getUTCDate() === Number(day) && hour < 24 && minute < 60 && second < 60;
   return real ? time : null;
 }
 
-/** «49900», «49 900 ₸», «49900,50» в число. Пустое, ноль и минус не принимаем. */
+function aboutTime(text) {
+  if (!text) return 'не указана дата';
+  if (/^(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\.\d{1,2}\.\d{4})$/.test(text)) return `в дате «${text}» нет времени`;
+  return `непонятная дата «${text}», нужна такая: 2026-11-14 03:12:45`;
+}
+
+/** «49900», «49 900 ₸», «49.900», «49900,50» в число. Пустое, ноль и минус не принимаем. */
 export function parseAmount(text) {
-  let digits = text.replace(/[\s\u00A0\u202F₸]/g, '');
-  if (/^\d+,\d{1,2}$/.test(digits)) digits = digits.replace(',', '.');
-  if (!/^\d+(\.\d+)?$/.test(digits)) return null;
-  const amount = Number(digits);
-  return amount > 0 ? amount : null;
-}
-
-const normalizeName = name => name.trim().toLowerCase().replace(/\s+/g, '_');
-
-function splitTable(text) {
-  const firstLine = text.slice(0, (text.indexOf('\n') + 1 || text.length + 1) - 1);
-  const count = mark => firstLine.split(mark).length;
-  const delimiter = DELIMITERS.reduce((best, mark) => (count(mark) > count(best) ? mark : best));
-
-  // Без кавычек файл режется просто и быстро
-  if (!text.includes('"')) {
-    return text.split(/\r?\n|\r/)
-      .map((line, i) => ({ line: i + 1, cells: line.split(delimiter), empty: !line.trim() }))
-      .filter(row => !row.empty);
+  const digits = bareNumber(text);
+  // Точка или запятая через каждые три цифры разделяет тысячи: тиын бывает не больше двух цифр
+  for (const [group, point] of [['.', ','], [',', '.']]) {
+    const [whole, rest = '', extra] = digits.split(point), groups = whole.split(group);
+    const thousands = groups.length > 1 && /^[1-9]\d{0,2}$/.test(groups[0]) && groups.slice(1).every(part => /^\d{3}$/.test(part));
+    if (thousands && extra === undefined && /^\d{0,2}$/.test(rest)) return Number(`${groups.join('')}.${rest || 0}`);
   }
-  return splitQuoted(text, delimiter);
+  const plain = digits.replace(',', '.');
+  if (!/^\d+(\.\d+)?$/.test(plain) || Number(plain) <= 0) return null;
+  return Math.round(Number(plain) * 100) / 100;
 }
 
-function splitQuoted(text, delimiter) {
-  const table = [];
-  let cells = [], cell = '', quoted = false, line = 1, start = 1;
+const bareNumber = text => text.replace(/[\s\u00A0\u202F'’]|₸|тг\.?|тенге|kzt/gi, '');
 
-  const endRow = () => {
-    cells.push(cell);
-    if (cells.some(value => value.trim())) table.push({ line: start, cells });
-    cells = [];
-    cell = '';
-  };
+function aboutAmount(text) {
+  if (!text) return 'не указана сумма';
+  if (/^(-.*\d.*|0+([.,]0+)?)$/.test(bareNumber(text))) return `сумма «${text}»: нужна сумма больше нуля`;
+  return `сумма «${text}» не похожа на число`;
+}
 
-  for (let i = 0; i < text.length; i++) {
-    const char = text[i];
-    if (char === '\n') line++;
+const normalizeName = name => tidy(name).toLowerCase().replace(/\s+/g, '_');
+
+/** Значение без пробелов и случайных кавычек по краям. */
+function tidy(cell = '') {
+  const text = cell.trim();
+  return text.includes('"') ? text.replace(/^["\s]+|["\s]+$/g, '') : text;
+}
+
+function withoutTail(cells) {
+  let length = cells.length;
+  while (length && !cells[length - 1].trim()) length--;
+  return cells.slice(0, length);
+}
+
+function chooseDelimiter(line) {
+  const count = mark => line.split(mark).length;
+  return DELIMITERS.reduce((best, mark) => (count(mark) > count(best) ? mark : best));
+}
+
+/**
+ * Режем одну строку на значения. Внутри кавычек разделитель считается обычным знаком.
+ * Кавычка работает только в начале значения, а перенос строки её закрывает: одна опечатка портит одну строку, а не весь файл.
+ */
+function splitLine(line, delimiter) {
+  if (!line.includes('"')) return { cells: line.split(delimiter), open: false };
+  const cells = [];
+  let cell = '', quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i];
     if (quoted) {
       if (char !== '"') cell += char;
-      else if (text[i + 1] === '"') { cell += '"'; i++; }
-      else quoted = false;
-    } else if (char === '"') quoted = true;
-    else if (char === delimiter) { cells.push(cell); cell = ''; }
-    else if (char === '\n') { endRow(); start = line; }
-    else if (char !== '\r') cell += char;
+      else if (line[i + 1] === '"') { cell += '"'; i++; } else quoted = false;
+    } else if (char === '"' && !cell.trim()) quoted = true;
+    else if (char === delimiter) { cells.push(cell); cell = ''; } else cell += char;
   }
-  endRow();
-  return table;
+  cells.push(cell);
+  // Бывает, что в кавычки взяли всю строку целиком
+  if (cells.length === 1 && !quoted && cell.includes(delimiter)) return { cells: cell.split(delimiter), open: false };
+  return { cells, open: quoted };
 }

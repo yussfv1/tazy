@@ -11,9 +11,10 @@ export default {
 
   find(book, report, alibi) {
     const { minAmount, weight } = NOSE.ring;
+    const free = row => !alibi.has(row.id) && !report.isTaken(row);
     for (const first of book.rows) {
-      if (first.amount < minAmount || alibi.has(first.id) || report.isTaken(first)) continue;
-      const ring = closeRing(book, [first]);
+      if (first.amount < minAmount || !free(first)) continue;
+      const ring = closeRing(book, [first], free);
       if (!ring) continue;
       const time = duration(ring.at(-1).time - first.time);
       report.open('ring', ring);
@@ -25,16 +26,16 @@ export default {
 };
 
 /** Ищем продолжение пути, пока он не вернётся на первый счёт. */
-function closeRing(book, path) {
+function closeRing(book, path, free) {
   const { period, share, maxSteps } = NOSE.ring;
   const first = path[0], last = path.at(-1);
   if (last.to === first.from) return path.length >= 3 ? path : null;
-  if (path.length >= maxSteps) return null;
+  if (path.length >= maxSteps || book.get(last.to).hub) return null;
 
   const visited = new Set(path.slice(1).map(row => row.from));
   for (const next of between(book.get(last.to).out, last.time, first.time + period)) {
-    if (next.amount > last.amount || next.amount < last.amount * share || visited.has(next.to)) continue;
-    const ring = closeRing(book, [...path, next]);
+    if (next.amount > last.amount || next.amount < last.amount * share || visited.has(next.to) || !free(next)) continue;
+    const ring = closeRing(book, [...path, next], free);
     if (ring) return ring;
   }
   return null;

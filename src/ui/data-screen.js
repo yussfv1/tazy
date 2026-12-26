@@ -33,6 +33,7 @@ function errorBox() {
   return el('div.error', { role: 'alert' },
     el('strong', null, app.error.name ? `Не получилось открыть ${app.error.name}` : 'Не получилось открыть файл'),
     el('p', null, app.error.text),
+    app.error.problems.length > 0 && problemList(app.error.problems),
     el('details', null, el('summary', null, 'Какие колонки нужны'),
       el('table.columns', null, COLUMNS.map(column => el('tr', null, el('th', null, column.key), el('td', null, column.title), el('td', null, column.example))))));
 }
@@ -77,12 +78,14 @@ function loaded() {
     table.node);
 }
 
+const problemList = problems => el('ul', null, problems.map(({ line, text }) => el('li', null, `Строка ${line}: ${text}`)));
+
 const fact = (value, name) => el('div', null, el('dt', null, name), el('dd', null, value));
 
 function skipped() {
   if (!app.problemCount) return null;
   return el('details.skipped', null,
     el('summary', null, `Не прочитал ${plural(app.problemCount, 'строку', 'строки', 'строк')}, остальные в порядке`),
-    el('ul', null, app.problems.map(problem => el('li', null, `Строка ${problem.line}: ${problem.text}`))),
+    problemList(app.problems),
     app.problemCount > app.problems.length && el('p', null, `И ещё ${plural(app.problemCount - app.problems.length, 'строка', 'строки', 'строк')}.`));
 }

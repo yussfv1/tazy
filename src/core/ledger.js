@@ -2,11 +2,12 @@
 import { DAY } from './words.js';
 
 const SHOP_PAYERS = 8;
+const HUB_TRANSFERS = 150;
 
 export function buildLedger(rows) {
   const accounts = new Map();
   const open = id => {
-    if (!accounts.has(id)) accounts.set(id, { id, in: [], out: [], shop: false, sorted: null });
+    if (!accounts.has(id)) accounts.set(id, { id, in: [], out: [], shop: false, hub: false, sorted: null });
     return accounts.get(id);
   };
   for (const row of rows) {
@@ -15,7 +16,10 @@ export function buildLedger(rows) {
   }
 
   const span = rows.length ? (rows.at(-1).time - rows[0].time) / DAY : 0;
-  for (const account of accounts.values()) account.shop = looksLikeShop(account, span);
+  for (const account of accounts.values()) {
+    account.shop = looksLikeShop(account, span);
+    account.hub = looksLikeHub(account);
+  }
 
   const personal = rows.filter(row => !accounts.get(row.to).shop).map(row => row.amount).sort((a, b) => a - b);
   return { rows, accounts, typicalLarge: personal[Math.floor(personal.length * 0.75)] ?? 0, get: id => accounts.get(id) };
@@ -27,6 +31,14 @@ function looksLikeShop(account, span) {
   const payers = new Set(account.in.map(row => row.from)).size;
   const days = new Set(account.in.map(row => Math.floor(row.time / DAY))).size;
   return payers >= SHOP_PAYERS && days >= Math.max(3, Math.min(7, span * 0.2));
+}
+
+/** Касса организации: сотни переводов за день. Там нельзя сказать, что ушли те же самые деньги, которые пришли. */
+function looksLikeHub({ out }) {
+  if (out.length < HUB_TRANSFERS) return false;
+  let most = 0;
+  eachWindow(out, DAY, [], (start, end) => { most = Math.max(most, end - start); });
+  return most >= HUB_TRANSFERS;
 }
 
 /** Обычная сумма счёта без учёта самой операции (медиана остальных). null, если истории мало. */
@@ -41,10 +53,11 @@ export function usualAmount(account, row) {
 }
 
 /** Строки списка со временем в промежутке (after, until]. Список уже отсортирован по времени. */
-export function between(list, after, until) {
-  const from = lowerBound(list, after + 1, row => row.time);
-  const to = lowerBound(list, until + 1, row => row.time);
-  return list.slice(from, to);
+export const between = (list, after, until) => list.slice(...range(list, after, until));
+
+/** То же самое, но только номера: первая строка и та, что после последней. */
+export function range(list, after, until) {
+  return [lowerBound(list, after + 1, row => row.time), lowerBound(list, until + 1, row => row.time)];
 }
 
 function lowerBound(list, target, key) {
@@ -56,6 +69,38 @@ function lowerBound(list, target, key) {
   return low;
 }
 
+/**
+ * Двигаем по списку окно длиной period и для каждой операции смотрим, что было сразу после неё.
+ * visit(start, end, ...counts): в окне строки с номерами от start до end, counts это сколько в нём разных значений у каждого из keys.
+ * Если visit вернул номер, окно сразу переезжает туда. Список проходим один раз, поэтому большой файл не тормозит.
+ */
+export function eachWindow(list, period, keys, visit) {
+  const seen = keys.map(() => new Map());
+  let start = 0, end = 0;
+  while (start < list.length) {
+    for (; end < list.length && list[end].time <= list[start].time + period; end++) {
+      keys.forEach((key, k) => seen[k].set(list[end][key], (seen[k].get(list[end][key]) ?? 0) + 1));
+    }
+    const next = visit(start, end, ...seen.map(map => map.size)) ?? start + 1;
+    for (; start < next; start++) {
+      if (start >= end) continue;
+      keys.forEach((key, k) => {
+        const value = list[start][key], left = seen[k].get(value) - 1;
+        if (left) seen[k].set(value, left); else seen[k].delete(value);
+      });
+    }
+    end = Math.max(end, start);
+  }
+}
+
+/** Быстрая сумма любого куска списка: sums(list)(from, to). */
+export function sums(list) {
+  const upTo = new Float64Array(list.length + 1);
+  list.forEach((row, i) => { upTo[i + 1] = upTo[i] + row.amount; });
+  return (from, to) => upTo[to] - upTo[from];
+}
+
 export const total = rows => rows.reduce((sum, row) => sum + row.amount, 0);
 export const distinct = (rows, key) => new Set(rows.map(row => row[key])).size;
+export const highest = (rows, value) => rows.reduce((best, row) => Math.max(best, value(row)), 0);
 export const hour = time => new Date(time).getUTCHours();

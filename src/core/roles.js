@@ -1,7 +1,7 @@
 // Риск счёта. Он зависит от роли в деле: тот, кто первым отправил деньги, скорее всего пострадавший,
 // а не мошенник. Поэтому у начала следа риск средний и совет «спросить владельца», а не высокий.
 import { clock, duration, money, people, transfers } from './words.js';
-import { distinct, total } from './ledger.js';
+import { distinct, highest, total } from './ledger.js';
 import { combine, levelOf, topReasons } from './score.js';
 
 const ROLES = {
@@ -99,7 +99,7 @@ function commonAccount(rows) {
 /** У счёта без дел оценка идёт от его самых странных операций, но остаётся ниже тревоги. */
 function quietScore(account) {
   if (account.shop) return 0;
-  const worst = Math.max(0, ...account.out.map(row => row.risk.score), ...account.in.map(row => row.risk.score * 0.6));
+  const worst = Math.max(highest(account.out, row => row.risk.score), highest(account.in, row => row.risk.score * 0.6));
   return Math.min(39, Math.round(worst * 0.8));
 }
 

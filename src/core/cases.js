@@ -1,6 +1,6 @@
 // Дела: каждую найденную схему превращаем в понятную карточку с заголовком, историей и советом.
 import { MINUTE, clock, day, duration, money, number, people, plural, transfers } from './words.js';
-import { distinct, total } from './ledger.js';
+import { distinct, highest, total } from './ledger.js';
 
 export function describeCases(found) {
   const cases = found.map(item => {
@@ -8,9 +8,9 @@ export function describeCases(found) {
     const card = TEXT[item.kind](item, rows, accounts);
     return {
       ...item, ...card, accounts,
-      score: Math.max(...rows.map(row => row.risk.score)),
+      score: highest(rows, row => row.risk.score),
       start: rows[0].time, end: rows.at(-1).time,
-      amount: card.amount ?? Math.max(...rows.map(row => row.amount)),
+      amount: card.amount ?? highest(rows, row => row.amount),
       when: `${day(rows[0].time)}, ${clock(rows[0].time)}`,
     };
   });

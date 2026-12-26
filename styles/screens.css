@@ -23,6 +23,7 @@
 
 .error { margin: 22px 0; padding: 16px 20px; border: 2px solid var(--high); border-radius: 10px; background: #fff; }
 .error p { margin-top: 4px; font-size: 16px; }
+.error ul { margin: 8px 0 0 18px; list-style: disc; font-size: 15px; }
 .error details { margin-top: 10px; }
 summary { cursor: pointer; }
 .columns { margin-top: 8px; font-size: 14px; }

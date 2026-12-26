@@ -32,7 +32,7 @@ function linkTransfers(book, report, alibi) {
 
   for (const income of book.rows) {
     const account = book.get(income.to);
-    if (account.shop || !usable(income) || (income.amount < minAmount && !pieces.has(income.id))) continue;
+    if (account.shop || account.hub || !usable(income) || (income.amount < minAmount && !pieces.has(income.id))) continue;
     const left = between(account.out, income.time, income.time + wait).filter(row => usable(row) && !book.get(row.to).shop);
     const whole = left.find(row => row.amount <= income.amount && row.amount >= income.amount * share);
     if (whole) { next.set(income.id, [whole]); continue; }

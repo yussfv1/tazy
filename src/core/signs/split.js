@@ -1,6 +1,6 @@
 // Дробление: большую сумму разрезали на куски чуть ниже круглого порога, чтобы не привлекать внимание.
 import { money, transfers } from '../words.js';
-import { between, total } from '../ledger.js';
+import { eachWindow, total } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
 export default {
@@ -13,14 +13,14 @@ export default {
     for (const account of book.accounts.values()) {
       const near = account.out.filter(row => belowRound(row.amount) && !alibi.has(row.id) && !report.isTaken(row));
       for (const list of groupBy(near, row => row.to).values()) {
-        for (let i = 0; i < list.length; i++) {
-          const batch = between(list, list[i].time - 1, list[i].time + period);
-          if (batch.length < count || report.isTaken(batch[0])) continue;
+        eachWindow(list, period, [], (start, end) => {
+          if (end - start < count) return;
+          const batch = list.slice(start, end);
           report.open('split', batch);
-          for (const row of batch) {
-            report.note(row, 'split', weight, `${transfers(batch.length)} чуть ниже круглой суммы на один и тот же счёт, вместе ${money(total(batch))}`);
-          }
-        }
+          const text = `${transfers(batch.length)} чуть ниже круглой суммы на один и тот же счёт, вместе ${money(total(batch))}`;
+          for (const row of batch) report.note(row, 'split', weight, text);
+          return end;
+        });
       }
     }
   },

@@ -1,6 +1,6 @@
 // Сборщик: много разных людей прислали деньги на один счёт, и почти всё сразу ушло дальше.
 import { HOUR, duration, people } from '../words.js';
-import { between, distinct, total } from '../ledger.js';
+import { eachWindow, distinct, range, sums, total } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
 export default {
@@ -9,41 +9,42 @@ export default {
   ],
 
   find(book, report, alibi) {
+    const free = row => !alibi.has(row.id) && !report.isTaken(row);
     for (const account of book.accounts.values()) {
       if (account.shop) continue;
-      const income = account.in.filter(row => !alibi.has(row.id) && !report.isTaken(row));
-      for (let i = 0; i < income.length; i++) {
-        const batch = widest(income, i);
-        if (!batch || batch.some(row => report.isTaken(row))) continue;
-        inspect(account, batch, report);
-      }
+      const income = account.in.filter(free), sum = sums(income);
+      let noted = 0; // до этого места входящие уже получили слабую пометку
+      eachWindow(income, NOSE.collector.period, ['from'], (start, end, payers) => {
+        if (payers < NOSE.collector.payers) return;
+        const out = whereItWent(account, income[end - 1].time, sum(start, end), free);
+        if (out) {
+          openCase(income.slice(start, end), out, report);
+          return end;
+        }
+        for (noted = Math.max(noted, start); noted < end; noted++) {
+          report.note(income[noted], 'collector', NOSE.collector.quietWeight, `На этот счёт за двое суток прислали деньги ${people(payers)}`);
+        }
+      });
     }
   },
 };
 
-/** Самая длинная пачка входящих за двое суток, начиная с номера i. */
-function widest(income, i) {
-  const { payers, period } = NOSE.collector;
-  const batch = between(income, income[i].time - 1, income[i].time + period);
-  return distinct(batch, 'from') >= payers ? batch : null;
+/** Какими переводами собранное ушло дальше. null, если деньги остались или ушло намного больше, чем собрали. */
+function whereItWent({ out }, last, sum, free) {
+  const { drain, share } = NOSE.collector, [from, to] = range(out, last, last + drain), gone = [];
+  let left = sum * 1.05;
+  for (let i = from; i < to; i++) {
+    if (out[i].amount < sum * 0.2 || !free(out[i])) continue;
+    left -= out[i].amount;
+    if (left < 0) return null;
+    gone.push(out[i]);
+  }
+  return total(gone) >= sum * share ? gone : null;
 }
 
-function inspect(account, batch, report) {
-  const { drain, share, weight, quietWeight } = NOSE.collector;
-  const sum = total(batch), last = batch.at(-1).time, count = people(distinct(batch, 'from'));
-  const out = between(account.out, last, last + drain).filter(row => row.amount >= sum * 0.2 && !report.isTaken(row));
-  const gone = total(out);
-
-  if (out.length && gone >= sum * share && gone <= sum * 1.05) {
-    const percent = Math.round(gone / sum * 100);
-    const text = `Деньги прислали ${count} за ${duration(Math.max(HOUR, last - batch[0].time))}, потом ${percent}% ушло дальше`;
-    report.open('collector', [...batch, ...out]);
-    for (const row of [...batch, ...out]) report.note(row, 'collector', weight, text);
-  } else {
-    for (const row of batch) {
-      if (!report.reasons.get(row.id)?.some(reason => reason.sign === 'collector')) {
-        report.note(row, 'collector', quietWeight, `На этот счёт за двое суток прислали деньги ${count}`);
-      }
-    }
-  }
+function openCase(batch, out, report) {
+  const percent = Math.round(total(out) / total(batch) * 100);
+  const text = `Деньги прислали ${people(distinct(batch, 'from'))} за ${duration(Math.max(HOUR, batch.at(-1).time - batch[0].time))}, потом ${percent}% ушло дальше`;
+  report.open('collector', [...batch, ...out]);
+  for (const row of [...batch, ...out]) report.note(row, 'collector', NOSE.collector.weight, text);
 }

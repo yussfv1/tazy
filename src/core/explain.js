@@ -1,0 +1,84 @@
+// «Объясни этот счёт»: черновик простыми словами. Складываем его только из того, что пёс уже посчитал,
+// и у каждого факта пишем номера операций, чтобы его можно было проверить. Выдумать здесь нечего.
+import { day, dayAndClock, money, people, transfers } from './words.js';
+import { distinct, total } from './ledger.js';
+
+const MAX_IDS = 6;
+
+/**
+ * @returns {{ who: string, facts: [{ text, rows }], calm: [{ text, rows }], unknown: string, questions: string[] }}
+ * rows: операции, на которых держится факт
+ */
+export function explainAccount(account) {
+  const { risk, role, shop } = account, facts = risk.reasons.filter(reason => reason.item).map(reason => fact(account.id, reason));
+  const main = risk.reasons.find(reason => reason.item);
+  return {
+    who: `Счёт ${account.id}: ${role}. Риск ${risk.score} из 100, ${risk.level.name}.${account.victim ? ' Этот человек мог сам пострадать.' : ''}`,
+    facts: facts.length ? facts : [{ text: 'В подозрительных схемах этот счёт не участвует.', rows: [] }],
+    calm: calmFacts(account),
+    unknown: facts.length ? 'По переводам не видно, знал ли владелец, откуда эти деньги и куда они идут дальше.' : '',
+    questions: shop || !main ? [] : QUESTIONS[main.role](ownRows(account.id, main.item), { hub: account.id }),
+  };
+}
+
+/** Тот же черновик одним текстом: чтобы скопировать в письмо. */
+export function explainText({ who, facts, calm, unknown, questions }) {
+  const line = ({ text, rows }) => `– ${text}${rows.length ? ` (${idsOf(rows)})` : ''}`;
+  return [
+    'Черновик. Составлен по посчитанным признакам, проверьте перед отправкой.', '', who, ...facts.map(line),
+    ...(calm.length ? ['', 'Что говорит в пользу владельца:', ...calm.map(line)] : []),
+    ...(unknown ? ['', unknown] : []),
+    ...(questions.length ? ['', 'Что спросить по телефону:', ...questions.map((text, i) => `${i + 1}. ${text}`)] : []),
+    '', 'Оценка показывает, куда посмотреть, и не доказывает вину. Решение принимает человек.',
+  ].join('\n').replaceAll('\u00A0', ' ');
+}
+
+export const idsOf = rows => rows.slice(0, MAX_IDS).map(row => row.id).join(', ') + (rows.length > MAX_IDS ? ` и ещё ${rows.length - MAX_IDS}` : '');
+
+const ownRows = (id, item) => item.rows.filter(row => row.from === id || row.to === id);
+
+function fact(id, { text, item }) {
+  const rows = ownRows(id, item);
+  return { text: `${dayAndClock(rows[0].time)}. ${text}.`, rows };
+}
+
+function calmFacts({ in: income, out, cases }) {
+  const inCase = new Set(cases.flatMap(item => item.rows.map(row => row.id))), facts = [];
+  const quiet = [...income, ...out].filter(row => !inCase.has(row.id) && row.risk.score < 40);
+  for (const [kind, text] of Object.entries(ALIBIS)) {
+    const rows = quiet.filter(row => row.risk.alibi === kind);
+    if (rows.length) facts.push({ text: text(rows), rows });
+  }
+  const usual = quiet.filter(row => !row.risk.alibi);
+  if (usual.length) facts.push({ text: `${transfers(usual.length)} на ${money(total(usual))} выглядят обычно.`, rows: [] });
+  const years = Math.floor(Math.max(0, ...out.map(row => row.age ?? 0)) / 365);
+  if (years) facts.push({ text: `Счёт открыт давно: больше ${years > 1 ? `${years} лет` : 'года'} назад.`, rows: [] });
+  return facts;
+}
+
+const ALIBIS = {
+  salary: rows => `Есть переводы, похожие на зарплату: ${rows.length}.`,
+  gift: rows => `Есть переводы, похожие на сбор на подарок: ${rows.length}.`,
+  purchase: rows => `Есть крупные покупки у обычного продавца: ${rows.length}.`,
+};
+
+// Вопросы спокойные и без обвинений: человек может оказаться пострадавшим
+const sum = rows => money(total(rows)), when = row => dayAndClock(row.time);
+const FROM_WHOM = ['Кто попросил вас это сделать?', 'Пользуется ли вашей картой или приложением кто-то ещё?'];
+const RECEIVED = rows => [`Вам пришло ${money(rows[0].amount)} ${when(rows[0])}. От кого и за что?`, ...(rows.length > 1 ? ['Почему деньги сразу ушли дальше и кому?'] : []), FROM_WHOM[1]];
+const OWN_HANDS = row => [`Это вы отправили ${money(row.amount)} ${when(row)}?`];
+
+const QUESTIONS = {
+  start: ([row]) => [...OWN_HANDS(row), 'Перед переводом вам кто-нибудь звонил, например «из банка» или «из полиции»?', 'Что вам обещали за перевод или чем пугали?'],
+  spike: ([row]) => [...OWN_HANDS(row), 'За что вы платили и знаете ли вы получателя лично?', 'Перед переводом вам кто-нибудь звонил?'],
+  transit: RECEIVED,
+  end: rows => (rows[0].channel === 'atm' ? [`Это вы сняли ${money(rows[0].amount)} в банкомате ${when(rows[0])}?`, 'Кому вы отдали эти деньги и кто попросил их снять?', FROM_WHOM[1]] : RECEIVED(rows)),
+  receiver: RECEIVED,
+  collector: (rows, { hub }) => [`${day(rows[0].time)} вам прислали деньги ${people(distinct(rows.filter(row => row.to === hub), 'from'))}. За что они платили?`, 'Почему почти вся сумма сразу ушла дальше?', FROM_WHOM[1]],
+  payer: ([row]) => [`За что вы отправили ${money(row.amount)} на счёт ${row.to}?`, 'Где вы нашли этот номер счёта: в объявлении, в чате, вам его прислали?', 'Получили ли вы то, за что заплатили?'],
+  ring: rows => [`Кому и за что вы отправили ${money(rows[0].amount)} ${when(rows[0])}?`, 'Знаете ли вы, что эти деньги прошли по кругу и вернулись?', FROM_WHOM[0]],
+  splitter: rows => [`Почему ${sum(rows)} отправили частями, а не одним переводом?`, FROM_WHOM[0]],
+  target: rows => [`Вам пришло ${transfers(rows.length)} подряд, вместе ${sum(rows)}. От кого и за что?`, FROM_WHOM[1]],
+  burst: rows => [`Карта и телефон сейчас у вас?`, `Это вы отправляли деньги ${when(rows[0])}?`, 'Говорили ли вы кому-нибудь код из СМС?'],
+  card: rows => [`Карта сейчас у вас? Где вы были ${day(rows[0].time)}?`, 'Говорили ли вы кому-нибудь номер карты или код из СМС?'],
+};

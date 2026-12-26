@@ -7,6 +7,8 @@ import { analyze } from '../src/core/analyze.js';
 import { nextStep, trailTo } from '../src/core/next.js';
 import { MINUTE, clock } from '../src/core/words.js';
 import { Duty } from '../src/dog/duty.js';
+import { pickShow, playShow } from '../src/dog/show.js';
+import { sniff } from '../src/dog/sniff.js';
 import { pay, usualLife } from './help.js';
 
 const { rows } = readTransactions(readFileSync(new URL('../data/transactions.csv', import.meta.url), 'utf8'));
@@ -77,4 +79,32 @@ test('те же строки второй раз не считаются нов�
   assert.equal(watch.add([...past, fresh]).length, 1);
   assert.deepEqual(watch.add([...past, fresh]), []);
   assert.equal(JSON.stringify([past, fresh]), before);
+});
+
+test('показ: берём цепочку до банкомата, а прошлое пёс знает только до её начала', () => {
+  const show = pickShow({ rows, cases });
+  assert.equal(show.item.rows[0].id, 'T000743');
+  assert.ok(show.past.every(row => row.time < show.from) && show.rows.every(row => row.time >= show.from && row.time <= show.to));
+  assert.ok(show.rows.length > 5 && show.past.length + show.rows.length < rows.length);
+});
+
+test('показ идёт кадр за кадром и не теряет переводы, даже если окно подвисло', () => {
+  const show = pickShow({ rows, cases }), came = [];
+  let queue = [], over = false, stamp = 0;
+  const clock = { requestAnimationFrame: tick => queue.push(tick), cancelAnimationFrame() {} };
+  playShow(show, { clock, onTime() {}, onRow: row => came.push(row.id), onEnd: () => { over = true; } });
+  while (queue.length && stamp < 1e6) { const [tick] = queue; queue = []; tick(stamp += 5000); }
+  assert.ok(over);
+  assert.deepEqual(came, show.rows.map(row => row.id));
+});
+
+test('показа нет, если в файле нет ни одного дела', () => {
+  assert.equal(pickShow({ rows: [], cases: [] }), null);
+});
+
+test('вставленный текст: находим счета и операции, а незнакомый счёт честно называем', () => {
+  const found = sniff('Проверь acc0162, перевод T000743 и ACC9999. Клиент Ерлан, 476 000 тг.', analyze(rows));
+  assert.deepEqual(found.accounts, ['ACC0162']);
+  assert.deepEqual(found.rows.map(row => row.id), ['T000743']);
+  assert.deepEqual(found.strangers, ['ACC9999']);
 });

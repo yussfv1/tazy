@@ -1,5 +1,5 @@
 // Экран «Граф»: путь денег по делу или соседи одного счёта. Справа карточка того, на что нажали.
-import { accountGraph, caseGraph } from '../graph/picture.js';
+import { accountGraph, caseGraph, groupGraph } from '../graph/picture.js';
 import { layout } from '../graph/layout.js';
 import { drawGraph } from '../graph/draw.js';
 import { runAlong } from '../dog/run.js';
@@ -17,7 +17,7 @@ export function graphScreen() {
     return el('section.page', null, el('h1', null, 'Граф'), el('p', null, 'Дел пёс не нашёл. Выберите любой счёт в «Рисках», и здесь появятся его связи.'));
   }
 
-  const picture = choosePicture(), focus = app.focus, item = focus.type === 'case' ? find(focus) : null;
+  const picture = choosePicture(), focus = app.focus, item = focus.type === 'account' ? null : find(focus);
   const say = el('p.say', { 'aria-live': 'polite' }, item ? 'Нажмите на счёт или на стрелку, и рядом появится объяснение.' : aboutAccount(focus.id));
   const board = el('div.board', { tabindex: 0, role: 'region', 'aria-label': 'Граф, можно прокручивать' });
   const runButton = el('button', { type: 'button' });
@@ -54,9 +54,9 @@ export function graphScreen() {
   return el('section.page.graph-page', null,
     el('h1.unseen', null, 'Граф переводов'),
     el('div.toolbar', null, casePicker(focus), accountPicker(focus),
-      item
+      focus.type === 'case'
         ? choice('Что показать', [{ id: false, title: 'Только дело' }, { id: true, title: 'С соседями' }], view.neighbours, value => { view.neighbours = value; go('graph'); })
-        : choice('Сколько шагов', [{ id: 1, title: '1 шаг' }, { id: 2, title: '2 шага' }], view.steps, value => { view.steps = value; go('graph'); }),
+        : focus.type === 'account' && choice('Сколько шагов', [{ id: 1, title: '1 шаг' }, { id: 2, title: '2 шага' }], view.steps, value => { view.steps = value; go('graph'); }),
       picture.route.length > 0 && runButton),
     say,
     el('div.split.wide', null,
@@ -83,10 +83,14 @@ function choosePicture() {
   return picture;
 }
 
-const build = focus => (focus.type === 'case' ? caseGraph(app.result, find(focus), view.neighbours) : accountGraph(app.result, focus.id, view.steps));
+const build = focus => ({
+  case: () => caseGraph(app.result, find(focus), view.neighbours),
+  group: () => groupGraph(app.result, find(focus)),
+  account: () => accountGraph(app.result, focus.id, view.steps),
+})[focus.type]();
 
 function shows(picture, { type, id }) {
-  if (type === 'case') return app.focus.type === 'case' && app.focus.id === id;
+  if (type === 'case' || type === 'group') return app.focus.type === type && app.focus.id === id;
   if (type === 'account') return picture.nodes.some(node => node.id === id);
   return picture.links.some(link => link.rows.some(row => row.id === id));
 }
@@ -107,7 +111,7 @@ const open = (type, id) => go('graph', { focus: { type, id }, selected: { type, 
 function casePicker(focus) {
   return el('label', null, 'Дело ',
     el('select', { onchange: event => open('case', Number(event.target.value)) },
-      focus.type !== 'case' && el('option', { value: '', selected: true, disabled: true }, 'не выбрано'),
+      focus.type !== 'case' && el('option', { value: '', selected: true, disabled: true }, focus.type === 'group' ? find(focus).title : 'не выбрано'),
       app.result.cases.map(item => el('option', { value: item.number, selected: focus.type === 'case' && focus.id === item.number }, `${item.score}, ${item.title}, ${item.when}`))));
 }
 

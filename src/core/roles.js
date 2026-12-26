@@ -18,10 +18,12 @@ export function scoreAccounts(book, cases) {
   const notes = new Map(), casesOf = new Map();
   for (const item of cases) {
     item.roles = {}; // кем был счёт именно в этом деле
+    item.suspects = new Set(); // кто двигал чужие деньги: по ним дела связываются в группы
     BY_KIND[item.kind]?.(item, (id, role, weight, text) => {
       if (!notes.has(id)) notes.set(id, []);
-      notes.get(id).push({ role, weight, text });
+      notes.get(id).push({ role, weight, text, item });
       item.roles[id] ??= ROLES[role];
+      if (!VICTIMS.has(role)) item.suspects.add(id);
     });
     for (const id of item.accounts) casesOf.set(id, [...(casesOf.get(id) ?? []), item]);
   }

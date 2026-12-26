@@ -89,6 +89,18 @@ table { border-collapse: collapse; }
 .reasons { margin-top: 10px !important; }
 .reasons li { display: flex; justify-content: space-between; gap: 18px; padding: 10px 0; border-top: 1px solid var(--line); }
 .weight { flex: none; color: var(--mute); font-family: var(--title); font-weight: 700; font-variant-numeric: tabular-nums; }
+.draft { border: 1px solid var(--line); border-radius: 10px; }
+.draft summary { padding: 11px 18px; cursor: pointer; font-weight: 600; color: var(--accent); }
+.draft[open] { padding-bottom: 18px; }
+.draft > :not(summary) { margin: 12px 18px 0; }
+.draft > .draft-mark { margin-top: 0; font-size: 14px; color: var(--mute); }
+.draft :is(ul, ol) { padding-left: 20px; }
+.draft ul { list-style: disc; }
+.draft ol { list-style: decimal; }
+.draft li + li { margin-top: 8px; }
+.draft h4 { font-weight: 600; margin-top: 20px; }
+.draft-links { font-size: 14px; color: var(--mute); }
+
 .details { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 24px; }
 .details dt { color: var(--mute); font-size: 14px; }
 .rows { margin-top: 8px !important; }

@@ -16,6 +16,8 @@ const view = { list: 'case', level: 'all', kind: 'all', query: '', shown: PART }
 const LISTS = {
   case: { title: 'Дела', all: () => app.result.cases, id: item => item.number, score: item => item.score, line: item => [item.title, item.when, '', item.story],
     text: item => `${item.title} ${item.accounts.join(' ')} ${item.rows.map(row => row.id).join(' ')}` },
+  group: { title: 'Группы', all: () => app.result.groups, id: group => group.number, score: group => group.score, line: group => [group.title, group.when, '', group.story],
+    text: group => `${group.title} ${group.cases.map(item => `${item.title} ${item.accounts.join(' ')}`).join(' ')}` },
   row: { title: 'Переводы', all: () => app.result.rows, id: row => row.id, score: row => row.risk.score, line: row => [money(row.amount), dayAndClock(row.time), `${row.from} → ${row.to}`, row.risk.reasons[0].text],
     text: row => `${row.id} ${row.from} ${row.to} ${row.city} ${row.amount}` },
   account: { title: 'Счета', all: () => [...app.result.accounts.values()], id: account => account.id, score: account => account.risk.score, line: account => [account.id, account.role, '', account.risk.reasons[0].text],
@@ -41,7 +43,7 @@ export function risksScreen() {
       found.length > view.shown && el('button', { type: 'button', onclick: () => { view.shown += PART; show(); } }, `Показать ещё, осталось ${number(found.length - view.shown)}`));
   };
 
-  const lists = choice('Что показать', Object.entries(LISTS).map(([id, item]) => ({ id, title: item.title, count: number(item.all().length) })), view.list,
+  const lists = choice('Что показать', Object.entries(LISTS).filter(([id, item]) => id !== 'group' || item.all().length).map(([id, item]) => ({ id, title: item.title, count: number(item.all().length) })), view.list,
     id => { Object.assign(view, { list: id, kind: 'all', shown: PART }); select(id, null); });
 
   const chosen = app.selected?.id ? card(app.selected) : null;

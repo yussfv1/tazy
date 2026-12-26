@@ -5,7 +5,7 @@ import { NOSE } from '../nose.js';
 
 export default {
   finds: [
-    { id: 'amount', name: 'Скачок суммы', own: false, weight: NOSE.amount.weight, about: 'Сумма в 10 и больше раз выше обычной для счёта, а получатель не магазин.' },
+    { id: 'amount', name: 'Скачок суммы', own: false, weight: NOSE.amount.weight, about: `Сумма в ${NOSE.amount.ratio} и больше раз выше обычной для счёта, а получатель не магазин.` },
   ],
 
   find(book, report, alibi) {

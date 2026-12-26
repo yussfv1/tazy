@@ -4,7 +4,7 @@ import { MINUTE, HOUR, DAY } from './words.js';
 
 export const NOSE = {
   // Цепочка: деньги пришли на счёт и почти сразу ушли дальше
-  chain: { minAmount: 60_000, wait: 90 * MINUTE, share: 0.8, part: 0.1, minSteps: 3, weight: 80, pairWeight: 45 },
+  chain: { minAmount: 60_000, wait: 3 * HOUR, share: 0.8, part: 0.1, minSteps: 3, weight: 80, pairWeight: 45 },
   // Кольцо: деньги прошли по кругу и вернулись к началу
   ring: { minAmount: 60_000, period: 3 * DAY, share: 0.9, maxSteps: 6, weight: 80 },
   // Сборщик: много разных людей → один счёт → всё ушло дальше
@@ -18,7 +18,7 @@ export const NOSE = {
   // Телепорт: один счёт платит в двух городах быстрее самолёта
   teleport: { speed: 1000, weight: 66, firstWeight: 35 },
   // Сумма намного выше обычной для счёта
-  amount: { minAmount: 100_000, ratio: 10, weight: 72, someRatio: 5, someMin: 40_000, someWeight: 40, shopWeight: 35, inCaseWeight: 15 },
+  amount: { minAmount: 100_000, ratio: 12, weight: 72, someRatio: 5, someMin: 40_000, someWeight: 40, shopWeight: 35, inCaseWeight: 15 },
   // Небольшие странности: сами по себе тревогу не поднимают
   small: { newAccountDays: 30, newAccount: 10, cash: 10, firstTime: 12, bigAmount: 100_000 },
 };

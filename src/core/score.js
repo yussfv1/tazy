@@ -22,5 +22,8 @@ export function combine(reasons, hasAlibi = false) {
   return hasAlibi ? Math.min(score, ALIBI_LIMIT) : score;
 }
 
+/** Самая весомая причина. */
+export const mainReason = reasons => reasons.reduce((best, reason) => (reason.weight > best.weight ? reason : best));
+
 /** Самые важные причины первыми, не больше трёх. */
 export const topReasons = reasons => [...reasons].sort((a, b) => b.weight - a.weight).slice(0, 3);

@@ -1,8 +1,8 @@
 // Алиби: переводы, которые выглядят странно, но у них есть обычное объяснение.
 // Без этого шага пёс лаял бы на зарплату, сбор на подарок и крупную покупку.
-import { HOUR, DAY, people, transfers } from './words.js';
+import { DAY, people, transfers } from './words.js';
 import { eachWindow, hour, range, sums } from './ledger.js';
-import { NOSE } from './nose.js';
+import { CALM, NOSE } from './nose.js';
 
 const SELF = { kind: 'self', text: 'Перевод самому себе: деньги остались у того же человека' };
 
@@ -17,12 +17,13 @@ export function findAlibis(book) {
 
 /** Зарплата: давний счёт днём платит сразу многим людям, и деньги на это не пришли только что. */
 function salary({ in: income, out }, alibi) {
+  const { workers: enough, period, age, from, to, fresh } = CALM.salary;
   const paid = sums(out), came = sums(income);
-  const isDay = row => hour(row.time) >= 8 && hour(row.time) < 20;
-  eachWindow(out, 2 * HOUR, ['to'], (start, end, workers) => {
+  const isDay = row => hour(row.time) >= from && hour(row.time) < to;
+  eachWindow(out, period, ['to'], (start, end, workers) => {
     const first = out[start];
-    if (workers < 8 || !(first.age > 180) || !isDay(first) || !isDay(out[end - 1])) return;
-    if (came(...range(income, first.time - DAY, first.time)) > paid(start, end) * 0.2) return;
+    if (workers < enough || !(first.age > age) || !isDay(first) || !isDay(out[end - 1])) return;
+    if (came(...range(income, first.time - DAY, first.time)) > paid(start, end) * fresh) return;
     const text = `Похоже на зарплату: ${transfers(end - start)} разным людям за пару часов, днём, с давнего счёта`;
     for (const row of out.slice(start, end)) alibi.set(row.id, { kind: 'salary', text });
     return end;

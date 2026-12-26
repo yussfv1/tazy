@@ -1,8 +1,6 @@
 // Книга счетов: кто кому платил, какая сумма для счёта обычная, где магазины, а где люди.
 import { DAY } from './words.js';
-
-const SHOP_PAYERS = 8;
-const HUB_TRANSFERS = 150;
+import { CALM } from './nose.js';
 
 export function buildLedger(rows) {
   const accounts = new Map();
@@ -27,18 +25,19 @@ export function buildLedger(rows) {
 
 /** Магазин сам не отправляет, а платят ему много разных людей в разные дни. */
 function looksLikeShop(account, span) {
-  if (account.out.length || account.in.length < SHOP_PAYERS) return false;
+  const { payers: enough, days: [least, most], share } = CALM.shop;
+  if (account.out.length || account.in.length < enough) return false;
   const payers = new Set(account.in.map(row => row.from)).size;
   const days = new Set(account.in.map(row => Math.floor(row.time / DAY))).size;
-  return payers >= SHOP_PAYERS && days >= Math.max(3, Math.min(7, span * 0.2));
+  return payers >= enough && days >= Math.max(least, Math.min(most, span * share));
 }
 
 /** Касса организации: сотни переводов за день. Там нельзя сказать, что ушли те же самые деньги, которые пришли. */
 function looksLikeHub({ out }) {
-  if (out.length < HUB_TRANSFERS) return false;
+  if (out.length < CALM.hub.transfers) return false;
   let most = 0;
   eachWindow(out, DAY, [], (start, end) => { most = Math.max(most, end - start); });
-  return most >= HUB_TRANSFERS;
+  return most >= CALM.hub.transfers;
 }
 
 /** Обычная сумма счёта без учёта самой операции (медиана остальных). null, если истории мало. */

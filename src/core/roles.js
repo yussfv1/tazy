@@ -1,8 +1,9 @@
 // Риск счёта. Он зависит от роли в деле: тот, кто первым отправил деньги, скорее всего пострадавший,
 // а не мошенник. Поэтому у начала следа риск средний и совет «спросить владельца», а не высокий.
 import { clock, duration, money, people, transfers } from './words.js';
-import { distinct, highest, total } from './ledger.js';
-import { combine, levelOf, topReasons } from './score.js';
+import { distinct, total } from './ledger.js';
+import { QUIET, ROLE_WEIGHT, VICTIM_LIMIT } from './nose.js';
+import { combine, levelOf, mainReason, topReasons } from './score.js';
 
 const ROLES = {
   start: 'начало следа', transit: 'посредник', end: 'конец следа', collector: 'сборщик', payer: 'прислал деньги сборщику',
@@ -12,16 +13,15 @@ const ROLES = {
 
 // Эти люди скорее сами пострадали: им звонят, а не подозревают
 const VICTIMS = new Set(['start', 'payer', 'spike', 'receiver']);
-const MEDIUM_TOP = 69;
 
 export function scoreAccounts(book, cases) {
   const notes = new Map(), casesOf = new Map();
   for (const item of cases) {
     item.roles = {}; // кем был счёт именно в этом деле
     item.suspects = new Set(); // кто двигал чужие деньги: по ним дела связываются в группы
-    BY_KIND[item.kind]?.(item, (id, role, weight, text) => {
+    BY_KIND[item.kind]?.(item, (id, role, text) => {
       if (!notes.has(id)) notes.set(id, []);
-      notes.get(id).push({ role, weight, text, item });
+      notes.get(id).push({ role, weight: ROLE_WEIGHT[role], text, item });
       item.roles[id] ??= ROLES[role];
       if (!VICTIMS.has(role)) item.suspects.add(id);
     });
@@ -29,12 +29,12 @@ export function scoreAccounts(book, cases) {
   }
 
   for (const account of book.accounts.values()) {
-    const found = topReasons(notes.get(account.id) ?? []);
-    const reasons = found.length ? found : calmAccount(account);
-    const score = found.length ? accountScore(found) : quietScore(account);
+    const found = topReasons(oncePerRole(notes.get(account.id) ?? [])), strange = strangest(account);
+    const reasons = found.length ? found : calmAccount(account, strange);
+    const score = found.length ? accountScore(found) : Math.min(QUIET.limit, Math.round(strange.score));
     account.risk = { score, level: levelOf(score), reasons };
     account.role = ROLES[found[0]?.role ?? (account.shop ? 'shop' : 'plain')];
-    account.victim = found.length > 0 && found.every(item => VICTIMS.has(item.role));
+    account.victim = found.some(item => item.role !== 'receiver') && found.every(item => VICTIMS.has(item.role));
     account.cases = casesOf.get(account.id) ?? [];
   }
 }
@@ -43,53 +43,59 @@ const BY_KIND = {
   chain: noteTrail,
   diamond: noteTrail,
   ring({ rows }, note) {
-    for (const row of rows) note(row.from, 'ring', 80, `Через этот счёт деньги прошли по кругу и вернулись: ${money(row.amount)}`);
+    for (const row of rows) note(row.from, 'ring', `Через этот счёт деньги прошли по кругу и вернулись: ${money(row.amount)}`);
   },
   collector({ rows }, note) {
     const hub = commonAccount(rows), income = rows.filter(row => row.to === hub), out = rows.filter(row => row.from === hub);
-    note(hub, 'collector', 85, `Собрал ${money(total(income))}: прислали ${people(distinct(income, 'from'))}, почти всё сразу ушло дальше`);
-    for (const row of income) note(row.from, 'payer', 45, `Отправил ${money(row.amount)} на счёт-сборщик. Возможно, человека обманули`);
-    for (const row of out) note(row.to, 'end', 72, `Сюда ушло всё, что собрал ${hub}: ${money(row.amount)}`);
+    note(hub, 'collector', `Собрал ${money(total(income))}: прислали ${people(distinct(income, 'from'))}, почти всё сразу ушло дальше`);
+    for (const row of income) note(row.from, 'payer', `Отправил ${money(row.amount)} на счёт-сборщик. Возможно, человека обманули`);
+    for (const row of out) note(row.to, 'end', `Сюда ушли деньги, которые собрал ${hub}: ${money(row.amount)}`);
   },
   split({ rows }, note) {
     const text = `${transfers(rows.length)} чуть ниже круглой суммы, вместе ${money(total(rows))}`;
-    note(rows[0].from, 'splitter', 78, `Отправил ${text}`);
-    note(rows[0].to, 'target', 78, `Получил ${text}`);
+    note(rows[0].from, 'splitter', `Отправил ${text}`);
+    note(rows[0].to, 'target', `Получил ${text}`);
   },
   night({ rows }, note) {
-    note(rows[0].from, 'burst', 74, `Ночью ушло ${transfers(rows.length)} разным людям на ${money(total(rows))}. Возможно, счёт взломали`);
-    for (const row of rows) note(row.to, 'receiver', 40, `Получил ${money(row.amount)} во время ночной серии в ${clock(row.time)}`);
+    note(rows[0].from, 'burst', `Ночью ушло ${transfers(rows.length)} разным людям на ${money(total(rows))}. Возможно, счёт взломали`);
+    for (const row of rows) note(row.to, 'receiver', `Получил ${money(row.amount)} во время ночной серии в ${clock(row.time)}`);
   },
   teleport({ rows }, note) {
-    note(rows[0].from, 'card', 70, `Оплата в городах ${rows[0].city} и ${rows[1].city} с разницей в ${duration(rows[1].time - rows[0].time)}. Возможно, картой пользуется кто-то ещё`);
+    note(rows[0].from, 'card', `Оплата в городах ${rows[0].city} и ${rows[1].city} с разницей в ${duration(rows[1].time - rows[0].time)}. Возможно, картой пользуется кто-то ещё`);
   },
   amount({ rows: [row] }, note) {
-    note(row.from, 'spike', 55, `Отправил необычно крупную для себя сумму: ${money(row.amount)}`);
-    note(row.to, 'receiver', 45, `Получил ${money(row.amount)}, а для отправителя это необычно много`);
+    note(row.from, 'spike', `Отправил необычно крупную для себя сумму: ${money(row.amount)}`);
+    note(row.to, 'receiver', `Получил ${money(row.amount)}, а для отправителя это необычно много`);
   },
 };
 
 /** Цепочка и ромб: первый отправил, посредники передали, последний получил. */
 function noteTrail({ rows }, note) {
   const start = rows[0].from;
-  note(start, 'start', 55, `Отсюда начался след: ${money(rows[0].amount)}. Возможно, владельца обманули, его стоит спросить`);
+  note(start, 'start', `Отсюда начался след: ${money(rows[0].amount)}. Возможно, владельца обманули, его стоит спросить`);
   for (const id of new Set(rows.map(row => row.to))) {
     const income = rows.filter(row => row.to === id), out = rows.filter(row => row.from === id);
     if (out.length) {
       const wait = duration(out[0].time - income[0].time), percent = Math.round(total(out) / total(income) * 100);
-      note(id, 'transit', 85, `Получил ${money(total(income))} и через ${wait} отправил дальше ${percent}%`);
+      note(id, 'transit', `Получил ${money(total(income))} и через ${wait} отправил дальше ${percent}%`);
     } else {
       const cash = income.some(row => row.channel === 'atm');
-      note(id, 'end', 75, `Сюда пришёл конец следа: ${money(total(income))}${cash ? ', деньги сняли через банкомат' : ''}`);
+      note(id, 'end', `Сюда пришёл конец следа: ${money(total(income))}${cash ? ', деньги сняли через банкомат' : ''}`);
     }
   }
 }
 
-/** Одну и ту же роль считаем один раз, а возможного пострадавшего держим на среднем уровне. */
-function accountScore(notes) {
+/** Одну и ту же роль считаем один раз, по делу с самой большой суммой. У повторов вес ноль, поэтому на экране его не видно. */
+function oncePerRole(notes) {
   const seen = new Set();
-  const score = combine(notes.filter(item => !seen.has(item.role) && seen.add(item.role)));
-  return notes.every(item => VICTIMS.has(item.role)) ? Math.min(score, MEDIUM_TOP) : score;
+  return [...notes].sort((a, b) => b.weight - a.weight || b.item.amount - a.item.amount)
+    .map(note => { const again = seen.has(note.role); seen.add(note.role); return again ? { ...note, weight: 0 } : note; });
+}
+
+/** Возможного пострадавшего держим на среднем уровне. */
+function accountScore(notes) {
+  const score = combine(notes);
+  return notes.every(item => VICTIMS.has(item.role)) ? Math.min(score, VICTIM_LIMIT) : score;
 }
 
 function commonAccount(rows) {
@@ -98,22 +104,28 @@ function commonAccount(rows) {
   return [...count].sort((a, b) => b[1] - a[1])[0][0];
 }
 
-/** У счёта без дел оценка идёт от его самых странных операций, но остаётся ниже тревоги. */
-function quietScore(account) {
-  if (account.shop) return 0;
-  const worst = Math.max(highest(account.out, row => row.risk.score), highest(account.in, row => row.risk.score * 0.6));
-  return Math.min(39, Math.round(worst * 0.8));
+/** Самая странная операция счёта без дел. От неё идёт оценка, но до тревоги она не доходит. */
+function strangest({ shop, in: income, out }) {
+  let best = { row: null, score: 0, own: true };
+  if (shop) return best;
+  for (const [rows, share, own] of [[out, QUIET.out, true], [income, QUIET.in, false]]) {
+    for (const row of rows) if (row.risk.score * share > best.score) best = { row, score: row.risk.score * share, own };
+  }
+  return best;
 }
 
-function calmAccount(account) {
+function calmAccount(account, { row, own }) {
   const reasons = [];
   if (account.shop) reasons.push(`Похож на магазин: ему платят ${people(distinct(account.in, 'from'))}`);
   else if (account.out.length) {
     const usual = [...account.out].sort((a, b) => a.amount - b.amount)[account.out.length >> 1].amount;
-    reasons.push(`Отправил ${transfers(account.out.length)}, обычная сумма около ${money(usual)}`);
+    reasons.push(`Отправил ${transfers(account.out.length)}${account.out.length > 1 ? ', обычная сумма около' : ' на'} ${money(usual)}`);
   } else reasons.push(`Только получал деньги: ${transfers(account.in.length)} на ${money(total(account.in))}`);
-  const strange = [...account.out].sort((a, b) => b.risk.score - a.risk.score)[0];
-  if (strange?.risk.score >= 20) reasons.unshift(`Есть необычная операция: ${strange.risk.reasons[0].text}`);
+  if (row) {
+    const text = mainReason(row.risk.reasons).text;
+    reasons.unshift(`${own ? 'Есть необычная операция' : 'Пришёл необычный перевод'} ${row.id}: ${text[0].toLowerCase()}${text.slice(1)}`);
+    if (row.risk.alibi) reasons.splice(1, 0, row.risk.reasons[0].text);
+  }
   else if (!account.shop) reasons.push('Ни в одной подозрительной схеме не участвует');
   return reasons.map(text => ({ role: 'plain', weight: 0, text }));
 }

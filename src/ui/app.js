@@ -20,13 +20,14 @@ export const app = {
   marked: new Set(),   // что человек отметил для проверки: «case:3», «row:T000743», «account:ACC0162»
 };
 
-let draw = () => {}, opened = () => {};
+let draw = () => {};
+const openers = [], opened = () => { for (const callback of openers) callback(); };
 let fresh = null; // строки, которые дописали в файл, а на экранах их ещё нет
 export const onChange = callback => { draw = callback; };
 /** Отметку поставили из окошка пса: обновляем экран, если на нём её видно. */
 export const redraw = () => { if (app.tab !== 'dog') draw(); };
 /** Открыли другой файл или всё забыли. */
-export const onOpen = callback => { opened = callback; };
+export const onOpen = callback => { openers.push(callback); };
 
 /** Открыть экран и, если нужно, поменять выбор: go('graph', { focus: { type: 'case', id: 3 } }) */
 export function go(tab, changes = {}) {

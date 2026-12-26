@@ -25,7 +25,7 @@ export function analyze(rows) {
     met.add(pair);
   }
 
-  const cases = describeCases(report.cases);
+  const cases = describeCases(report.cases, book);
   scoreAccounts(book, cases);
   return { rows, accounts: book.accounts, cases, groups: findGroups(cases), summary: summarize(rows, book, cases) };
 }

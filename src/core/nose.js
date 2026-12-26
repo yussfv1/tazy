@@ -17,11 +17,33 @@ export const NOSE = {
   burst: { count: 4, period: 10 * MINUTE, weight: 45 },
   // Телепорт: один счёт платит в двух городах быстрее самолёта
   teleport: { speed: 1000, weight: 66, firstWeight: 35 },
-  // Сумма намного выше обычной для счёта
-  amount: { minAmount: 100_000, ratio: 12, weight: 72, someRatio: 5, someMin: 40_000, someWeight: 40, shopWeight: 35, inCaseWeight: 15 },
+  // Сумма намного выше обычной для счёта. noHistory: во сколько раз выше заметных сумм файла, если у счёта ещё нет своих
+  amount: { minAmount: 100_000, ratio: 12, noHistory: 8, weight: 72, someRatio: 5, someMin: 40_000, someWeight: 40, shopWeight: 35, inCaseRatio: 1.5, inCaseWeight: 15 },
   // Небольшие странности: сами по себе тревогу не поднимают
   small: { newAccountDays: 30, newAccount: 10, cash: 10, firstTime: 12, bigAmount: 100_000 },
 };
 
+/** Обычные объяснения: на что пёс не лает. */
+export const CALM = {
+  // Магазин: платят много разных людей в разные дни, а сам он не отправляет. days: сколько дней хватит и какая это доля всего файла
+  shop: { payers: 8, days: [3, 7], share: 0.2 },
+  // Касса организации: столько отправок за день, что деньги уже не различить
+  hub: { transfers: 150 },
+  // Зарплата: давний счёт днём платит многим сразу, и деньги пришли на него заранее
+  salary: { workers: 8, period: 2 * HOUR, age: 180, from: 8, to: 20, fresh: 0.2 },
+};
+
 /** Выше этой оценки операцию с понятным объяснением (зарплата, подарок, магазин) не поднимаем. */
 export const ALIBI_LIMIT = 35;
+
+/** Вес роли в деле, по нему считаем риск счёта. Город сам по себе счёт опасным не делает, поэтому у card меньше 70. */
+export const ROLE_WEIGHT = {
+  transit: 85, collector: 85, ring: 80, splitter: 78, target: 78, end: 75, burst: 74, card: 66,
+  start: 55, spike: 55, payer: 45, receiver: 45,
+};
+
+/** Возможного пострадавшего и простого получателя держим на среднем уровне. */
+export const VICTIM_LIMIT = 69;
+
+/** Счёт без дел: какую часть оценки берём от его самой странной отправки и самого странного поступления. */
+export const QUIET = { out: 0.8, in: 0.48, limit: 39 };

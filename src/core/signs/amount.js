@@ -9,12 +9,12 @@ export default {
   ],
 
   find(book, report, alibi) {
-    const { minAmount, ratio, weight, someRatio, someMin, someWeight, shopWeight, inCaseWeight } = NOSE.amount;
+    const { minAmount, ratio, noHistory, weight, someRatio, someMin, someWeight, shopWeight, inCaseRatio, inCaseWeight } = NOSE.amount;
     for (const row of book.rows) {
       if (alibi.has(row.id)) continue;
       const usual = usualAmount(book.get(row.from), row);
       const toShop = book.get(row.to).shop;
-      const huge = row.amount >= minAmount && (usual ? row.amount >= usual * ratio : row.amount >= book.typicalLarge * 8);
+      const huge = row.amount >= minAmount && (usual ? row.amount >= usual * ratio : row.amount >= book.typicalLarge * noHistory);
       const text = usual
         ? `Сумма в ${times(row.amount / usual)} выше обычной для счёта: ${money(row.amount)} вместо ${money(usual)}`
         : `Крупная сумма ${money(row.amount)}, а обычных переводов у счёта почти не было`;
@@ -28,7 +28,7 @@ export default {
         if (!known) report.open('amount', [row]);
       } else if (usual && row.amount >= usual * someRatio && row.amount >= someMin && !toShop) {
         report.note(row, 'amount', someWeight, text);
-      } else if (report.isTaken(row) && usual && row.amount >= usual * 1.5) {
+      } else if (report.isTaken(row) && usual && row.amount >= usual * inCaseRatio) {
         report.note(row, 'amount', inCaseWeight, text);
       }
     }

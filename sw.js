@@ -28,6 +28,7 @@ const FILES = [
   'src/core/explain.js',
   'src/core/groups.js',
   'src/core/ledger.js',
+  'src/core/money-now.js',
   'src/core/next.js',
   'src/core/nose.js',
   'src/core/report.js',

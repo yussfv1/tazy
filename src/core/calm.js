@@ -9,7 +9,7 @@ export function calmReasons(row, book, met) {
   const usual = usualAmount(account, row);
 
   if (usual && row.amount > usual * 2) reasons.push(`Сумма в ${times(row.amount / usual)} выше обычной, но сама по себе небольшая`);
-  else if (usual) reasons.push(`Обычная сумма для этого счёта: ${money(row.amount)}`);
+  else if (usual) reasons.push(`Сумма не выше обычной: ${money(row.amount)}, а чаще всего около ${money(usual)}`);
   else if (row.amount < NOSE.small.bigAmount) reasons.push(`Небольшая сумма, ${money(row.amount)}`);
   else reasons.push(`Сумму ${money(row.amount)} сравнить не с чем: у счёта почти нет переводов`);
 

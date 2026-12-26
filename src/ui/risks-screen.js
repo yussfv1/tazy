@@ -3,7 +3,7 @@ import { dayAndClock, money, number, plural } from '../core/words.js';
 import { nameOf } from '../core/signs/index.js';
 import { resultsCsv } from '../core/results.js';
 import { levelOf } from '../core/score.js';
-import { app, isMarked, select } from './app.js';
+import { app, isMarked, onOpen, select } from './app.js';
 import { card } from './card.js';
 import { badge } from './score.js';
 import { choice, download, el, fill } from './dom.js';
@@ -11,7 +11,8 @@ import { reportButtons } from '../report/buttons.js';
 
 const PART = 40;
 // Выбор человека живёт, пока открыта вкладка: ушёл на граф, вернулся, а список тот же
-const view = { list: 'case', level: 'all', kind: 'all', query: '', shown: PART };
+const START = { list: 'case', level: 'all', kind: 'all', query: '', shown: PART }, view = { ...START };
+onOpen(() => Object.assign(view, START)); // в новом файле прежний фильтр только спрячет дела
 
 const LISTS = {
   case: { title: 'Дела', all: () => app.result.cases, id: item => item.number, score: item => item.score, line: item => [item.title, item.when, '', item.story],

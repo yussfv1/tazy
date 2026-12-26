@@ -1,13 +1,14 @@
 // Дела: каждую найденную схему превращаем в понятную карточку с заголовком, историей и советом.
 import { MINUTE, clock, day, duration, money, number, people, plural, transfers } from './words.js';
 import { distinct, highest, total } from './ledger.js';
+import { moneyNow } from './money-now.js';
 
-export function describeCases(found) {
+export function describeCases(found, book) {
   const cases = found.map(item => {
     const { rows } = item, accounts = [...new Set(rows.flatMap(row => [row.from, row.to]))];
     const card = TEXT[item.kind](item, rows, accounts);
     return {
-      ...item, ...card, accounts,
+      ...item, ...card, accounts, now: moneyNow(rows, book),
       score: highest(rows, row => row.risk.score),
       start: rows[0].time, end: rows.at(-1).time,
       amount: card.amount ?? highest(rows, row => row.amount),

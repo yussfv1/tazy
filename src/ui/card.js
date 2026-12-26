@@ -33,6 +33,7 @@ function caseCard(item) {
   return el('article.card', null,
     head(item.score, item.title, item.when),
     el('p.story', null, item.story),
+    item.now.text && el('p.money-now', null, el('strong', null, 'Где деньги: '), item.now.text),
     advice(item.ask),
     buttons('case', item.number),
     group && el('p.in-cases', null, 'Связано с другими делами: ', el('button.link', { type: 'button', onclick: () => select('group', group.number) }, group.title)),

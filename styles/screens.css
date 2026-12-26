@@ -143,3 +143,5 @@ table { border-collapse: collapse; }
   .signs, .columns-2 { grid-template-columns: minmax(0, 1fr); }
   .toolbar input[type=search] { width: 100%; }
 }
+
+.money-now { margin-top: 10px; }

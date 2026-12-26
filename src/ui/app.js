@@ -9,6 +9,7 @@ const FREE = ['data', 'check', 'rules']; // эти экраны работают
 export const app = {
   tab: 'data',
   file: null,          // имя открытого файла
+  handle: null,        // ручка файла на диске: по ней пёс замечает новые строки (есть не во всех браузерах)
   result: null,        // всё, что нашёл пёс: rows, accounts, cases, summary
   problems: [],        // строки файла, которые не удалось прочитать
   problemCount: 0,
@@ -40,7 +41,8 @@ export function openFromAddress(state) {
   draw();
 }
 
-export const openFile = async file => openText(decodeFile(await file.arrayBuffer()), file.name);
+export const openFile = async (file, handle = null) => openText(decodeFile(await file.arrayBuffer()), file.name, handle);
+export const openHandle = async handle => openFile(await handle.getFile(), handle);
 
 export async function openExample() {
   const answer = await fetch('data/transactions.csv');
@@ -48,22 +50,22 @@ export async function openExample() {
   return openText(decodeFile(await answer.arrayBuffer()), 'transactions.csv');
 }
 
-export async function openText(text, name) {
+export async function openText(text, name, handle = null) {
   app.busy = true;
   draw();
   await new Promise(done => setTimeout(done, 30)); // даём экрану показать «Читаю», потом считаем
   try {
     const { rows, problems, problemCount, error } = readTransactions(text);
     if (error) return showError(error, name, problems);
-    openRows(rows, name, { problems, problemCount });
+    openRows(rows, name, { problems, problemCount, handle });
   } catch (problem) {
     console.error(problem);
     showError('Внутри приложения что-то сломалось на этом файле. Прежние данные на месте.', name);
   }
 }
 
-export function openRows(rows, name, { problems = [], problemCount = 0 } = {}) {
-  Object.assign(app, { file: name, result: analyze(rows), problems, problemCount, error: null, busy: false, marked: new Set() });
+export function openRows(rows, name, { problems = [], problemCount = 0, handle = null } = {}) {
+  Object.assign(app, { file: name, handle, result: analyze(rows), problems, problemCount, error: null, busy: false, marked: new Set() });
   go('data', { selected: null, focus: null });
 }
 

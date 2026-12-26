@@ -1,0 +1,21 @@
+{
+  "name": "Тазы",
+  "short_name": "Тазы",
+  "description": "Находит подозрительные переводы, показывает путь денег и объясняет, почему",
+  "lang": "ru",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#62c8da",
+  "categories": ["finance", "security", "business"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "launch_handler": { "client_mode": "focus-existing" },
+  "file_handlers": [{ "action": "./", "accept": { "text/csv": [".csv"] } }]
+}

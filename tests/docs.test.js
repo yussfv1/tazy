@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { analyze } from '../src/core/analyze.js';
 import { decodeFile, readTransactions } from '../src/core/csv.js';
 import { nameOf } from '../src/core/signs/index.js';
-import { money, plural } from '../src/core/words.js';
+import { day, money, plural } from '../src/core/words.js';
 import { addUp, checkTown } from '../src/fox/check.js';
 
 const file = path => new URL(`../${path}`, import.meta.url);
@@ -16,7 +16,7 @@ const line = (...cells) => `| ${cells.join(' | ')} |`;
 const percent = share => `${(share * 100).toFixed(1).replace('.', ',')}%`;
 const towns = hard => addUp(Array.from({ length: 60 }, (_, i) => checkTown(5000 + i, { hard })));
 
-const { rows, cases, summary } = analyze(readTransactions(decodeFile(readFileSync(file('data/transactions.csv')))).rows);
+const { rows, cases, groups, summary } = analyze(readTransactions(decodeFile(readFileSync(file('data/transactions.csv')))).rows);
 const usual = towns(false), careful = towns(true);
 const score = id => rows.find(row => row.id === id).risk.score;
 
@@ -39,6 +39,12 @@ test('примеры операций в docs/pdf.md', () => {
     const row = rows.find(item => item.id === id);
     for (const cells of [[row.to], [row.from, row.to]]) has(cells.length > 1 ? 'docs/data.md' : 'docs/pdf.md', line(id, ...cells, money(row.amount), city, score(id)));
   }
+});
+
+test('docs/pdf.md: пример группы', () => {
+  const { cases: linked } = groups.find(({ shared }) => shared.some(({ id }) => id === 'ACC0188'));
+  assert.deepEqual(linked.map(item => item.kind), ['night', 'ring']);
+  has('docs/pdf.md', `ACC0188 есть и в ночной серии ${day(linked[0].start)}, и в кольце ${day(linked[1].start)}`);
 });
 
 test('docs/pdf.md: проверка на 60 городах', () => {

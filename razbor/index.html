@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Тазы для Quatathon</title>
+<meta name="claude:search" content="Разбор двух кейсов хакатона QUATATHON и идея проекта «Тазы»: охотничий пёс, который идёт по следу украденных денег. На странице живая сцена погони с ползунком времени, карта слепых зон, где можно спрятать новую схему и проверить детектор, сравнение подходов, список идей и план на три дня. Снежный светлый стиль.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Sofia+Sans+Condensed:wght@700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1b21);--ink:light-dark(#0e2229,#e9f4f6);--mute:light-dark(#4b6068,#a3bdc4);--line:light-dark(#d3e2e5,#27454f);--panel:light-dark(#edf7f8,#12282f);--fox:light-dark(#e4501b,#f0703c);--foxt:light-dark(#b3380b,#ff9a70);--tq:light-dark(#0b8fa8,#2aa9c2);--tqt:light-dark(#086a7d,#74d5e6);
+--sky1:light-dark(#62c8da,#06202a);--sky2:light-dark(#dff5f6,#1d5a69);--hill1:light-dark(#a6dde5,#123f4c);--hill2:light-dark(#c6ecef,#19505e);--snowtop:light-dark(#fff,#3a6976);--drift:light-dark(#dcf1f3,#1a3f4b);--sun:light-dark(#fff6dc,#f3e7c4);--grass:light-dark(#c39a4e,#8f8a5e);--print:light-dark(#8cc3ce,#8fc3ce);--atm:light-dark(#0d5566,#0a2c36);
+--coat:light-dark(#2b211d,#e6c795);--coat2:light-dark(#1a1310,#b6905c);--tan:light-dark(#c98d4d,#fff1d6);--eye:light-dark(#0e2229,#0d1d24);--sock:light-dark(#3a1d12,#3a1d12);--cream:light-dark(#f6dfc6,#fff1d6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:64px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Golos Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Sofia Sans Condensed","Golos Text",sans-serif;line-height:1.06;margin:0;text-wrap:balance}
+h1{font-size:clamp(38px,6vw,58px);font-weight:800}h2{font-size:clamp(31px,4.4vw,46px);font-weight:800;max-width:22em}h3{font-size:22px;font-weight:700}
+p{margin:0;max-width:68ch;text-wrap:pretty}a{color:var(--tqt)}small{font-size:14px;color:var(--mute);line-height:1.45;display:block;max-width:80ch}b{font-weight:600}
+.w{max-width:1160px;margin:auto}.band{padding:clamp(34px,5vw,66px) max(5vw,16px)}.band>.w{display:grid;gap:22px}
+.tint{background:var(--panel)}
+header{background:var(--sky1);padding:clamp(26px,4vw,48px) max(5vw,16px) 6px}header .w{display:grid;gap:10px}.lead{font-size:clamp(18px,2.1vw,22px);line-height:1.4;max-width:34em}
+#scene{display:block;width:100%;background:var(--sky1)}#scene text{font-family:"Golos Text",sans-serif}#scene .sum{font-size:14px;font-weight:700;fill:var(--ink)}#scene .halo{paint-order:stroke;stroke:var(--hill1);stroke-width:5px;stroke-linejoin:round}#scene .tm{font-size:13px;fill:var(--mute)}
+.ctl{padding:4px max(5vw,16px) 26px}.ctl .w{display:grid;gap:14px}.row{display:flex;gap:12px 18px;align-items:center;flex-wrap:wrap}
+button{font:600 16px/1.2 "Golos Text",sans-serif;cursor:pointer}.btn{min-height:46px;padding:0 20px;border-radius:10px;border:0;background:var(--ink);color:var(--bg)}.btn.alt{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+:focus-visible{outline:3px solid var(--fox);outline-offset:2px}input[type=range]{flex:1 1 220px;height:44px;accent-color:var(--fox)}label{display:inline-flex;gap:9px;align-items:center;min-height:44px;font-weight:600}input[type=checkbox]{width:22px;height:22px;accent-color:var(--fox)}
+dl{margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-block:2px solid var(--ink)}dl div{padding:11px 14px}dl div+div{border-inline-start:1px solid var(--line)}dt{font-size:14px;color:var(--mute)}dd{margin:0;font-weight:700;font-size:18px;line-height:1.25}#say{min-height:3.1em;font-size:18px;font-weight:500}
+nav{border-block:1px solid var(--line);background:var(--bg);padding-inline:max(5vw,16px)}nav .w{display:flex;gap:22px;overflow-x:auto;scrollbar-width:none}nav a{flex:none;padding:13px 0;color:var(--ink);text-decoration:none;font-weight:500;font-size:15px}nav a:hover{text-decoration:underline}
+@media(min-width:900px){nav{position:sticky;top:0;z-index:5}}
+table{border-collapse:collapse;width:100%;font-size:16px;line-height:1.42}th{text-align:start;font-weight:600;color:var(--mute);font-size:14px;padding:8px 14px 8px 0;border-bottom:2px solid var(--ink);vertical-align:bottom}td{padding:13px 16px 13px 0;border-bottom:1px solid var(--line);vertical-align:top}td:first-child{font-weight:600}td.n{font-weight:700;font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px clamp(24px,4vw,56px);align-items:start}ul,ol{margin:0;padding-inline-start:1.25em;display:grid;gap:9px}
+.path{font-size:clamp(19px,2.1vw,23px);line-height:1.42;font-weight:500;max-width:46em}.big{font:800 clamp(60px,10vw,116px)/.86 "Sofia Sans Condensed",sans-serif;color:var(--fox)}
+.story{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px 30px;align-items:center}
+.leg{display:flex;gap:6px 22px;flex-wrap:wrap;font-size:15px;color:var(--mute)}.leg i{display:inline-block;width:14px;height:14px;border-radius:4px;margin-inline-end:7px;vertical-align:-2px}
+.cr{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:6px 24px;padding:13px 0;border-top:1px solid var(--line);align-items:center}.cr p b{display:block;line-height:1.3}.cr p span{font-size:14px;color:var(--mute)}.bars{display:grid;gap:3px}.bars div{display:flex;align-items:center;gap:8px;height:20px}.bars i{height:16px;border-radius:0 4px 4px 0;min-width:2px;max-width:calc(100% - 44px)}.bars em{font-style:normal;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}
+.can{display:grid;gap:0;list-style:none;padding:0}.can li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;padding:14px 0;border-top:1px solid var(--line)}.can svg{width:46px;height:46px;fill:var(--fox)}.can b{font:700 23px/1.1 "Sofia Sans Condensed",sans-serif;display:block;margin-bottom:3px}
+.case{background:var(--bg);border:2px solid var(--ink);border-radius:14px;padding:20px;display:grid;gap:14px}.case header{all:unset;display:flex;justify-content:space-between;gap:14px;align-items:start}.score{flex:none;white-space:nowrap;font:800 52px/.85 "Sofia Sans Condensed",sans-serif;color:var(--foxt);text-align:end}.score span{display:block;font:500 14px/1.3 "Golos Text",sans-serif;color:var(--mute)}.case ul{list-style:none;padding:0;gap:0}.case li{padding:9px 0;border-top:1px solid var(--line);font-size:16px}
+.night{--ink:#e9f4f6;--mute:#a9c6cd;--line:#2b5561;--panel:#153a46;--bg:#0d2b35;--tqt:#8fe0ee;--foxt:#ff9a70;--fox:#f0703c;--coat:#e6c795;--coat2:#b6905c;--tan:#fff1d6;--eye:#0d1d24;--snowtop:#e9f4f6;--tq:#2aa9c2;background:#0d2b35;color:var(--ink)}
+.maps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:26px 34px}.maps h3{margin-bottom:10px}.map{position:relative;display:grid;grid-template-columns:36px repeat(8,minmax(0,1fr));gap:2px;max-width:560px}.map button{height:38px;padding:0;border:0;border-radius:4px;font-weight:600;font-size:14px;font-variant-numeric:tabular-nums}.map button.cur{outline:3px solid #fff;outline-offset:1px;z-index:3;position:relative}.map button:hover{filter:brightness(1.12)}.cn{font-size:13px;color:var(--mute);display:grid;place-items:center;white-space:nowrap}.zone{position:absolute;inset:0;grid-area:2/2/6/6;border:3px dashed var(--fox);border-radius:8px;margin:-3px;pointer-events:none;z-index:2}
+.res{background:var(--panel);border-radius:14px;padding:18px 20px;display:grid;gap:6px}.rr{display:grid;grid-template-columns:minmax(0,1.3fr) auto 62px minmax(0,1.2fr);gap:6px 18px;align-items:center;padding:6px 0}.paws{display:flex;gap:4px}.paws svg{width:30px;height:30px}.yes{fill:var(--fox)}.no{fill:none;stroke:#7fa3ac;stroke-width:1.3}.rr .n{font-weight:700;font-variant-numeric:tabular-nums}.avg{color:var(--mute);font-size:15px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}.facts b{font:800 40px/1 "Sofia Sans Condensed",sans-serif;display:block;margin-bottom:6px}.facts p{font-size:16px}
+.eyes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 clamp(24px,4vw,56px)}.eyes div{border-top:2px solid var(--ink);padding:14px 0 24px;display:grid;gap:7px;align-content:start}.eyes q{font-style:normal;color:var(--mute);quotes:"«" "»"}
+.all{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 40px;padding-top:18px}.all ul{list-style:none;padding:0;gap:6px;margin-top:8px;font-size:15px}.all b{font-weight:500}.all li span{color:var(--mute)}.all li span::before{content:"— "}.all .ok b{font-weight:700;color:var(--foxt)}details{border-block:1px solid var(--line);padding:4px 0}summary{cursor:pointer;font-weight:600;padding:12px 0}
+.say{font-size:clamp(20px,2.4vw,26px);line-height:1.42;font-weight:500;display:grid;gap:14px;max-width:36em}.src{columns:2;column-gap:40px;font-size:15px;list-style:none;padding:0;display:block}.src li{break-inside:avoid;margin-bottom:9px}
+@media(min-width:1000px){.band>.w{grid-template-columns:minmax(0,5fr) minmax(0,7fr);column-gap:56px}.band>.w>*{grid-column:1/-1}.band>.w>h2:has(+p){grid-column:1;grid-row:1/span 2}.band>.w>h2+p,.band>.w>h2+p+p{grid-column:2}.band>.w>h2+p{padding-top:8px}}
+@media(max-width:760px){body{font-size:16px}#time{order:3;flex-basis:100%}.two,.eyes,.all,.facts{grid-template-columns:minmax(0,1fr)}dl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}dl div:nth-child(3){border-inline-start:0}dl div:nth-child(n+3){border-top:1px solid var(--line)}.cr{grid-template-columns:minmax(0,1fr)}.rr{grid-template-columns:minmax(0,1fr) auto}.rr .paws{grid-column:1/-1;grid-row:2}.rr .avg{grid-column:1/-1}.src{columns:1}.story{grid-template-columns:minmax(0,1fr)}
+.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-weight:400;font-size:14px}.stack td:first-child{padding-inline-start:0;font-size:18px}.stack td:first-child::before{display:none}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="paw" viewBox="0 0 24 24"><path d="M12 11.500c-3 0-5.700 2.900-5.700 5.600 0 1.900 1.300 2.900 2.900 2.900 1.100 0 1.800-.5 2.800-.5s1.700.5 2.800.5c1.600 0 2.900-1 2.900-2.900 0-2.700-2.700-5.600-5.700-5.600z"/><ellipse cx="5.200" cy="11" rx="1.900" ry="2.600" transform="rotate(-22 5.200 11)"/><ellipse cx="9.300" cy="6.600" rx="1.900" ry="2.800" transform="rotate(-7 9.300 6.600)"/><ellipse cx="14.700" cy="6.600" rx="1.900" ry="2.800" transform="rotate(7 14.700 6.600)"/><ellipse cx="18.800" cy="11" rx="1.900" ry="2.600" transform="rotate(22 18.800 11)"/></symbol></svg>
+
+<header><div class="w"><h1>Тазы берёт след</h1><p class="lead">Берите кейс 2. Идея: охотничий пёс, который догоняет украденные деньги, пока они не дошли до банкомата.</p></div></header>
+<svg id="scene" role="img" aria-label="Снежная степь. Лиса бежит от перевода к переводу, пёс обгоняет её и ждёт у прогноза следующего перевода. Справа банкомат."></svg>
+<section class="ctl"><div class="w">
+<div class="row"><button class="btn" id="go" type="button">Пустить пса</button><input type="range" id="time" min="705" max="801" step="0.1" value="751" aria-label="Время 24 ноября"><label><input type="checkbox" id="duty" checked>Пёс на смене</label></div>
+<dl><div><dt>Время</dt><dd id="r1">12:31</dd></div><div><dt>Где деньги</dt><dd id="r2"></dd></div><div><dt>Прогноз пса</dt><dd id="r3"></dd></div><div><dt>До банкомата, по факту</dt><dd id="r4"></dd></div></dl>
+<p id="say" aria-live="polite"></p>
+<small>Эта цепочка лежит прямо в вашем transactions.csv, полдень 24 ноября: переводы T000743, 744, 748, 749 и 750. Прогноз посчитан по пяти другим сетям из файла, эту цепочку он не видел. В среднем на 21 шаге ошибка 0,9% по сумме и 6 минут по времени.</small>
+</div></section>
+<nav aria-label="Разделы"><div class="w"><a href="#case">Какой кейс</a><a href="#simple">Суть кейса</a><a href="#file">Что в файле</a><a href="#need">Боль банков</a><a href="#idea">Идея</a><a href="#fox">Лиса</a><a href="#eyes">Чужими глазами</a><a href="#ideas">Другие идеи</a><a href="#score">100 баллов</a><a href="#plan">План</a><a href="#risk">Риски</a><a href="#src">Источники</a></div></nav>
+
+<section class="band" id="case"><div class="w"><h2>Кейс 2 сильнее для вас</h2>
+<p>В кейсе 1 побеждает бот, который ни разу не ошибся под чужими провокациями. В кейсе 2 новизна прямо стоит в критериях, а схемы, спрятанные в файле, мы уже разобрали.</p>
+<table class="stack"><thead><tr><th></th><th>Кейс 1: бот в WhatsApp</th><th>Кейс 2: поиск мошенников</th></tr></thead><tbody>
+<tr><td>Кто заказчик</td><td>MK Family (Taksim), 8 ресторанов. Оператор держит в голове 763 блюда, ночью отвечать некому, гости не знают о соседних ресторанах сети</td><td>Не назван. По сути это любой банк и Антифрод-центр</td></tr>
+<tr><td>Баллы за новизну</td><td>Такого критерия нет</td><td><b>20 из 100</b></td></tr>
+<tr><td>Как проверяют</td><td>Жюри само пишет боту, скрытые тесты дают 25 баллов</td><td>Сверяют ваш results.csv со скрытыми пометками</td></tr>
+<tr><td>Что может сломаться</td><td>WhatsApp, языковая модель и сервер должны жить до объявления итогов</td><td>Почти ничего: всё считается в браузере</td></tr>
+<tr><td>Где видна ваша сила</td><td>Почти нигде, это переписка</td><td>На каждом экране: картинка, движение, подача</td></tr>
+</tbody></table>
+<p>Помощник на главном экране телефона сюда не ложится: просят веб-инструмент для банковского аналитика, а читать чужие приложения телефон не даст. Но лучшую половину этой догадки я сохранил: помощник-персонаж, который всё объясняет простыми словами. Он переехал с телефона на рабочий стол аналитика.</p></div></section>
+
+<section class="band tint" id="simple"><div class="w"><h2>Что на самом деле просят в кейсе 2</h2>
+<p>Перед сотрудником банка 1000 переводов. Среди них спрятаны мошенники: украденные деньги гоняют через чужие карты (их хозяев зовут дропами) и быстро снимают в банкомате. Сотруднику нужен помощник, который скажет, какие переводы странные, почему и куда ушли деньги. Решает всегда человек.</p>
+<div class="two"><div><h3>Обязательное ядро</h3><ol style="margin-top:12px"><li>Загрузить CSV, проверить колонки, показать таблицу, число переводов, счетов и общую сумму.</li><li>Не меньше трёх признаков риска. Один свой, которого нет в примерах условия.</li><li>Оценка от 0 до 100 каждому переводу и каждому счёту, плюс 1–3 причины обычными словами.</li><li>Граф подозрительного счёта на 1–2 шага, где видна хотя бы одна цепочка дропов.</li></ol></div>
+<div><h3>Сдать до 29 декабря, 23:59</h3><ul style="margin-top:12px"><li>Открытый репозиторий на GitHub с README и демо-данными.</li><li><b>results.csv</b> в корне: номер и оценка для всех 1000 переводов, подозрительные от 70. Без него за точность ноль.</li><li>Видео на YouTube до 5 минут и PDF до 5 страниц. Не хватит любой ссылки, и работу не допустят.</li><li>Нельзя: кнопка «заблокировать» и слово «виновен». Город, возраст счёта или канал не могут быть единственной причиной.</li></ul></div></div></div></section>
+
+<section class="band" id="file"><div class="w"><h2>В файле спрятаны 27 историй и 64 ловушки</h2>
+<p>Я разобрал все 1000 переводов. По моей разметке подозрительных 102, они складываются в 27 дел. Ещё 64 перевода — ловушки: три зарплаты по 16 человек, сбор 13 одинаковых сумм на подарок и три крупные покупки. На них простые правила кричат зря.</p>
+<table class="stack"><thead><tr><th>Схема</th><th>Как выглядит в вашем файле</th><th>Переводов</th><th>В примерах условия</th></tr></thead><tbody>
+<tr><td>Цепочка дропов</td><td>5 раз. 15 ноября 752 000 ₸ прошли через три счёта и ушли в банкомат за 78 минут</td><td class="n">22</td><td>Да</td></tr>
+<tr><td>Сборщик</td><td>Дважды. За сутки с небольшим 11 человек скинули 285 000 ₸ на счёт, которому 7 дней. Через три часа 96% ушло дальше</td><td class="n">24</td><td>Да</td></tr>
+<tr><td>Дробление</td><td>3 раза. Пять-шесть переводов одному человеку, каждый чуть меньше 50 000 или 100 000</td><td class="n">16</td><td>Да</td></tr>
+<tr><td>Ночная серия</td><td>3 раза. Пять переводов разным людям за 11–15 минут, около трёх ночи</td><td class="n">15</td><td>Да</td></tr>
+<tr><td>Скачок суммы</td><td>7 раз. Человек обычно шлёт тысячи, а тут 593 000 ₸</td><td class="n">7</td><td>Да</td></tr>
+<tr><td>Ромб</td><td>Один раз. 900 000 ₸ разбили на три части и собрали снова на одном счёте</td><td class="n">7</td><td><b>Нет, ваш признак</b></td></tr>
+<tr><td>Кольцо</td><td>Дважды. Деньги обошли 3–4 счёта и вернулись к хозяину</td><td class="n">7</td><td><b>Нет, ваш признак</b></td></tr>
+<tr><td>Телепорт</td><td>4 раза. Оплата в Актобе, через 15 минут в Шымкенте. По прямой это почти 1300 км</td><td class="n">4</td><td><b>Нет, ваш признак</b></td></tr>
+</tbody></table>
+<div class="story"><div class="big">8 дней</div><div><h3>Медленный след: находка, которую обычное правило не видит</h3><p style="margin-top:8px">14 ноября счёт ACC0090 получил 498 600 ₸ пятью кусками чуть меньше 100 000. Через 8 дней отправил дальше 248 100 ₸ пятью кусками чуть меньше 50 000. Правило «пришло и ушло за час» видит два чужих случая. След по деньгам видит один.</p></div></div>
+<h3 style="margin-top:12px">Кто сколько находит на вашем файле</h3>
+<div class="leg"><span><i style="background:var(--tq)"></i>Найдено из 102 подозрительных</span><span><i style="background:var(--fox)"></i>Ложных тревог</span></div>
+<div id="cmp"></div>
+<small>Разметка моя, ответы жюри закрыты. Черновик настроен на этом же файле, поэтому 102 из 102 ничего не обещает. Нейросеть файла не видела, но схемы для её тренировки придумывал я, уже зная файл.</small></div></section>
+
+<section class="band tint" id="need"><div class="w"><h2>Что болит у банков прямо сейчас</h2>
+<p>Спонсор кейса 2 не назван, и банка среди партнёров хакатона я не увидел. Поэтому смотрим на настоящего покупателя: у банков каждый день те же проблемы, что в вашем файле.</p>
+<table class="stack"><thead><tr><th>Боль</th><th>Откуда видно</th><th>Чем отвечает Тазы</th></tr></thead><tbody>
+<tr><td>Блокируют честных</td><td>25–26 декабря вышли материалы о массовых жалобах на закрытые счета: <a href="https://the-tenge.kz/articles/20261226-190649">The Tenge</a>, <a href="https://bes.media/news/vy-v-spiske-antifrod-tsentra-kazahstantsy-massovo-zhaluyutsya-na-zablokirovannye-scheta/">BES.media</a></td><td>Не лает на своих: сначала ищет алиби и объясняет каждую тревогу</td></tr>
+<tr><td>Деньги убегают быстрее проверки</td><td>В разборе <a href="https://static.rusi.org/following-the-fraud-the-role-of-money-mules.pdf">RUSI</a> по £7,2 млн почти 28% ушло со счетов дропов за 15 минут, ещё 25% за час</td><td>Забегает вперёд: когда и сколько уйдёт дальше</td></tr>
+<tr><td>Возвращают крохи</td><td>Пишут, что заблокировали 117 млрд ₸, а вернули 5,9 млрд: <a href="https://centralmedia24.kz/kibermoshennichestvo-kazakhstan-2026-statistika-antifrod-vozvrat-deneg/">CentralMedia24</a></td><td>Приносит обратно: считает, чьи деньги лежат на счёте</td></tr>
+<tr><td>Аналитик тонет в тревогах</td><td>Продавцы таких систем называют 85–95% ложных и 20–45 минут на одну: <a href="https://www.facctum.com/blog/aml-false-positive-report">Facctum</a></td><td>27 дел вместо сотни строк, у каждого готов вопрос клиенту</td></tr>
+<tr><td>Граф из шариков не читается</td><td>В <a href="https://arxiv.org/abs/2605.10522">работе 2026 года</a> такой граф плохо показывает путь денег и теряет читаемость уже на 20–100 узлах</td><td>След идёт по времени слева направо, как на картинке выше</td></tr>
+</tbody></table>
+<p>Рынок идёт туда же: Нацбанк <a href="https://finratings.kz/news/17798-natsbank-kazakhstana-vnedrit-ii-dlia-proverki-perevodov-podozritelnye-operatsii-smogut-ostanavlivat-do-zachisleniia-deneg/">планирует ИИ</a>, который остановит подозрительный перевод до зачисления.</p></div></section>
+
+<section class="band" id="idea"><div class="w"><h2>Говорят, деньги не пахнут. Наш пёс не согласен</h2>
+<p>По-русски таз — это то, в чём отмывают. По-казахски тазы — охотничий пёс, который берёт след. Он входит в <a href="https://www.gov.kz/memleket/entities/ecogeo/press/news/details/1284683?lang=ru">«Жеті қазына»</a>, семь сокровищ казахов. Название шутит само, а чужой ИИ вряд ли предложит такое же.</p>
+<p>Экран тоже другой. Я открыл шесть похожих хакатонных проектов, и главное там одно и то же: граф из кружков и стрелок. У вас белый снег, и каждый перевод оставил на нём след. По-казахски это <a href="https://infourok.ru/ansonarda-brkitshi-shiadi-aa-753774.html">қансонар</a>, след на свежем снегу. А лисий след тянется <a href="https://www.woodlandtrust.org.uk/blog/2017/12/animal-tracks-snow-print-identification/">одной ровной линией</a>, прямо как цепочка дропов.</p>
+<p class="path">Путь аналитика короткий: загрузил файл, увидел 27 дел вместо 1000 строк, открыл самое горячее, пустил пса по следу, отметил для проверки.</p>
+<div class="two"><ul class="can">
+<li><svg><use href="#paw"/></svg><div><b>Берёт след</b>Нажал на перевод, и пёс бежит вперёд (куда ушли деньги) или назад (откуда пришли).</div></li>
+<li><svg><use href="#paw"/></svg><div><b>Чует запах</b>У каждого счёта видна доля чужих денег: у дропов из цепочек 100%, у магазинов от 1 до 16%. Деньги полежали неделю, а след остался.</div></li>
+<li><svg><use href="#paw"/></svg><div><b>Забегает вперёд</b>Говорит, когда и сколько уйдёт дальше. В шести быстрых сетях первая тревога звучала за 47–83 минуты до конца, внутри ещё было 4,04 млн ₸.</div></li>
+<li><svg><use href="#paw"/></svg><div><b>Не лает на своих</b>Сначала ищет алиби: зарплата, подарок, магазин. Нашёл — оценка падает, и написано почему.</div></li>
+<li><svg><use href="#paw"/></svg><div><b>Приносит обратно</b>11 человек скинули 285 000 ₸, дальше ушло 273 600 ₸. Пёс считает, кому сколько причитается: каждому 96% его суммы.</div></li></ul>
+<div style="display:grid;gap:12px"><div class="case"><header><div><h3>Дело 4</h3><p>Полдень 24 ноября, пять переводов</p></div><div class="score">86<span>из 100</span></div></header>
+<ul><li>Деньги прошли пять шагов за 81 минуту и нигде не задержались</li><li>Четырём счетам-посредникам от 15 до 26 дней</li><li>Последний шаг: банкомат, 405 600 ₸</li><li><b>Алиби:</b> не зарплата, не магазин, не сбор</li><li><b>Спросить у ACC0158:</b> «Вы сами отправили 476 000 ₸ 24 ноября в 11:52?»</li></ul>
+<div class="row"><button class="btn" id="mark" type="button">Отметить для проверки</button><button class="btn alt" id="own" type="button">Это свои</button></div><small id="cs" aria-live="polite">Пёс показывает, решает человек.</small></div><small>Макет карточки, данные из вашего файла.</small></div></div></div></section>
+
+<section class="band night" id="fox"><div class="w"><h2>Лиса учит пса</h2>
+<p>Это часть, которая кажется невозможной за 48 часов. По критериям балл выше у решения, которое держится и на новых данных. Обычно это обещают словами, а вы дайте жюри мышку: пусть спрячут преступление сами.</p>
+<p>Лиса — генератор схем. Она придумывает новые цепочки и прячет их среди обычных переводов. Где пёс промахнулся, туда бегут сотни новых лис, и он на них учится. Нажмите на любую клетку: внутри работает черновик движка.</p>
+<div class="maps"><div><h3>Пёс до тренировки</h3><div class="map" id="map-before"></div></div><div><h3>Пёс после тренировки</h3><div class="map" id="map-after"></div></div></div>
+<small>В клетке число пойманных цепочек из 100: поймана, если отмечены хотя бы 4 перевода из 5. Слева комиссия дропа, сверху пауза между переводами. Цепочка маленькая: 5 переводов, на старте 90 000 ₸. Оранжевая рамка — всё, что видят обычные правила. За ней у них почти ноль.</small>
+<div class="res"><p id="rs" aria-live="polite" style="font-weight:600"></p><div id="res"></div><div class="row"><button class="btn" id="again" type="button">Выпустить ещё одну лису</button></div></div>
+<div class="facts"><p><b>1345 чисел</b>Столько весит вся нейросеть. Она обучилась за пару секунд на видеокарте и работает в этой вкладке, без ключей и сервера.</p><p><b>97–101 из 102</b>Столько она нашла в вашем файле без ложных тревог, хотя училась только на выдуманных городах.</p><p><b>DARPA</b>В программе <a href="https://www.isi.edu/news/85508/researchers-seek-to-catch-money-launderers-by-building-a-machine-that-out-thinks-them">A3ML</a> одни команды придумывают схемы отмывания, другие учатся их ловить. У вас будет школьная версия той же мысли.</p></div>
+<p><b>Чего пёс не умеет.</b> Совсем новый вид схемы он не угадает. Я убирал с тренировки по одному виду: цепочки, кольца и ромбы он всё равно находил, а дробление, ночные серии, сборщиков, телепорты и скачки — нет. Поэтому главные здесь правила, они ещё и объясняют причину, а нейросеть работает вторым носом.</p></div></section>
+
+<section class="band" id="eyes"><div class="w"><h2>Посмотрел на идею чужими глазами</h2>
+<div class="eyes">
+<div><h3>Аналитик банка</h3><q>Мне некогда смотреть мультики</q><p>Поэтому первым идёт список дел, самые горячие сверху. Погоня открывается по нажатию, движение можно выключить.</p></div>
+<div><h3>Начальник банка, покупатель</h3><q>Куда уходят данные клиентов?</q><p>Никуда, всё считается в браузере. Банки смогут обмениваться рисунком схемы без имён клиентов. <a href="https://www.darpa.mil/research/programs/a3ml-anticipatory-adaptive">DARPA</a> тоже хочет описывать схемы, не передавая чувствительные данные.</p></div>
+<div><h3>Человек, у которого украли</h3><q>Мне всё равно, какой там граф. Верните моё</q><p>Из-за него появилась способность «приносит обратно». В описаниях шести похожих проектов её нет.</p></div>
+<div><h3>Честный клиент</h3><q>Я просто получил зарплату</q><p>Алиби проверяется до тревоги. Кнопки «заблокировать» нет, причина видна всегда.</p></div>
+<div><h3>Жюри</h3><q>Красиво. А работает?</q><p>Лиса отвечает вживую. А в PDF честно покажите, где пёс ошибается: вживую он успевает гавкнуть на первые переводы зарплаты, пока не увидел остальные.</p></div>
+<div><h3>Скептик</h3><q>Тазы — борзая, она охотится глазами</q><p>Верно, и скорость нам нужна: успеть до банкомата. Но и чутьё у неё есть, тазы <a href="https://ru.wikipedia.org/wiki/Тазы_(порода_собак)">сами находят лису по следу</a>.</p></div>
+<div><h3>Другая команда со своим ИИ</h3><q>У нас тоже граф и правила</q><p>И это нормально, ядро у всех одно. Но прогноза следующего перевода и расчёта возврата не было ни в одном из шести похожих проектов.</p></div>
+<div><h3>Ваша команда</h3><q>Успеем?</q><p>Черновик движка уже есть, около 150 строк. Самое долгое — экран, поэтому в плане ниже есть линия, по которой режем.</p></div></div>
+<div class="two"><div><h3>Убрать</h3><ul style="margin-top:12px"><li>3D-мир и графовую нейросеть: съедят всё время.</li><li>Блокчейн-модуль: отдельный кейс внутри кейса.</li><li>Чат на весь экран и тёмный хакерский стиль: будут у многих.</li><li>Звук лая по умолчанию: в банке это раздражает.</li></ul></div><div><h3>Добавить</h3><ul style="margin-top:12px"><li><b>Стрелки и номера счетов на следе.</b> Граф в условии обязателен, и жюри должно его узнать с первого взгляда.</li><li>«Что спросить у клиента»: аналитик сразу знает следующий шаг.</li><li>Кнопку «Это свои»: ошибка пса исправляется за секунду.</li><li>Понятный ответ на битый файл: «в строке 17 нет суммы».</li><li>Интерфейс на русском и казахском.</li></ul></div></div></div></section>
+
+<section class="band tint" id="ideas"><div class="w"><h2>Перебрал <span class="total">64</span> направления, до финала дошли пять</h2>
+<p>Тысяч не было, врать не буду: после шестидесяти пошли повторы.</p>
+<table class="stack"><thead><tr><th>Финалист</th><th>Суть</th><th>Почему так</th></tr></thead><tbody>
+<tr><td>Тазы и Лиса</td><td>Пёс идёт по следу денег, лиса его тренирует</td><td><b>Беру.</b> Образ сам объясняет анализ, этику и проверку на новых данных</td></tr>
+<tr><td>Трек-номер для украденных денег</td><td>Как посылка: принято, в пути, выдано в банкомате</td><td>Запасной вариант. Самый понятный, но без характера и без соперника, как лиса</td></tr>
+<tr><td>VAR для банка</td><td>Как видеоповтор в футболе: переводы — это пасы, система показывает повтор, решает судья</td><td>Честно по этике и понятно всем, кто смотрит футбол. Но VaR в банках уже значит другое: мера риска</td></tr>
+<tr><td>Метро грязных денег</td><td>Счета — станции, следующая остановка банкомат</td><td>Красивая карта, но анализ от неё не меняется</td></tr>
+<tr><td>Адвокат счёта</td><td>ИИ ищет, почему человек невиновен</td><td>Сильная мысль, одной её мало. Стала алиби</td></tr></tbody></table>
+<p><b>Почти наверняка будет у других:</b> доска детектива с нитками, чат по данным, галактика или паутина счетов, река денег, карта Казахстана с дугами, светофор риска, названия на Mule, Graph, Shield и Guard. Граф и слово Mule повторяются и в готовых хакатонных проектах: <a href="https://github.com/Hunter764/GraphMule">GraphMule</a>, <a href="https://github.com/likith-creator/MuleScope">MuleScope</a>, <a href="https://github.com/tanay1122/MuleGuard">MuleGuard</a>, <a href="https://github.com/Senzar36/Money-Muling">Quasar</a>, <a href="https://github.com/Rohan1507-rc/DECODEP_Hackthon2026">MULEGUARD AI</a>, <a href="https://github.com/Abdulkhafeez/qalqon-antifraud">Qalqon</a>.</p>
+<details><summary>Все <span class="total">64</span> направления и почему нет</summary><div class="all" id="all"></div></details></div></section>
+
+<section class="band" id="score"><div class="w"><h2>Где берём 100 баллов</h2>
+<table class="stack"><thead><tr><th>Критерий</th><th>Баллы</th><th>Чем берём</th></tr></thead><tbody>
+<tr><td>Техническая реализация</td><td class="n">25</td><td>Всё в браузере, битый файл не роняет сайт, запуск по README с первого раза. При равенстве решает этот критерий</td></tr>
+<tr><td>Инновационность</td><td class="n">20</td><td>Прогноз, запах, лиса и четыре своих признака: ромб, кольцо, телепорт, медленный след. Необычная подача тоже считается: снег и погоня</td></tr>
+<tr><td>Релевантность</td><td class="n">15</td><td>Один путь без тупиков: список дел, счёт, след</td></tr>
+<tr><td>Качество ИИ и аналитики</td><td class="n">15</td><td>results.csv, ловушки без тревог, пороги объясняет карта слепых зон</td></tr>
+<tr><td>Применимость</td><td class="n">15</td><td>Причины простыми словами, вопрос клиенту, решает человек</td></tr>
+<tr><td>Демонстрация</td><td class="n">10</td><td>Погоня в первые 20 секунд видео</td></tr></tbody></table></div></section>
+
+<section class="band tint" id="plan"><div class="w"><h2>План до 29 декабря, 23:59</h2>
+<table class="stack"><thead><tr><th>Когда</th><th>Движок</th><th>Экран</th><th>Доказательства</th></tr></thead><tbody>
+<tr><td>27, днём</td><td>CSV, проверка колонок, правила, <b>results.csv</b></td><td>Снег, список дел, карточка</td><td>Битые файлы для теста, начать README</td></tr>
+<tr><td>27, вечером</td><td>Алиби, ромб, кольцо, телепорт</td><td>След по оси времени</td><td>Проверить все 64 ловушки</td></tr>
+<tr><td>28, днём</td><td>Запах и прогноз</td><td>Погоня с ползунком</td><td>PDF: проблема, признаки, ошибки</td></tr>
+<tr><td>28, вечером</td><td>Лиса и тренировка</td><td>Экран «Лиса»</td><td>Сценарий видео</td></tr>
+<tr><td>29, до 14:00</td><td>Только починка</td><td>Телефон, режим без движения</td><td>Записать видео</td></tr>
+<tr><td>29, до 20:00</td><td>Запуск с чистой папки</td><td>Выложить сайт</td><td>Сдать, четыре часа запаса</td></tr></tbody></table>
+<p><b>Линия отреза.</b> Если к вечеру 28-го не работает путь «список, счёт, след», выбрасывайте по порядку: тренировку лисы, возврат денег, прогноз. Ядро и results.csv не трогать: баллы дают за то, что работает, обещания не считаются.</p></div></section>
+
+<section class="band" id="pitch"><div class="w"><h2>Первые 40 секунд видео</h2>
+<div class="say"><p>По-русски таз — это то, в чём отмывают. По-казахски тазы — тот, кто берёт след.</p><p>Посылку из Китая мы отслеживаем до подъезда. А украденные деньги теряем за час.</p><p>Обычный вторник, 24 ноября. Со счёта ушло 476 тысяч тенге, через час двадцать они уже в банкомате. Тазы залаял на первом переводе. На втором сказал, когда и сколько уйдёт дальше. Ошибся на три минуты.</p><p>Говорят, деньги не пахнут. Наш пёс не согласен.</p></div><p>Дальше покажите все четыре обязательные функции: жюри проверяет их и по видео.</p></div></section>
+
+<section class="band tint" id="risk"><div class="w"><h2>Где я могу ошибаться</h2>
+<ul><li>102 подозрительных и 64 ловушки — моя разметка. Настоящие ответы только у жюри.</li><li>Прогноз точный, потому что учебные схемы ровные. В настоящем банке разброс будет больше.</li><li>Запах — верхняя оценка: сколько денег было на счетах до 1 ноября, файл не говорит.</li><li>Уникальность обещать нельзя. Антифрода с именем «Тазы» я не нашёл. Но похожие на лису мысли уже были: у <a href="https://github.com/likith-creator/MuleScope">MuleScope</a> генератор новых уловок стоит в планах, а в поиске мелькнул проект Case50, где схему вставляли прямо во время демо.</li><li>Шутку про таз и казахские слова проверьте на старших и на носителях языка. У Абая в «Қансонарда» охотятся с беркутом, не с тазы.</li><li>Держите репозиторий закрытым до последнего вечера и не публикуйте эту страницу: здесь ваши находки.</li></ul></div></section>
+
+<section class="band" id="src"><div class="w"><h2>Источники</h2><ul class="src">
+<li><a href="https://quathack.onrender.com/">QUATATHON: кейсы и критерии</a></li><li><a href="https://aktobefood.kz/">MK Family, доставка</a></li>
+<li><a href="https://www.nur.kz/nurfin/personal/2384976-skolko-kazahstancev-sudyat-za-nezakonnye-perevody/">NUR.KZ: дела дропов, 75% обвиняемых от 18 до 29 лет</a></li><li><a href="https://digitalbusiness.kz/2026-10-05/yastrebi-golubi-i-filin-kak-ii-menyaet-rabotu-natsbanka/">Digital Business: как ИИ меняет работу Нацбанка</a></li>
+<li><a href="https://finratings.kz/news/17042-kartu-zablokirovali-iz-za-perevoda-kak-vybratsia-iz-bankovskogo-chernogo-spiska/">FinRatings: как честный человек попадает в цепочку</a></li><li><a href="https://arxiv.org/pdf/2306.16424">AMLworld: восемь рисунков отмывания</a></li>
+<li><a href="https://www.cl.cam.ac.uk/~rja14/Papers/making-bitcoin-legal.pdf">Кембридж: как считать долю грязных денег</a></li><li><a href="https://www.darpa.mil/research/programs/a3ml-anticipatory-adaptive">DARPA: программа A3ML</a></li>
+<li><a href="https://www.mos.ru/news/item/86023073/">Mos.ru: как выглядит след лисы</a></li><li><a href="https://en.wikipedia.org/wiki/Pecunia_non_olet">Откуда взялось «деньги не пахнут»</a></li></ul></div></section>
+<script src="data.js"></script><script src="nets.js"></script><script src="engine.js"></script><script src="scene.js"></script><script src="app.js"></script>
+</body></html>

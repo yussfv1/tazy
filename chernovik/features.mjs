@@ -1,0 +1,21 @@
+import { km } from './engine.mjs';
+const MIN = 60000, H = 60 * MIN, D = 24 * H; const med = a => { if (!a.length) return 0; const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+export const NAMES = ['log_сумма', 'раз_к_обычной', 'нет_истории', 'ночь', 'серия_30м', 'людей_в_серии', 'получатель_магазин', 'вход_людей_48ч', 'вход_одинаковых', 'слив_получателя_24ч', 'транзит_дальше', 'пауза_дальше', 'транзит_до', 'пауза_до', 'вернулось', 'под_порогом', 'скорость', 'скорость_след', 'возраст_счёта', 'возраст_получателя', 'банкомат', 'выплат_за_2ч', 'отправитель_не_получает', 'раздроблено_дальше'];
+const THR = [50000, 100000, 200000, 300000, 500000, 1000000];
+export function features(rows) {
+  const O = new Map(), I = new Map(); for (const x of rows) { (O.get(x.s) || O.set(x.s, []).get(x.s)).push(x); (I.get(x.r) || I.set(x.r, []).get(x.r)).push(x); } const o = a => O.get(a) || [], i = a => I.get(a) || [];
+  const shopLike = a => !o(a).length && new Set(i(a).map(x => x.s)).size >= 8 && new Set(i(a).map(x => Math.floor(x.t / D))).size >= 6 ? 1 : 0; const shop = new Map([...I.keys()].map(a => [a, shopLike(a)]));
+  const back = x => { let ok = 0; const go = (y, n) => { if (ok || n > 5) return; for (const z of o(y.r)) if (z.t > y.t && z.t - x.t <= 3 * D && z.a <= y.a && z.a >= y.a * .85) { if (z.r === x.s && n >= 2) { ok = 1; return; } go(z, n + 1); } }; if (x.a >= 40000) go(x, 1); return ok; };
+  const base = rows.map(x => {
+    const mine = o(x.s), oth = mine.filter(y => y !== x).map(y => y.a), m = med(oth); const p2p = !shop.get(x.r);
+    const ser = mine.filter(y => Math.abs(y.t - x.t) <= 30 * MIN && !shop.get(y.r)); const win = i(x.r).filter(y => Math.abs(y.t - x.t) <= 48 * H); const sum = win.reduce((s, y) => s + y.a, 0); const lastIn = Math.max(...win.map(y => y.t));
+    const drain = Math.min(1.2, Math.max(0, ...o(x.r).filter(y => y.t > x.t && y.t - lastIn <= D).map(y => y.a)) / sum); const nx = o(x.r).filter(y => y.t > x.t && y.t - x.t <= 3 * D && y.a >= x.a * .7 && y.a <= x.a && !shop.get(y.r)); const pv = i(x.s).filter(y => y.t < x.t && x.t - y.t <= 3 * D && x.a >= y.a * .7 && x.a <= y.a);
+    const sp = o(x.r).filter(y => y.t > x.t && y.t - x.t <= 90 * MIN && !shop.get(y.r)); const spS = sp.reduce((s, y) => s + y.a, 0) / x.a; const thr = a => THR.some(T => a < T && a >= T * .97); const k = mine.indexOf(x), v = (a, b) => { if (!a || !b) return 0; const d = km(a.city, b.city), h = Math.abs(b.t - a.t) / H; return d > 0 ? Math.min(20, Math.log2(1 + d / Math.max(h, .02) / 100)) : 0; };
+    const rAge = o(x.r)[0]?.age; const h = new Date(x.t).getUTCHours(); const same = win.filter(y => y.a === x.a).length; const two = mine.filter(y => Math.abs(y.t - x.t) <= 2 * H);
+    return [Math.log10(x.a), oth.length ? Math.min(8, Math.log2(Math.max(.1, x.a / m))) : 0, oth.length < 2 ? 1 : 0, h < 6 || h >= 23 ? 1 : 0, Math.min(10, ser.length), Math.min(10, new Set(ser.map(y => y.r)).size), p2p ? 0 : 1, p2p ? Math.min(20, new Set(win.map(y => y.s)).size) : 0, win.length > 3 ? same / win.length : 0, p2p && win.length ? (drain > 1.1 ? 0 : drain) : 0,
+      p2p && nx.length ? 1 : 0, nx.length ? Math.log10(1 + (nx[0].t - x.t) / MIN) : 4, pv.length ? 1 : 0, pv.length ? Math.log10(1 + (x.t - pv.at(-1).t) / MIN) : 4, 0, p2p && thr(x.a) ? Math.min(8, mine.filter(y => y.r === x.r && thr(y.a) && Math.abs(y.t - x.t) <= D).length) : 0, v(mine[k - 1], x), v(x, mine[k + 1]), Math.log10(x.age + 1), rAge ? Math.log10(rAge + 1) : 2, x.ch === 'atm' ? 1 : 0, Math.min(20, new Set(two.map(y => y.r)).size), i(x.s).length ? 0 : 1, sp.length >= 2 && spS >= .7 && spS <= 1 ? 1 : 0];
+  });
+  // кольцо: помечаем все шаги круга
+  const ring = new Set(); const dfs = (path) => { const l = path.at(-1); if (l.r === path[0].s && path.length >= 3) { path.forEach(p => ring.add(p.id)); return; } if (path.length >= 6) return; for (const z of o(l.r)) if (z.t > l.t && z.t - path[0].t <= 3 * D && z.a <= l.a && z.a >= l.a * .88 && !path.some(p => p.s === z.r && p !== path[0])) dfs([...path, z]); }; rows.forEach(x => { if (x.a >= 50000) dfs([x]); }); rows.forEach((x, j) => { base[j][14] = ring.has(x.id) ? 1 : 0; });
+  return base;
+}

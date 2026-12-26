@@ -1,10 +1,11 @@
 // Начало приложения: шапка, переключение экранов, перетаскивание файла.
-import { app, go, onChange, openFile, openFromAddress } from './ui/app.js';
+import { app, go, onChange, openFile, openFromAddress, openHandle } from './ui/app.js';
 import { dataScreen } from './ui/data-screen.js';
 import { risksScreen } from './ui/risks-screen.js';
 import { graphScreen } from './ui/graph-screen.js';
 import { checkScreen } from './ui/check-screen.js';
 import { rulesScreen } from './ui/rules-screen.js';
+import { installButton, prepareInstall } from './ui/install.js';
 import { el, fill } from './ui/dom.js';
 import { standing } from './dog/drawing.js';
 
@@ -20,8 +21,8 @@ const header = document.getElementById('header'), main = document.getElementById
 
 const logo = el('svg.logo', { viewBox: '24 -122 78 62', 'aria-hidden': 'true' });
 logo.innerHTML = standing();
-const tabs = el('nav', { 'aria-label': 'Экраны' });
-fill(header, el('a.brand', { href: '#data', onclick: open('data') }, logo, 'Тазы'), tabs);
+const tabs = el('nav', { 'aria-label': 'Экраны' }), corner = el('div.corner');
+fill(header, el('a.brand', { href: '#data', onclick: open('data') }, logo, 'Тазы'), tabs, corner);
 
 function open(tab) {
   return event => { event.preventDefault(); go(tab); };
@@ -52,10 +53,14 @@ window.addEventListener('popstate', event => openFromAddress(event.state));
 
 // Файл можно бросить на любой экран
 document.addEventListener('dragover', event => event.preventDefault());
-document.addEventListener('drop', event => {
+document.addEventListener('drop', async event => {
   event.preventDefault();
-  const [file] = event.dataTransfer.files;
-  if (file) openFile(file);
+  const [file] = event.dataTransfer.files, item = [...event.dataTransfer.items].find(({ kind }) => kind === 'file');
+  if (!file) return;
+  const handle = await item?.getAsFileSystemHandle?.().catch(() => null);
+  if (handle?.kind === 'file') openHandle(handle); else openFile(file);
 });
+
+prepareInstall(() => fill(corner, installButton()));
 
 openFromAddress(history.state?.selected ? null : history.state);

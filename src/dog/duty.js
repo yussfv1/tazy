@@ -1,0 +1,46 @@
+// Дежурство: переводы приходят один за другим, и пёс каждый раз знает только то, что уже случилось.
+import { analyze } from '../core/analyze.js';
+import { nextStep, trailTo, usualWait } from '../core/next.js';
+
+const MEMORY = 20_000; // сколько последних переводов помним, чтобы на больших файлах не тормозить
+
+export class Duty {
+  /** past: переводы, которые были до начала дежурства. threshold: с какой оценки лаять. */
+  constructor(past = [], threshold = 70) {
+    this.rows = past.slice(-MEMORY).map(copy);
+    this.threshold = threshold;
+    this.trusted = new Set(); // счета, про которые человек сказал «это свои»
+    this.known = new Set(this.rows.map(row => row.id));
+  }
+
+  /**
+   * Пришли новые переводы. Возвращает, на что лаять, самое опасное первым:
+   * [{ item: дело, row: новый перевод, trail: его след от начала, next: когда ждать следующий шаг }]
+   */
+  add(rows) {
+    const fresh = rows.filter(row => !this.known.has(row.id)).map(copy);
+    if (!fresh.length) return [];
+    const isNew = new Set(fresh.map(row => row.id));
+    for (const id of isNew) this.known.add(id);
+    this.rows = [...this.rows, ...fresh].sort((a, b) => a.time - b.time).slice(-MEMORY);
+
+    const { cases } = analyze(this.rows);
+    const waits = cases.filter(item => item.kind === 'chain' && !item.rows.some(row => isNew.has(row.id))).map(item => usualWait(item.rows));
+    const spare = waits.length ? waits.reduce((sum, wait) => sum + wait) / waits.length : null;
+
+    return cases
+      .filter(item => item.score >= this.threshold && item.rows.some(row => isNew.has(row.id)) && !item.rows.some(row => this.trusted.has(row.from)))
+      .map(item => {
+        const row = item.rows.filter(({ id }) => isNew.has(id)).at(-1);
+        const trail = MOVING.has(item.kind) ? trailTo(row, this.rows) : [row];
+        return { item, row, trail, next: MOVING.has(item.kind) ? nextStep(trail, spare) : null };
+      });
+  }
+
+  trust(ids) { for (const id of ids) this.trusted.add(id); }
+}
+
+const MOVING = new Set(['chain', 'amount']); // схемы, где деньги идут дальше и за ними можно успеть
+
+/** Оценки пишутся прямо в перевод, поэтому работаем с копиями: на экранах приложения ничего не поменяется. */
+const copy = ({ id, time, from, to, amount, channel, city, age }) => ({ id, time, from, to, amount, channel, city, age });

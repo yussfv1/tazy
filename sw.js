@@ -1,0 +1,100 @@
+// Работа без интернета. Сначала берём свежий файл из сети, а если сети нет, сохранённую копию.
+// Здесь только файлы самого приложения. Таблицы, которые открывает человек, сюда не попадают:
+// браузер читает их прямо с диска, а не по сети.
+const CACHE = 'tazy', PATIENCE = 4000; // сколько ждём медленную сеть, мс
+
+// Список собирает команда «npm run offline», а тест следит, чтобы в нём были все файлы
+const FILES = [
+  'index.html',
+  'manifest.webmanifest',
+  'data/transactions.csv',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/icon-apple-180.png',
+  'icons/icon-maskable-512.png',
+  'icons/icon.svg',
+  'styles/base.css',
+  'styles/check.css',
+  'styles/graph.css',
+  'styles/report.css',
+  'styles/screens.css',
+  'src/core/alibi.js',
+  'src/core/analyze.js',
+  'src/core/calm.js',
+  'src/core/cases.js',
+  'src/core/csv.js',
+  'src/core/ledger.js',
+  'src/core/next.js',
+  'src/core/nose.js',
+  'src/core/report.js',
+  'src/core/results.js',
+  'src/core/roles.js',
+  'src/core/score.js',
+  'src/core/signs/amount.js',
+  'src/core/signs/chain.js',
+  'src/core/signs/collector.js',
+  'src/core/signs/index.js',
+  'src/core/signs/night.js',
+  'src/core/signs/ring.js',
+  'src/core/signs/small.js',
+  'src/core/signs/split.js',
+  'src/core/signs/teleport.js',
+  'src/core/words.js',
+  'src/dog/drawing.js',
+  'src/dog/duty.js',
+  'src/dog/meadow.js',
+  'src/dog/run.js',
+  'src/eyes/letters.js',
+  'src/eyes/look.js',
+  'src/eyes/read.js',
+  'src/eyes/shapes.js',
+  'src/eyes/worker.js',
+  'src/fox/answers.js',
+  'src/fox/check.js',
+  'src/fox/scene.js',
+  'src/fox/town.js',
+  'src/graph/draw.js',
+  'src/graph/layout.js',
+  'src/graph/picture.js',
+  'src/main.js',
+  'src/report/buttons.js',
+  'src/report/content.js',
+  'src/report/open.js',
+  'src/report/page.js',
+  'src/report/table.js',
+  'src/ui/app.js',
+  'src/ui/card.js',
+  'src/ui/check-screen.js',
+  'src/ui/data-screen.js',
+  'src/ui/dom.js',
+  'src/ui/graph-screen.js',
+  'src/ui/install.js',
+  'src/ui/risks-screen.js',
+  'src/ui/rules-screen.js',
+  'src/ui/score.js',
+  'src/ui/table.js',
+];
+
+self.addEventListener('install', event => event.waitUntil(save()));
+self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', event => {
+  const { request } = event;
+  if (request.method === 'GET' && new URL(request.url).origin === self.location.origin) event.respondWith(answer(request));
+});
+
+async function save() {
+  const cache = await caches.open(CACHE);
+  await cache.addAll(['./', ...FILES].map(path => new Request(path, { cache: 'no-cache' })));
+  await self.skipWaiting();
+}
+
+async function answer(request) {
+  const cache = await caches.open(CACHE);
+  try {
+    const fresh = await fetch(request, { cache: 'no-cache', signal: AbortSignal.timeout(PATIENCE) });
+    if (fresh.ok) await cache.put(request, fresh.clone());
+    return fresh;
+  } catch {
+    return await cache.match(request, { ignoreSearch: true }) ?? (request.mode === 'navigate' ? cache.match('./') : Response.error());
+  }
+}

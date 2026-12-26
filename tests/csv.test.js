@@ -145,11 +145,11 @@ test('README.md рассказывает про каждый файл', () => {
   for (const name of readdirSync(FILES).filter(file => file.endsWith('.csv'))) assert.ok(list.includes(`\`${name}\``), `нет в списке: ${name}`);
 });
 
-// Эти поломки уже чинили (issue #10 и #12). Тесты следят, чтобы они не вернулись
-test('stray-quote.csv: лишняя кавычка портит одну строку, а не весь остаток', () => {
+// Эти поломки уже чинили (issue #10, #11 и #12). Тесты следят, чтобы они не вернулись
+test('stray-quote.csv: лишняя кавычка не съедает следующие строки', () => {
   const { rows, problemCount } = open('stray-quote.csv');
-  assert.ok(rows.length >= 4, `прочитано ${rows.length} из 5`);
-  assert.equal(rows.length + problemCount, 5);
+  assert.equal(rows.length, 5);
+  assert.equal(problemCount, 0);
 });
 
 test('cut-row.csv: обрезанная строка названа, а не прочитана как 499 ₸', () => {
@@ -164,8 +164,14 @@ test('extra-comma.csv: 49,900 без кавычек не превращаетс�
   assert.equal(problemCount, 1);
 });
 
-test('dots-in-amount.csv: 49.900 не превращается в 49,9 ₸', () => {
-  assert.ok(!amounts(open('dots-in-amount.csv').rows).includes(49.9), 'прочитано 49,9 ₸');
+test('dots-in-amount.csv: 49.900 это 49 900 ₸, а не 49,9 ₸', () => {
+  assert.deepEqual(amounts(open('dots-in-amount.csv').rows), [12500, 49900]);
+});
+
+test('all-bad.csv: у каждой строки названа причина', () => {
+  const { problems } = open('all-bad.csv');
+  assert.deepEqual(problems.map(({ line }) => line), [2, 3, 4, 5, 6]);
+  for (const { text } of problems) assert.match(text, /непонятная дата/);
 });
 
 test('amount-bad.csv: про ноль и минус не говорим «не похожа на число»', () => {

@@ -147,10 +147,10 @@ function aboutAmount(text) {
 
 const normalizeName = name => tidy(name).toLowerCase().replace(/\s+/g, '_');
 
-/** Значение без пробелов и случайных кавычек по краям. */
+/** Значение без пробелов по краям. Кавычку без пары убираем: это опечатка, а «ТЦ "Керуен"» не трогаем. */
 function tidy(cell = '') {
   const text = cell.trim();
-  return text.includes('"') ? text.replace(/^["\s]+|["\s]+$/g, '') : text;
+  return text.split('"').length % 2 ? text : text.replace(/^["\s]+|["\s]+$/g, '');
 }
 
 function withoutTail(cells) {

@@ -1,0 +1,2 @@
+transaction_id,timestamp,sender_account,receiver_account,amount,channel,city,sender_account_age_days
+T000001,2026-11-14 09:12:45,ACC0101,ACC0201,12500,mobile,Актобе,640

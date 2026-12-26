@@ -69,7 +69,7 @@ function loaded() {
       fact(period(summary.from, summary.to), 'период')),
     el('div.found', null,
       el('p', null, cases.length
-        ? `Пёс взял след: ${plural(cases.length, 'дело', 'дела', 'дел')}, в них ${plural(summary.suspicious, 'подозрительный перевод', 'подозрительных перевода', 'подозрительных переводов')}.`
+        ? `Пёс взял след: ${plural(cases.length, 'дело', 'дела', 'дел')}, ${cases.length % 10 === 1 && cases.length % 100 !== 11 ? 'в нём' : 'в них'} ${plural(summary.suspicious, 'подозрительный перевод', 'подозрительных перевода', 'подозрительных переводов')}.`
         : 'Пёс ничего подозрительного не учуял.'),
       el('button.main', { type: 'button', onclick: () => go('risks') }, 'Смотреть риски')),
     skipped(),

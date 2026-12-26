@@ -1,6 +1,7 @@
 // Причины для спокойных операций. Низкая оценка тоже должна быть понятна человеку.
 import { money, times } from './words.js';
 import { usualAmount } from './ledger.js';
+import { NOSE } from './nose.js';
 
 export function calmReasons(row, book, met) {
   const reasons = [];
@@ -9,7 +10,8 @@ export function calmReasons(row, book, met) {
 
   if (usual && row.amount > usual * 2) reasons.push(`Сумма в ${times(row.amount / usual)} выше обычной, но сама по себе небольшая`);
   else if (usual) reasons.push(`Обычная сумма для этого счёта: ${money(row.amount)}`);
-  else reasons.push(`Небольшая сумма, ${money(row.amount)}`);
+  else if (row.amount < NOSE.small.bigAmount) reasons.push(`Небольшая сумма, ${money(row.amount)}`);
+  else reasons.push(`Сумму ${money(row.amount)} сравнить не с чем: у счёта почти нет переводов`);
 
   if (book.get(row.to).shop) reasons.push('Получатель похож на магазин: ему платят много разных людей');
   else if (met) reasons.push('Этому получателю платили и раньше');

@@ -4,10 +4,9 @@ import { between, total } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
 export default {
-  id: 'split',
-  name: 'Дробление',
-  own: false,
-  about: 'Три и больше перевода за сутки чуть ниже круглой суммы: 49 900 вместо 50 000.',
+  finds: [
+    { id: 'split', name: 'Дробление', own: false, weight: NOSE.split.weight, about: 'Три и больше перевода за сутки чуть ниже круглой суммы: 49 900 вместо 50 000.' },
+  ],
 
   find(book, report, alibi) {
     const { count, period, weight } = NOSE.split;

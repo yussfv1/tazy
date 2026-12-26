@@ -9,12 +9,9 @@ export function meadow() {
   const dog = el('g', { transform: 'translate(1090 470) scale(2.1)' });
   const sleep = el('g', { class: 'zzz' });
   const scene = el('svg.meadow', { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, preserveAspectRatio: 'xMaxYMax slice', 'aria-hidden': 'true' },
-    el('defs', null, el('linearGradient', { id: 'sky', x1: 0, y1: 0, x2: 0, y2: 1 },
-      el('stop', { offset: 0, class: 'sky-top' }), el('stop', { offset: 0.75, class: 'sky-bottom' }))),
-    el('rect', { width: WIDTH, height: HEIGHT, fill: 'url(#sky)' }),
     el('circle', { cx: 1290, cy: 92, r: 40, class: 'sun' }),
-    el('path', { class: 'hill far', d: 'M0 372C180 270 330 300 520 336C690 240 850 232 1010 318C1160 262 1300 256 1440 312V560H0Z' }),
-    el('path', { class: 'hill near', d: 'M0 420C260 352 480 396 700 386C960 330 1200 392 1440 352V560H0Z' }),
+    el('path', { class: 'hill far', d: 'M0 356C120 286 250 262 390 300C500 330 560 344 660 306C780 260 900 240 1030 284C1130 318 1210 316 1300 288C1350 272 1400 272 1440 282V560H0Z' }),
+    el('path', { class: 'hill near', d: 'M0 412C180 372 330 398 520 392C740 384 860 344 1040 356C1200 366 1320 372 1440 346V560H0Z' }),
     el('path', { class: 'snow', d: 'M0 470C300 420 620 462 900 430C1120 408 1290 420 1440 410V560H0Z' }),
     el('path', { class: 'drift', d: 'M0 540C320 506 600 548 880 526C1100 510 1290 530 1440 512V560H0Z' }),
     trail(), dog, sleep);

@@ -1,19 +1,17 @@
 // Экран «Как считает»: признаки, веса, что пёс не считает подозрительным и чего он не умеет.
-import { NOSE, ALIBI_LIMIT } from '../core/nose.js';
-import { SIGNS } from '../core/signs/index.js';
-import { KIND_NAMES } from '../core/cases.js';
+import { ALIBI_LIMIT } from '../core/nose.js';
+import { FINDS } from '../core/signs/index.js';
+import { plural } from '../core/words.js';
 import { LEVELS } from '../core/score.js';
 import { app } from './app.js';
 import { el } from './dom.js';
 
-const WEIGHTS = { ring: NOSE.ring.weight, chain: NOSE.chain.weight, collector: NOSE.collector.weight, split: NOSE.split.weight, night: NOSE.night.weight, teleport: NOSE.teleport.weight, amount: NOSE.amount.weight, small: NOSE.small.firstTime };
-
 export function rulesScreen() {
   return el('section.page.rules', null,
     el('h1', null, 'Как пёс считает риск'),
-    el('p.lead', null, 'Пёс проверяет каждый перевод по восьми признакам. У признака есть вес: чем он выше, тем подозрительнее находка.'),
-    el('ul.signs', null, SIGNS.map(sign => el('li', null,
-      el('span.weight-big', null, String(WEIGHTS[sign.id])),
+    el('p.lead', null, 'Пёс проверяет каждый перевод по девяти признакам. У признака есть вес: чем он выше, тем подозрительнее находка.'),
+    el('ul.signs', null, FINDS.map(sign => el('li', null,
+      el('span.weight-big', null, String(sign.weight)),
       el('div', null, el('h3', null, sign.name, sign.own && el('span.own', null, 'наш признак')), el('p', null, sign.about), found(sign.id))))),
     el('div.columns-2', null,
       el('div', null, el('h2', null, 'Как складываются веса'),
@@ -34,8 +32,6 @@ export function rulesScreen() {
 }
 
 function found(id) {
-  if (!app.result) return null;
-  const kinds = id === 'chain' ? ['chain', 'diamond'] : [id];
-  const text = kinds.map(kind => [KIND_NAMES[kind], app.result.cases.filter(item => item.kind === kind).length]).filter(([name, count]) => name && count);
-  return text.length > 0 && el('p.hint', null, `В этом файле: ${text.map(([name, count]) => `${name.toLowerCase()}, ${count}`).join('; ')}`);
+  const count = app.result?.cases.filter(item => item.kind === id).length;
+  return count > 0 && el('p.hint', null, `В этом файле: ${plural(count, 'дело', 'дела', 'дел')}`);
 }

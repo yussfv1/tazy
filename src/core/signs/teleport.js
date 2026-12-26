@@ -13,10 +13,9 @@ const CITIES = {
 };
 
 export default {
-  id: 'teleport',
-  name: 'Телепорт',
-  own: true,
-  about: 'Один счёт платит в двух городах, а между операциями времени меньше, чем нужно самолёту.',
+  finds: [
+    { id: 'teleport', name: 'Телепорт', own: true, weight: NOSE.teleport.weight, about: 'Один счёт платит в двух городах, а между операциями времени меньше, чем нужно самолёту.' },
+  ],
 
   find(book, report) {
     const { speed, weight, firstWeight } = NOSE.teleport;

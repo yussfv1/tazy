@@ -4,10 +4,9 @@ import { money, plural } from '../words.js';
 import { NOSE } from '../nose.js';
 
 export default {
-  id: 'small',
-  name: 'Мелкие странности',
-  own: false,
-  about: 'Новый счёт с крупной суммой, крупное снятие в банкомате, первый перевод новому человеку.',
+  finds: [
+    { id: 'small', name: 'Мелкие странности', own: false, weight: NOSE.small.firstTime, about: 'Новый счёт с крупной суммой, крупное снятие в банкомате, первый перевод новому человеку.' },
+  ],
 
   find(book, report, alibi) {
     const { newAccountDays, newAccount, cash, firstTime, bigAmount } = NOSE.small;

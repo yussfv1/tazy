@@ -5,10 +5,9 @@ import { between } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
 export default {
-  id: 'ring',
-  name: 'Кольцо',
-  own: true,
-  about: 'Деньги прошли по кругу через 3–6 счетов и почти целиком вернулись к началу.',
+  finds: [
+    { id: 'ring', name: 'Кольцо', own: true, weight: NOSE.ring.weight, about: 'Деньги прошли по кругу через 3–6 счетов и почти целиком вернулись к началу.' },
+  ],
 
   find(book, report, alibi) {
     const { minAmount, weight } = NOSE.ring;

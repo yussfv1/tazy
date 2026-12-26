@@ -4,10 +4,9 @@ import { usualAmount } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
 export default {
-  id: 'amount',
-  name: 'Скачок суммы',
-  own: false,
-  about: 'Сумма в 10 и больше раз выше обычной для счёта, а получатель не магазин.',
+  finds: [
+    { id: 'amount', name: 'Скачок суммы', own: false, weight: NOSE.amount.weight, about: 'Сумма в 10 и больше раз выше обычной для счёта, а получатель не магазин.' },
+  ],
 
   find(book, report, alibi) {
     const { minAmount, ratio, weight, someRatio, someMin, someWeight, shopWeight, inCaseWeight } = NOSE.amount;

@@ -75,8 +75,3 @@ const TEXT = {
     ask: askOwner(row),
   }),
 };
-
-export const KIND_NAMES = {
-  chain: 'Цепочка', diamond: 'Ромб', ring: 'Кольцо', collector: 'Сборщик', split: 'Дробление',
-  night: 'Ночная серия', teleport: 'Телепорт', amount: 'Скачок суммы',
-};

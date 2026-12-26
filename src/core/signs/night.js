@@ -6,10 +6,9 @@ import { NOSE } from '../nose.js';
 export const isNight = time => hour(time) >= NOSE.night.from || hour(time) < NOSE.night.to;
 
 export default {
-  id: 'night',
-  name: 'Ночная серия',
-  own: false,
-  about: 'Ночью со счёта за полчаса ушло три и больше перевода разным людям.',
+  finds: [
+    { id: 'night', name: 'Ночная серия', own: false, weight: NOSE.night.weight, about: 'Ночью со счёта за полчаса ушло три и больше перевода разным людям. Днём нужна серия плотнее, и вес у неё меньше.' },
+  ],
 
   find(book, report, alibi) {
     const free = row => !alibi.has(row.id) && !report.isTaken(row) && !book.get(row.to).shop;

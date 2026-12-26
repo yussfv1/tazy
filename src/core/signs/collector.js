@@ -4,10 +4,9 @@ import { between, distinct, total } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
 export default {
-  id: 'collector',
-  name: 'Сборщик',
-  own: false,
-  about: 'За двое суток деньги прислали пять и больше разных людей, и почти всё ушло дальше.',
+  finds: [
+    { id: 'collector', name: 'Сборщик', own: false, weight: NOSE.collector.weight, about: 'За двое суток деньги прислали пять и больше разных людей, и почти всё ушло дальше.' },
+  ],
 
   find(book, report, alibi) {
     for (const account of book.accounts.values()) {

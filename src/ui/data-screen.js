@@ -1,6 +1,6 @@
 // Экран «Данные»: открыть файл, увидеть главные числа, ошибки в строках и саму таблицу.
 import { COLUMNS } from '../core/csv.js';
-import { day, money, number, plural, stamp, transfers } from '../core/words.js';
+import { money, number, period, plural, stamp } from '../core/words.js';
 import { meadow } from '../dog/meadow.js';
 import { app, go, openExample, openFile } from './app.js';
 import { el } from './dom.js';
@@ -39,7 +39,7 @@ function errorBox() {
 
 function loaded() {
   const { rows, summary, cases } = app.result;
-  const table = dataTable({ rows, onRow: row => go('risks', { type: 'row', id: row.id }), columns: [
+  const table = dataTable({ rows, onRow: row => go('risks', { selected: { type: 'row', id: row.id } }), columns: [
     { title: 'Операция', sort: row => row.id, show: row => row.id },
     { title: 'Дата и время', sort: row => row.time, show: row => stamp(row.time) },
     { title: 'Отправитель', sort: row => row.from, show: row => row.from },
@@ -65,7 +65,7 @@ function loaded() {
       fact(number(summary.count), plural(summary.count, 'перевод', 'перевода', 'переводов').split('\u00A0').at(-1)),
       fact(number(summary.accounts), plural(summary.accounts, 'счёт', 'счёта', 'счетов').split('\u00A0').at(-1)),
       fact(money(summary.amount), 'общая сумма'),
-      fact(day(summary.from) === day(summary.to) ? day(summary.from) : `${day(summary.from)} – ${day(summary.to)}`, 'период')),
+      fact(period(summary.from, summary.to), 'период')),
     el('div.found', null,
       el('p', null, cases.length
         ? `Пёс взял след: ${plural(cases.length, 'дело', 'дела', 'дел')}, в них ${plural(summary.suspicious, 'подозрительный перевод', 'подозрительных перевода', 'подозрительных переводов')}.`
@@ -84,5 +84,5 @@ function skipped() {
   return el('details.skipped', null,
     el('summary', null, `Не прочитал ${plural(app.problemCount, 'строку', 'строки', 'строк')}, остальные в порядке`),
     el('ul', null, app.problems.map(problem => el('li', null, `Строка ${problem.line}: ${problem.text}`))),
-    app.problemCount > app.problems.length && el('p', null, `И ещё ${transfers(app.problemCount - app.problems.length)}.`));
+    app.problemCount > app.problems.length && el('p', null, `И ещё ${plural(app.problemCount - app.problems.length, 'строка', 'строки', 'строк')}.`));
 }

@@ -5,10 +5,10 @@ import { between, total } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
 export default {
-  id: 'chain',
-  name: 'Цепочка',
-  own: false,
-  about: 'Деньги пришли и в течение полутора часов почти целиком ушли дальше, на следующий счёт.',
+  finds: [
+    { id: 'chain', name: 'Цепочка', own: false, weight: NOSE.chain.weight, about: 'Деньги пришли и в течение полутора часов почти целиком ушли дальше, на следующий счёт.' },
+    { id: 'diamond', name: 'Ромб', own: true, weight: NOSE.chain.weight, about: 'Сумму разделили на части, провели через разные счета и снова собрали на одном.' },
+  ],
 
   find(book, report, alibi) {
     const next = linkTransfers(book, report, alibi);

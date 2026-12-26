@@ -8,11 +8,13 @@ const NBSP = '\u00A0';
 const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
 const two = value => String(value).padStart(2, '0');
 
-/** 476000 → «476 000» */
-export const number = value => String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
+const split = value => String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
 
-/** 476000 → «476 000 ₸» */
-export const money = value => `${number(value)}${NBSP}₸`;
+/** 1000 → «1000», 100166 → «100 166» */
+export const number = value => (value < 10_000 ? String(Math.round(value)) : split(value));
+
+/** 5220 → «5 220 ₸» */
+export const money = value => `${split(value)}${NBSP}₸`;
 
 /** plural(5, 'перевод', 'перевода', 'переводов') → «5 переводов» */
 export function plural(count, one, few, many) {
@@ -44,6 +46,13 @@ export function duration(ms) {
 export const clock = time => { const d = new Date(time); return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`; };
 export const day = time => { const d = new Date(time); return `${d.getUTCDate()}${NBSP}${MONTHS[d.getUTCMonth()]}`; };
 export const dayAndClock = time => `${day(time)}, ${clock(time)}`;
+
+/** «1–30 ноября» или «28 октября – 3 ноября» */
+export function period(from, to) {
+  if (day(from) === day(to)) return day(from);
+  const sameMonth = MONTHS[new Date(from).getUTCMonth()] === MONTHS[new Date(to).getUTCMonth()];
+  return sameMonth ? `${new Date(from).getUTCDate()}–${day(to)}` : `${day(from)} – ${day(to)}`;
+}
 
 /** Дата как в исходном файле: 2026-11-24 11:52:47 */
 export const stamp = time => new Date(time).toISOString().slice(0, 19).replace('T', ' ');

@@ -1,6 +1,6 @@
 // Экран «Риски»: дела, переводы и счета от самых опасных к спокойным. Слева список, справа объяснение.
 import { dayAndClock, money, number, plural } from '../core/words.js';
-import { KIND_NAMES } from '../core/cases.js';
+import { nameOf } from '../core/signs/index.js';
 import { resultsCsv } from '../core/results.js';
 import { levelOf } from '../core/score.js';
 import { app, isMarked, select } from './app.js';
@@ -13,7 +13,7 @@ const PART = 40;
 const view = { list: 'case', level: 'all', kind: 'all', query: '', shown: PART };
 
 const LISTS = {
-  case: { title: 'Дела', all: () => app.result.cases, id: item => item.number, score: item => item.score, line: item => [item.title, item.when, money(item.amount), item.story],
+  case: { title: 'Дела', all: () => app.result.cases, id: item => item.number, score: item => item.score, line: item => [item.title, item.when, '', item.story],
     text: item => `${item.title} ${item.accounts.join(' ')} ${item.rows.map(row => row.id).join(' ')}` },
   row: { title: 'Переводы', all: () => app.result.rows, id: row => row.id, score: row => row.risk.score, line: row => [money(row.amount), dayAndClock(row.time), `${row.from} → ${row.to}`, row.risk.reasons[0].text],
     text: row => `${row.id} ${row.from} ${row.to} ${row.city} ${row.amount}` },
@@ -79,7 +79,7 @@ function kindFilter(onPick) {
   return el('label.kind', null, 'Схема ',
     el('select', { onchange: event => onPick(event.target.value) },
       el('option', { value: 'all' }, 'любая'),
-      Object.keys(count).map(kind => el('option', { value: kind, selected: view.kind === kind }, `${KIND_NAMES[kind]}, ${count[kind]}`))));
+      Object.keys(count).map(kind => el('option', { value: kind, selected: view.kind === kind }, `${nameOf(kind)}, ${count[kind]}`))));
 }
 
 function entry(current, item) {

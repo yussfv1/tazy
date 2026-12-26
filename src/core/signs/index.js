@@ -10,3 +10,7 @@ import amount from './amount.js';
 import small from './small.js';
 
 export const SIGNS = [ring, chain, collector, split, night, teleport, amount, small];
+
+/** Всё, что умеют находить признаки: название, вес, описание и наш ли это признак. */
+export const FINDS = SIGNS.flatMap(sign => sign.finds);
+export const nameOf = id => FINDS.find(item => item.id === id)?.name ?? id;

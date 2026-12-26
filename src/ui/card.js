@@ -67,7 +67,8 @@ function buttons(type, id) {
   const marked = isMarked(type, id);
   return el('div.actions', null,
     el('button', { type: 'button', class: marked ? 'marked' : 'main', 'aria-pressed': String(marked), onclick: () => toggleMark(type, id) }, marked ? 'Отмечено для проверки' : 'Отметить для проверки'),
-    app.tab !== 'graph' && el('button', { type: 'button', onclick: () => go('graph', type === 'row' ? graphTarget(id) : { type, id }) }, 'Показать на графе'));
+    app.tab === 'graph' && type === 'account' && app.focus?.id !== id && el('button', { type: 'button', onclick: () => go('graph', { focus: { type, id } }) }, 'Поставить в центр'),
+    app.tab !== 'graph' && el('button', { type: 'button', onclick: () => go('graph', { focus: type === 'row' ? graphTarget(id) : { type, id } }) }, 'Показать на графе'));
 }
 
 /** Для перевода показываем его дело, а если дела нет, то счёт отправителя. */

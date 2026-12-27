@@ -87,6 +87,19 @@ test('docs/video.md: кадры идут подряд и вместе короч
   assert.ok(frames.length > 5 && end < 300, `видео длится ${end} секунд`);
 });
 
+test('docs/video.md: процент, который говорим в кадре 10, стоит и на экране', () => {
+  const spoken = { 97: 'девяноста семи', 98: 'девяноста восьми', 99: 'девяноста девяти' }; // перед проверкой на 60 городах включены «Осторожные»
+  has('docs/video.md', `больше ${spoken[Math.floor(careful.recall * 100)]} процентов`);
+});
+
+test('без телепорта у обоих платежей оценка была бы 0', () => {
+  for (const [gone, left] of [['T000178', 'T000181'], ['T000181', 'T000178']]) {
+    assert.equal(analyze(read().filter(row => row.id !== gone)).rows.find(row => row.id === left).risk.score, 0);
+  }
+  has('docs/pdf.md', 'Без телепорта у обеих операций оценка была бы 0');
+  has('docs/video.md', 'без телепорта оценка была бы ноль');
+});
+
 test('docs/pdf.md: проверка на 60 городах', () => {
   has('docs/pdf.md', line('Пёс нашёл', ...[usual, careful].map(sum => `${sum.found} (${percent(sum.recall)})`)));
   has('docs/pdf.md', line('Ложных тревог', usual.extra, careful.extra));

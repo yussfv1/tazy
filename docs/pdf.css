@@ -1,4 +1,8 @@
 /* Вид описания docs/tazy.pdf. Цвета и шрифты берём из приложения, styles/base.css */
+/* На Mac нет Segoe UI, а системный шрифт там шире, и выходит шестая страница. Берём Arial чуть мельче: страницы получаются такие же, как на Windows */
+:root { --text: "Segoe UI Variable Text", "Segoe UI", "Arial for Mac", sans-serif; }
+@font-face { font-family: "Arial for Mac"; src: local("Arial"); size-adjust: 97%; }
+@font-face { font-family: "Arial for Mac"; font-weight: 600 700; src: local("Arial Bold"); size-adjust: 97%; }
 @page {
   size: A4;
   margin: 13mm 15mm 15mm;

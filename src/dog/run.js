@@ -1,5 +1,5 @@
 // Пёс бежит по следу: от первого перевода к последнему, а граф загорается за ним.
-import { clock, money } from '../core/words.js';
+import { after, clock, money } from '../core/words.js';
 import { el } from '../ui/dom.js';
 import { curveLength, pointAt } from '../graph/curve.js';
 import { standing } from './drawing.js';
@@ -56,7 +56,9 @@ export function runAlong({ svg, scene, parts, route, ending, say, follow, done }
         await move(from, start, t => ({ x: from.x + (start.x - from.x) * t, y: from.y + (start.y - from.y) * t }), 260 / hurry);
       }
       light(row.from);
-      say(`${clock(row.time)}. Со счёта ${row.from} ушло ${money(row.amount)} на ${row.to}.`);
+      say(row.wallet
+        ? `${clock(row.time)}. Почти столько же, ${money(row.amount)}, ${after(row.delay)} пришло на кошелёк ${row.to}.`
+        : `${clock(row.time)}. Со счёта ${row.from} ушло ${money(row.amount)} на ${row.to}.`);
       if (still.matches) await wait(900 / hurry);
       else await move(start, end, t => pointAt(curve, t), Math.max(380, curveLength(curve) / SPEED) / hurry);
       if (stopped) break;
@@ -71,7 +73,9 @@ export function runAlong({ svg, scene, parts, route, ending, say, follow, done }
 
   const finishRun = () => {
     const last = steps.at(-1).row, spot = curves.get(steps.at(-1).key)[3], began = performance.now();
-    say(`${last.channel === 'atm' ? 'След оборвался.' : `След привёл на счёт ${last.to}.`} ${ending}`);
+    say(last.wallet
+      ? `След привёл на кошелёк ${last.to}. Без второго файла он обрывался бы на счёте ${last.from}.`
+      : `${last.channel === 'atm' ? 'След оборвался.' : `След привёл на счёт ${last.to}.`} ${ending}`);
     const wag = now => {
       if (stopped || now - began > 2600) return stop();
       stand(spot, still.matches ? 20 : Math.sin(now / 60) * 18 + 22);

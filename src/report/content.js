@@ -3,8 +3,10 @@
 import { adviceFor } from '../core/explain.js';
 import { total } from '../core/ledger.js';
 import { levelOf } from '../core/score.js';
-import { MINUTE, age, channelName, clock, day, dayAndClock, fullPeriod, money, number, plural, transfers as countTransfers, year } from '../core/words.js';
-import { caseGraph } from '../graph/picture.js';
+import { MINUTE, after, age, channelName, clock, day, dayAndClock, fullPeriod, money, number, plural, transfers as countTransfers, year } from '../core/words.js';
+import { walletsFrom } from '../crypto/match.js';
+import { aboutWallet, trace } from '../crypto/words.js';
+import { caseGraph, walletGraph } from '../graph/picture.js';
 
 export const TOP = 10;
 export const MAX_ROWS = 100; // длиннее печатать нет смысла, а страница начнёт тормозить
@@ -16,18 +18,20 @@ const texts = risk => risk.reasons.map(reason => reason.text);
 const byRisk = (a, b) => b.risk.score - a.risk.score;
 
 /**
- * @param marked что человек отметил для проверки: «case:3», «group:1», «row:T000743», «account:ACC0162»
+ * @param marked что человек отметил для проверки: «case:3», «group:1», «row:T000743», «account:ACC0162», «wallet:WAL0007»
+ * @param crypto второй файл с кошельками, если его открыли
  * @param now когда собрали отчёт
  */
-export function buildReport({ result, marked, file, now = new Date() }) {
-  const { summary } = result, about = aboutFile(result, file, now);
+export function buildReport({ result, marked, file, crypto = null, now = new Date() }) {
+  const { summary } = result, about = aboutFile(result, file, crypto, now), known = crypto?.wallets ?? [];
   const isMarked = (type, id) => marked.has(`${type}:${id}`);
   const groups = result.groups.filter(group => isMarked('group', group.number));
-  const inGroups = new Set(groups.flatMap(group => group.cases)); // вместе с группой печатаем и все её дела
-  const cases = result.cases.filter(item => isMarked('case', item.number) || inGroups.has(item));
+  const wallets = known.filter(wallet => isMarked('wallet', wallet.id));
+  const together = new Set([...groups, ...wallets].flatMap(item => item.cases)); // вместе с группой или кошельком печатаем и все их дела
+  const cases = result.cases.filter(item => isMarked('case', item.number) || together.has(item));
   const rows = result.rows.filter(row => isMarked('row', row.id)).sort(byRisk);
   const accounts = [...result.accounts.values()].filter(account => isMarked('account', account.id)).sort(byRisk);
-  const nothing = !cases.length && !rows.length && !accounts.length;
+  const nothing = !cases.length && !rows.length && !accounts.length && !wallets.length;
 
   return {
     ...about,
@@ -40,21 +44,22 @@ export function buildReport({ result, marked, file, now = new Date() }) {
       fact(summary.cases, 'дело', 'дела', 'дел'),
       fact(summary.suspicious, 'подозрительный перевод', 'подозрительных перевода', 'подозрительных переводов'),
     ],
-    scope: nothing ? aboutTop(result.cases.length) : aboutMarked(groups, cases, rows, accounts),
+    scope: nothing ? aboutTop(result.cases.length) : aboutMarked(groups, wallets, cases, rows, accounts),
     groups: groups.map(describeGroup),
-    cases: (nothing ? result.cases.slice(0, TOP) : cases).map(item => describeCase(result, item)),
+    wallets: wallets.map(wallet => describeWallet(result, wallet)),
+    cases: (nothing ? result.cases.slice(0, TOP) : cases).map(item => describeCase(result, item, walletsFrom(known, item.rows))),
     transfers: rows.map(row => describeRow(row, texts(row.risk))),
     accounts: accounts.map(describeAccount),
   };
 }
 
 /** Начало любого отчёта: что за файл и когда собрали. */
-export function aboutFile({ summary }, file, now) {
+export function aboutFile({ summary }, file, crypto, now) {
   const today = now.getTime() - now.getTimezoneOffset() * MINUTE; // часы компьютера, а не Гринвич
   const date = `${day(today)} ${year(today)}`;
   return {
     date,
-    file: `Файл ${file}, переводы за ${fullPeriod(summary.from, summary.to)} года`,
+    file: `Файл ${file}, переводы за ${fullPeriod(summary.from, summary.to)} года${crypto?.wallets ? `. Кошельки из ${crypto.example ? 'учебного файла' : 'файла'} ${crypto.file}` : ''}`,
     made: `Отчёт собран ${date} года в ${clock(today)}`,
   };
 }
@@ -65,9 +70,10 @@ function aboutTop(count) {
   return `Для проверки ничего не отмечено, поэтому здесь ${shown}.`;
 }
 
-function aboutMarked(groups, cases, rows, accounts) {
+function aboutMarked(groups, wallets, cases, rows, accounts) {
   const parts = [
     groups.length && plural(groups.length, 'группа', 'группы', 'групп'),
+    wallets.length && plural(wallets.length, 'кошелёк', 'кошелька', 'кошельков'),
     cases.length && countCases(cases.length),
     rows.length && countTransfers(rows.length),
     accounts.length && plural(accounts.length, 'счёт', 'счёта', 'счетов'),
@@ -87,7 +93,23 @@ const describeGroup = group => ({
   })),
 });
 
-function describeCase(result, item) {
+/** Куда деньги ушли из банка, готовыми предложениями. */
+export const describeTrace = (found, bought) => found.map(({ wallet, links }) => trace(links, bought?.(links)).join(wallet.id));
+
+function describeWallet(result, wallet) {
+  const { title, when, story, luck, ask } = aboutWallet(wallet);
+  return {
+    title, when, story, luck, ask: sentence(ask),
+    graph: walletGraph(result, wallet),
+    cases: wallet.cases.length,
+    rows: wallet.links.map(({ coin, row, delay }) => ({
+      score: row.cases[0]?.score ?? row.risk.score, title: row.cases[0]?.title ?? 'Обычный перевод',
+      id: row.id, when: dayAndClock(row.time), sent: money(row.amount), came: money(coin.amount), after: after(delay),
+    })),
+  };
+}
+
+function describeCase(result, item, wallets) {
   const { top } = item; // оценка дела равна оценке самого подозрительного перевода в нём, поэтому объясняем её причинами этого перевода
   const main = row => row.risk.reasons[0].text;
   const same = item.rows.every(row => main(row) === main(top)); // одну и ту же причину в каждой строке не повторяем
@@ -95,7 +117,8 @@ function describeCase(result, item) {
   return {
     ...inShort(item),
     number: item.number, level: levelOf(item.score), story: item.story, now: item.now.text, ask: sentence(item.ask),
-    graph: item.rows.length > 1 && hidden <= 0 ? caseGraph(result, item) : null, // одну стрелку рисовать незачем
+    traces: describeTrace(wallets),
+    graph: item.rows.length > 1 && hidden <= 0 ? caseGraph(result, item, false, wallets) : null, // одну стрелку рисовать незачем
     why: { id: top.id, reasons: texts(top.risk) },
     rows: item.rows.slice(0, MAX_ROWS).map(row => describeRow(row, same ? [] : [main(row)])),
     more: hidden > 0 ? `Показаны первые ${countTransfers(MAX_ROWS)} из ${number(item.rows.length)}. Остальные есть в таблице tazy-prichiny.csv.` : null,

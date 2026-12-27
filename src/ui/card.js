@@ -7,6 +7,8 @@ import { openAccountReport } from '../report/open.js';
 import { app, dive, find, go, goBack, isMarked, toggleMark } from './app.js';
 import { badge, levelName } from './score.js';
 import { explainBox } from './explain-box.js';
+import { boughtBy } from '../crypto/words.js';
+import { walletCard, walletLines } from './wallet-card.js';
 import { el } from './dom.js';
 
 const MAX_ROWS = 12;
@@ -14,6 +16,7 @@ const MAX_ROWS = 12;
 export function card(selected) {
   const item = selected && app.result && find(selected);
   if (!item) return null;
+  if (selected.type === 'wallet') return walletCard(item, { back: backButton(), advice, buttons, link });
   return { case: caseCard, group: groupCard, row: rowCard, account: accountCard }[selected.type](item);
 }
 
@@ -36,6 +39,7 @@ function caseCard(item) {
     head(item.score, item.title, item.when),
     el('p.story', null, item.story),
     item.now.text && el('p', null, el('strong', null, 'Где деньги: '), item.now.text),
+    walletLines(item.rows, link),
     advice(item.ask),
     buttons('case', item.number),
     group && el('p.in-cases', null, 'Связано с другими делами: ', link('group', group.number, group.title)),
@@ -50,6 +54,7 @@ function rowCard(row) {
   return el('article.card', { tabindex: -1 },
     head(row.risk.score, money(row.amount), `${row.id}, ${dayAndClock(row.time)}`),
     el('p.way', null, accountLink(row.from), ' → ', accountLink(row.to)),
+    walletLines([row], link),
     advice(adviceForRow(row)),
     buttons('row', row.id),
     el('h3', null, 'Почему такая оценка'),
@@ -66,6 +71,7 @@ function accountCard(account) {
   const partners = new Set([...account.in.map(row => row.from), ...account.out.map(row => row.to)]);
   return el('article.card', { tabindex: -1 },
     head(risk.score, account.id, [account.role, account.age !== null && `счёту ${age(account.age)}`].filter(Boolean).join(', ')),
+    walletLines(account.in, link, boughtBy),
     advice(adviceFor(account)),
     buttons('account', account.id),
     el('h3', null, 'Почему такая оценка'),
@@ -83,15 +89,17 @@ function accountCard(account) {
 
 const limitNote = ({ victim }) => `Выше ${VICTIM_LIMIT} не ставим: ${victim ? 'этот человек мог сам пострадать' : 'он только получил деньги'}.`;
 
+const backButton = () => app.path.length > 0 && el('button.link.card-back', { type: 'button', onclick: goBack }, `← ${nameOf(app.path.at(-1))}`);
+
 const head = (score, title, note) => [
-  app.path.length > 0 && el('button.link.card-back', { type: 'button', onclick: goBack }, `← ${nameOf(app.path.at(-1))}`),
+  backButton(),
   el('header', null, badge(score, true),
     el('div', null, el('h2', null, title), el('p', null, note), el('p.level', null, levelName(score)))),
 ];
 
 function nameOf(target) {
   const item = find(target);
-  return { case: () => item.name, group: () => item.title, row: () => `Перевод ${item.id}`, account: () => `Счёт ${item.id}` }[target.type]();
+  return { case: () => item.name, group: () => item.title, row: () => `Перевод ${item.id}`, account: () => `Счёт ${item.id}`, wallet: () => `Кошелёк ${item.id}` }[target.type]();
 }
 
 /** Причины с весами. note объясняет, почему оценка не равна тому, что дают веса. */
@@ -115,6 +123,7 @@ function buttons(type, id) {
     !onGraph && show('Показать на графе'),
     onGraph && !here && type === 'account' && show('Показать его связи'),
     onGraph && !here && type === 'group' && show('Показать всю группу'),
+    onGraph && !here && type === 'wallet' && show('Показать всё, что сюда ведёт'),
     type === 'account' && el('button', { type: 'button', onclick: () => openAccountReport(id), title: 'Лист для печати: связи, причины, вопросы владельцу и все переводы' }, 'Отчёт по счёту'));
 }
 

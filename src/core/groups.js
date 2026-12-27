@@ -2,7 +2,7 @@
 // Связываем только через тех, кто двигал чужие деньги. Пострадавшие дела не связывают: обмануть человека могут дважды.
 import { between } from './ledger.js';
 import { NOSE } from './nose.js';
-import { day, duration, few, money, period, plural } from './words.js';
+import { after, day, few, money, period, plural } from './words.js';
 
 const MAX_NAMES = 3; // на больших файлах у группы бывают сотни общих счетов, все номера в название не влезут
 
@@ -60,4 +60,4 @@ function describe(cases, casesOf, passed) {
 }
 
 const aboutFlow = ({ id, income, next }) =>
-  ` Похоже, это одни и те же деньги: ${day(income.time)} ${id} получил ${money(income.amount)}, а через ${duration(next.time - income.time)} отправил дальше ${money(next.amount)}.`;
+  ` Похоже, это одни и те же деньги: ${day(income.time)} ${id} получил ${money(income.amount)}, а ${after(next.time - income.time)} отправил дальше ${money(next.amount)}.`;

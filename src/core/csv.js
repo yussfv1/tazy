@@ -25,12 +25,17 @@ export function decodeFile(buffer) {
   }
 }
 
+/** Банковские переводы. */
+export const readTransactions = text => readTable(text, COLUMNS, readRow);
+
 /**
  * Разбирает текст CSV.
+ * @param columns какие колонки нужны: { key, names }, где names это другие названия той же колонки
+ * @param read превращает значения одной строки в { row } или { problem }
  * @returns {{rows: object[], problems: {line: number, text: string}[], problemCount: number, error: string|null}}
  * error не пустой, если файл прочитать нельзя совсем.
  */
-export function readTransactions(text) {
+export function readTable(text, columns, read) {
   const fail = error => ({ rows: [], problems: [], problemCount: 0, error });
   const clean = String(text ?? '').replace(/^\uFEFF/, '');
 
@@ -39,17 +44,15 @@ export function readTransactions(text) {
     return fail('Это не CSV. Если таблица открыта в Excel, сохраните её как «CSV (разделители — запятые)».');
   }
 
-  const lines = clean.split(/\r\n|\n|\r/);
-  const top = lines.findIndex(line => line.trim() && !/^"?sep=/i.test(line)); // «sep=;» Excel иногда пишет над шапкой
+  const lines = splitLines(clean), { top, delimiter, header } = readTop(lines);
   if (top < 0) return fail('В файле нет шапки с названиями колонок.');
-  const delimiter = chooseDelimiter(lines[top]);
-  const header = withoutTail(splitLine(lines[top], delimiter).cells).map(normalizeName);
-  const missing = COLUMNS.filter(column => !header.includes(column.key));
+  const find = ({ key, names = [] }) => header.findIndex(name => name === key || names.includes(name));
+  const missing = columns.filter(column => find(column) < 0);
   if (missing.length) {
     return fail(`В файле не хватает колонок: ${missing.map(column => column.key).join(', ')}.`);
   }
 
-  const place = Object.fromEntries(COLUMNS.map(column => [column.key, header.indexOf(column.key)]));
+  const place = Object.fromEntries(columns.map(column => [column.key, find(column)])), [{ key: first }] = columns;
   const rows = [], problems = [], seen = new Set();
   let problemCount = 0;
 
@@ -57,8 +60,8 @@ export function readTransactions(text) {
     const { cells, open } = splitLine(lines[i], delimiter);
     if (!cells.some(cell => cell.trim())) continue; // пустая строка или хвост «;;;;» из Excel
     const value = key => tidy(cells[place[key]]);
-    const broken = open ? `${value('transaction_id')}: кавычка открыта, но не закрыта` : wrongLength(cells, header.length, value);
-    const result = broken ? { problem: broken } : readRow(value, seen);
+    const broken = open ? `${value(first)}: кавычка открыта, но не закрыта` : wrongLength(cells, header.length, value(first));
+    const result = broken ? { problem: broken } : read(value, seen, i + 1);
     if (result.problem) {
       problemCount++;
       if (problems.length < MAX_PROBLEMS) problems.push({ line: i + 1, text: result.problem });
@@ -73,12 +76,24 @@ export function readTransactions(text) {
   return { rows, problems, problemCount, error: null };
 }
 
+/** Названия колонок из шапки: по ним видно, что это за файл. */
+export const columnNames = text => readTop(splitLines(text.replace(/^\uFEFF/, '').slice(0, 4000))).header;
+
+function readTop(lines) {
+  const top = lines.findIndex(line => line.trim() && !/^"?sep=/i.test(line)); // «sep=;» Excel иногда пишет над шапкой
+  if (top < 0) return { top, header: [] };
+  const delimiter = chooseDelimiter(lines[top]);
+  return { top, delimiter, header: withoutTail(splitLine(lines[top], delimiter).cells).map(normalizeName) };
+}
+
+const splitLines = text => text.split(/\r\n|\n|\r/);
+
 /** Если значений меньше или больше, чем колонок, данные сдвинулись. Такую строку молча принимать нельзя. */
-function wrongLength(cells, columns, value) {
+function wrongLength(cells, columns, name) {
   const count = cells.length < columns ? cells.length : withoutTail(cells).length;
   if (count === columns || (count < columns && cells.length >= columns)) return null;
   const guess = count < columns ? 'похоже, она обрезана' : 'похоже, внутри значения лишний разделитель';
-  return `${value('transaction_id')}: в строке ${plural(count, 'значение', 'значения', 'значений')} вместо ${columns}, ${guess}`;
+  return `${name}: в строке ${plural(count, 'значение', 'значения', 'значений')} вместо ${columns}, ${guess}`;
 }
 
 function readRow(value, seen) {
@@ -117,7 +132,7 @@ export function parseTime(text) {
   return real ? time : null;
 }
 
-function aboutTime(text) {
+export function aboutTime(text) {
   if (!text) return 'не указана дата';
   if (/^(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\.\d{1,2}\.\d{4})$/.test(text)) return `в дате «${text}» нет времени`;
   return `непонятная дата «${text}», нужна такая: 2026-11-14 03:12:45`;
@@ -139,7 +154,7 @@ export function parseAmount(text) {
 
 const bareNumber = text => text.replace(/[\s\u00A0\u202F'’]|₸|тг\.?|тенге|kzt/gi, '');
 
-function aboutAmount(text) {
+export function aboutAmount(text) {
   if (!text) return 'не указана сумма';
   if (/^(-.*\d.*|0+([.,]0+)?)$/.test(bareNumber(text))) return `сумма «${text}»: нужна сумма больше нуля`;
   return `сумма «${text}» не похожа на число`;

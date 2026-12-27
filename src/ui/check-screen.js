@@ -4,6 +4,7 @@ import { decodeFile } from '../core/csv.js';
 import { money, number, plural, times } from '../core/words.js';
 import { readAnswers } from '../fox/answers.js';
 import { addUp, checkTown, compare } from '../fox/check.js';
+import { addCoins, checkCoins } from '../fox/coins.js';
 import { huntScene } from '../fox/scene.js';
 import { app, go, openRows } from './app.js';
 import { badge } from './score.js';
@@ -74,7 +75,7 @@ function manyTowns(refresh) {
         await new Promise(requestAnimationFrame);
       }
     }
-    Object.assign(view, { many: { ...addUp(results), hard: view.hard }, progress: 0 });
+    Object.assign(view, { many: { ...addUp(results), coins: addCoins(results.map(checkCoins)), hard: view.hard }, progress: 0 });
     refresh();
   };
   const button = el('button', { type: 'button', disabled: progress > 0, onclick: event => { event.target.disabled = true; start(); } }, `Проверить на ${MANY} городах`);
@@ -86,6 +87,7 @@ function manyTowns(refresh) {
         fact(percent(many.recall), 'подозрительных нашёл'), fact(percent(many.precision), 'тревог были по делу'),
         fact(number(many.extra), 'раз залаял зря'), fact(number(many.count), 'переводов проверил')),
       el('p', null, `${many.hard ? 'Мошенники осторожные. ' : ''}${whyWrong(many.traps)}`),
+      el('p', null, aboutWallets(many.coins)),
       el('ul.bars', null, kindsOf(many).map(([kind, line]) => el('li', null,
         el('span.kind', null, kind), el('span.bar', null, el('i', { style: `width:${(line.found / line.all * 100).toFixed(1)}%` })), el('span.count', null, `${number(line.found)} из ${number(line.all)}`)))),
     ],
@@ -99,6 +101,9 @@ function whyWrong(traps) {
   if (!list.length) return 'Зря пёс не залаял ни разу.';
   return `Зря он залаял ${list.map(([kind, count]) => `${times(count)} на ${BARKED_AT[kind] ?? kind}`).join(', ')}. Чаще всего это честный человек, который впервые отправил много денег.`;
 }
+
+const aboutWallets = ({ real, said, right }) =>
+  `Ещё в каждом городе есть второй файл, с кошельками. Из ${number(real)} дел, которые туда ведут, пёс верно назвал ${number(right)}. Зря связал с кошельком ${number(said - right)}.`;
 
 /** Свои размеченные данные: файл с ответами к тому файлу, который сейчас открыт. */
 function ownAnswers(refresh) {

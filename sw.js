@@ -46,6 +46,9 @@ const FILES = [
   'src/core/signs/split.js',
   'src/core/signs/teleport.js',
   'src/core/words.js',
+  'src/crypto/match.js',
+  'src/crypto/read.js',
+  'src/crypto/words.js',
   'src/dog/above.js',
   'src/dog/alarms.js',
   'src/dog/desk.js',
@@ -72,6 +75,7 @@ const FILES = [
   'src/eyes/worker.js',
   'src/fox/answers.js',
   'src/fox/check.js',
+  'src/fox/coins.js',
   'src/fox/scene.js',
   'src/fox/town.js',
   'src/graph/curve.js',
@@ -92,6 +96,7 @@ const FILES = [
   'src/ui/app.js',
   'src/ui/card.js',
   'src/ui/check-screen.js',
+  'src/ui/coins-box.js',
   'src/ui/data-screen.js',
   'src/ui/dog-screen.js',
   'src/ui/dom.js',
@@ -100,10 +105,12 @@ const FILES = [
   'src/ui/install.js',
   'src/ui/lists.js',
   'src/ui/post.js',
+  'src/ui/purse.js',
   'src/ui/risks-screen.js',
   'src/ui/rules-screen.js',
   'src/ui/score.js',
   'src/ui/table.js',
+  'src/ui/wallet-card.js',
 ];
 
 self.addEventListener('install', event => event.waitUntil(save()));

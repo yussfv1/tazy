@@ -4,12 +4,13 @@ import { badge, levelName } from '../ui/score.js';
 import { caseList, picture, sheet, transferTable } from './sheet.js';
 
 export function accountPage(report, handlers) {
-  const { score, role, graph, reasons, calm, unknown, questions, cases, transfers, more } = report;
+  const { score, role, graph, traces, reasons, calm, unknown, questions, cases, transfers, more } = report;
   return sheet(report, handlers,
     el('section', null,
       el('header.report-score', null, badge(score, true), el('p', null, el('strong', null, levelName(score)), `, ${role}`)),
       picture(graph),
-      el('p.report-note', null, 'Слева те, кто платил этому счёту, справа те, кому платил он. Число в кружке это риск счёта.')),
+      el('p.report-note', null, 'Слева те, кто платил этому счёту, справа те, кому платил он. Число в кружке это риск счёта.'),
+      traces.map(text => el('p', null, text))),
     el('section.whole', null, el('h2', null, 'Что нашёл пёс'), facts(reasons), unknown && el('p', null, unknown)),
     calm.length > 0 && el('section.whole', null, el('h2', null, 'Что говорит в пользу владельца'), facts(calm)),
     questions.length > 0 && el('section.whole', null, el('h2', null, 'Что спросить по телефону'), el('ol', null, questions.map(text => el('li', null, text)))),

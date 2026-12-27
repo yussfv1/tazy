@@ -1,11 +1,12 @@
 // Экран «Граф»: путь денег по делу или соседи одного счёта. Справа карточка того, на что нажали.
 import { findAccount } from '../core/search.js';
-import { accountGraph, caseGraph, groupGraph } from '../graph/picture.js';
+import { accountGraph, caseGraph, groupGraph, walletGraph } from '../graph/picture.js';
 import { layout } from '../graph/layout.js';
 import { drawGraph } from '../graph/draw.js';
 import { graphPhoto } from '../graph/photo.js';
 import { runAlong } from '../dog/run.js';
-import { app, find, go, select } from './app.js';
+import { aboutWallet } from '../crypto/words.js';
+import { app, find, go, select, walletsOf } from './app.js';
 import { card, graphTarget } from './card.js';
 import { choice, download, el, fileName, fill } from './dom.js';
 
@@ -52,7 +53,7 @@ export function graphScreen() {
   setRun(false);
   const savePhoto = async () => {
     stopRun?.();
-    download(photoName(focus), await graphPhoto(drawn.svg, item ? `${item.title}, ${item.when}` : `Счёт ${focus.id}, ${app.result.accounts.get(focus.id).role}`));
+    download(photoName(focus), await graphPhoto(drawn.svg, photoTitle(focus)));
   };
   board.addEventListener('scroll', () => Object.assign(view, { left: board.scrollLeft, top: board.scrollTop }), { passive: true });
 
@@ -79,7 +80,13 @@ export function graphScreen() {
       el('div.card-side', null, card(app.selected ?? focus))));
 }
 
-const photoName = ({ type, id }) => `tazy-${{ case: 'delo-', group: 'gruppa-', account: '' }[type]}${fileName(id)}.png`;
+const photoName = ({ type, id }) => `tazy-${{ case: 'delo-', group: 'gruppa-' }[type] ?? ''}${fileName(id)}.png`;
+
+function photoTitle(focus) {
+  if (focus.type === 'account') return `Счёт ${focus.id}, ${app.result.accounts.get(focus.id).role}`;
+  const { title, when } = focus.type === 'wallet' ? aboutWallet(find(focus)) : find(focus);
+  return `${title}, ${when}`;
+}
 
 /** Нажали на счёт или на стрелку. На узком экране карточка лежит под графом, поэтому прокручиваем к ней. */
 function pick({ type, id }) {
@@ -92,6 +99,7 @@ function pick({ type, id }) {
 function startScroll(picture, scene, focus, { clientWidth: width, clientHeight: height }) {
   const spot = id => scene.nodes.find(node => node.id === id) ?? { x: 0, y: 0 };
   if (focus.type === 'account') return { left: spot(focus.id).x - width / 2, top: spot(focus.id).y - height / 2 };
+  if (focus.type === 'wallet') return { left: scene.width, top: spot(focus.id).y - height / 2 };
   if (picture.shape === 'ring') return { left: (scene.width - width) / 2, top: 0 };
   const start = spot(picture.route[0]?.from);
   return { left: start.x - 70, top: scene.height > height ? start.y - height / 2 : 0 };
@@ -116,14 +124,15 @@ function bestTrail() {
 }
 
 const build = focus => ({
-  case: () => caseGraph(app.result, find(focus), view.neighbours),
+  case: () => caseGraph(app.result, find(focus), view.neighbours, walletsOf(find(focus).rows)),
+  wallet: () => walletGraph(app.result, find(focus)),
   group: () => groupGraph(app.result, find(focus)),
-  account: () => accountGraph(app.result, focus.id, view.steps),
+  account: () => accountGraph(app.result, focus.id, { steps: view.steps, wallets: walletsOf(find(focus).in) }),
 })[focus.type]();
 
 function shows(picture, { type, id }) {
   if (type === 'case' || type === 'group') return app.focus.type === type && app.focus.id === id;
-  if (type === 'account') return picture.nodes.some(node => node.id === id);
+  if (type === 'account' || type === 'wallet') return picture.nodes.some(node => node.id === id);
   return picture.links.some(link => link.rows.some(row => row.id === id));
 }
 
@@ -137,7 +146,7 @@ const open = (type, id) => go('graph', { focus: { type, id }, selected: { type, 
 function casePicker(focus) {
   return el('label', null, 'Дело ',
     el('select', { onchange: event => open('case', Number(event.target.value)) },
-      focus.type !== 'case' && el('option', { value: '', selected: true, disabled: true }, focus.type === 'group' ? find(focus).title : 'не выбрано'),
+      focus.type !== 'case' && el('option', { value: '', selected: true, disabled: true }, focus.type === 'group' ? find(focus).title : focus.type === 'wallet' ? `Кошелёк ${focus.id}` : 'не выбрано'),
       app.result.cases.map(item => el('option', { value: item.number, selected: focus.type === 'case' && focus.id === item.number }, `${item.score}, ${item.title}, ${item.when}`))));
 }
 
@@ -160,7 +169,9 @@ function legend({ nodes, links }) {
   const has = kind => links.some(kind);
   return el('ul.legend', null,
     el('li', null, el('i.dot.high'), 'высокий риск'), el('li', null, el('i.dot.medium'), 'средний'), el('li', null, el('i.dot.low'), 'низкий'),
-    has(link => link.hot.length) && el('li', null, el('i.trail'), 'след денег'),
+    has(link => link.hot.length && !link.guess && !link.usual) && el('li', null, el('i.trail'), 'след денег'),
+    has(link => link.usual) && el('li', null, el('i.trail.usual'), 'обычный перевод'),
+    has(link => link.guess) && el('li', null, el('i.trail.guess'), 'похоже, на кошелёк'),
     has(link => link.alarm && !link.hot.length) && el('li', null, el('i.alarm'), 'подозрительный перевод из другого дела'),
     has(link => !link.alarm && !link.hot.length) && el('li', null, el('i.plain'), 'другие переводы'),
     nodes.some(node => node.more) && el('li', null, el('i.dot.rest'), 'ещё счета, красный: среди них опасные'));

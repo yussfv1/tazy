@@ -8,7 +8,7 @@ import { badge } from '../ui/score.js';
 import { ENDING } from './content.js';
 
 const PICTURE = 820; // такой ширины рисуем граф: на листе А4 его подписи выходят размером с обычный текст
-const RIGHT = new Set(['Сумма', 'Получил', 'Отправил']);
+const RIGHT = new Set(['Сумма', 'Получил', 'Отправил', 'Ушло', 'Пришло']);
 
 /** @param buttons кнопки сверху, { title, onclick }. Первая главная */
 export function sheet({ title, file, made, facts, scope }, { buttons, onClose }, ...blocks) {

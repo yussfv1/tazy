@@ -12,6 +12,8 @@
 .sheet > * + * { margin-top: 6mm; }
 .sheet .badge { width: 8mm; height: 4.4mm; border-radius: 1mm; font-size: 9.5pt; }
 .sheet .badge.big { width: 13mm; height: 10mm; border-radius: 1.6mm; font-size: 18pt; }
+.sheet .purse.big { width: 13mm; height: 10mm; border-radius: 1.6mm; }
+.sheet .purse.big svg { width: 8mm; }
 
 .report-head > * + * { margin-top: 3mm; }
 .report-brand { display: flex; align-items: center; gap: 2mm; font-family: var(--title); font-size: 14pt; font-weight: 700; font-stretch: 80%; }
@@ -23,7 +25,7 @@
 
 .report-case { padding-top: 5mm; border-top: 1px solid var(--line); }
 .report-case > * + * { margin-top: 2mm; }
-.report-case header { display: flex; align-items: center; gap: 4mm; }
+.report-case header { display: flex; align-items: center; gap: 4mm; overflow-wrap: anywhere; }
 .report-case header p, .report-note { color: var(--mute); }
 .report-case ul { padding-left: 5mm; list-style: disc; }
 .report-note { font-size: 9pt; }

@@ -14,14 +14,14 @@ const PRINT = { title: 'Сохранить как PDF', onclick: () => window.pr
 
 /** Отчёт по всему, что отметили для проверки. */
 export async function openReport() {
-  const report = buildReport({ result: app.result, marked: app.marked, file: app.file });
+  const report = buildReport({ result: app.result, marked: app.marked, file: app.file, crypto: app.crypto });
   if (await show(report.pdfName, handlers => reportPage(report, handlers), [PRINT])) app.saved = true;
 }
 
 /** Отчёт по одному счёту: лист для печати и таблица его переводов. */
 export function openAccountReport(id) {
-  const report = buildAccountReport({ result: app.result, id, file: app.file }), account = app.result.accounts.get(id);
-  const table = { title: 'Скачать таблицу', onclick: () => download(`tazy-${fileName(id)}.csv`, reasonsCsv([...account.in, ...account.out])) };
+  const report = buildAccountReport({ result: app.result, id, file: app.file, crypto: app.crypto }), account = app.result.accounts.get(id);
+  const table = { title: 'Скачать таблицу', onclick: () => download(`tazy-${fileName(id)}.csv`, reasonsCsv([...account.in, ...account.out], app.crypto?.wallets)) };
   return show(report.pdfName, handlers => accountPage(report, handlers), [PRINT, table]);
 }
 

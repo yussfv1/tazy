@@ -6,6 +6,7 @@
 
 .board { max-height: max(420px, calc(100vh - 250px)); overflow: auto; scroll-margin: 76px 0 20px; border: 1px solid var(--line); border-radius: 12px; background: linear-gradient(#fff, #eff8f9); }
 .graph { display: block; margin: 0 auto; }
+.graph, .legend { --calm-trail: #6b8f98; }
 .graph text { font-family: var(--text); }
 .node text { text-anchor: middle; }
 
@@ -17,21 +18,31 @@
 
 .link .wide { fill: none; stroke: transparent; stroke-width: 16; stroke-linecap: round; }
 .link .line { fill: none; stroke: #a9c3c9; stroke-width: 1.5; }
-.link[class*=hot] { cursor: pointer; }
 .link.calm:hover .line { stroke: var(--mute); stroke-width: 2.5; }
 .link.alarm { cursor: pointer; }
 .link.alarm .line { stroke: var(--high); stroke-width: 2; }
 .link.alarm:hover .line, .link.alarm.chosen .line { stroke-width: 3.5; }
 .link { outline: none; }
+
+/* След: дорожка с отпечатками лап. Оранжевый у подозрительных денег, серый у обычных, синий там, где деньги ушли на кошелёк */
+.link:is(.hot, .usual, .guess) { --trail: var(--fox); cursor: pointer; }
+.link.usual { --trail: var(--calm-trail); }
+.link.guess { --trail: var(--accent); }
+.link:is(.hot, .usual, .guess) .wide { stroke: var(--trail); stroke-opacity: .16; }
+.link:is(.hot, .usual, .guess):is(:hover, .chosen) .wide { stroke-opacity: .34; }
+.link:is(.hot, .usual, .guess) .line { stroke: none; }
+.link .prints { fill: var(--trail); }
 .link:focus-visible .wide { stroke: var(--collar); stroke-opacity: .45; }
-.link.hot .wide { stroke: var(--fox); stroke-opacity: .15; }
-.link.hot:hover .wide, .link.chosen .wide { stroke-opacity: .34; }
-.link.hot .line { stroke: none; }
 .link.calm.chosen .line { stroke: var(--ink); stroke-width: 2.5; }
-.prints { fill: var(--fox); }
 .arrow-calm { fill: #8aa9b0; }
+.arrow-usual { fill: var(--calm-trail); }
 .arrow-hot { fill: var(--fox); }
 .arrow-alarm { fill: var(--high); }
+.arrow-guess { fill: var(--accent); }
+
+/* Кошелёк из второго файла: другой цвет и другая форма, потому что это догадка */
+.node.wallet .body { fill: var(--accent); }
+.purse-icon { fill: #fff; }
 
 .link-label { font-size: 14px; paint-order: stroke; stroke: #fbfefe; stroke-width: 5px; stroke-linejoin: round; font-variant-numeric: tabular-nums; pointer-events: none; }
 .link-label .sum { font-weight: 700; }
@@ -49,6 +60,7 @@
 .node .id { fill: var(--mute); font-size: 12.5px; }
 .node.main .id { fill: var(--ink); font-size: 14px; font-weight: 600; }
 .node .role { fill: var(--mute); font-size: 12.5px; }
+.node .date { font-size: 13.5px; font-weight: 600; }
 .node .halo { fill: none; stroke: var(--ink); stroke-width: 2.5; }
 .node:hover .body { stroke: var(--ink); }
 .node:focus-visible .body { stroke: var(--collar); stroke-width: 4; }
@@ -70,7 +82,9 @@
 .legend .high { background: var(--high); }
 .legend .medium { background: var(--medium); }
 .legend .low { background: var(--low); box-shadow: inset 0 0 0 1.5px var(--low-line); }
-.legend .trail { width: 30px; height: 10px; border-radius: 5px; background: radial-gradient(circle, var(--fox) 2.6px, transparent 3px) 0 0 / 10px 10px, rgb(228 80 27 / .15); }
+.legend .trail { --trail: var(--fox); width: 30px; height: 10px; border-radius: 5px; background: radial-gradient(circle, var(--trail) 2.6px, transparent 3px) 0 0 / 10px 10px, color-mix(in srgb, var(--trail) 16%, transparent); }
+.legend .trail.usual { --trail: var(--calm-trail); }
+.legend .trail.guess { --trail: var(--accent); }
 .legend .rest { border: 1.2px dashed var(--mute); }
 .legend .alarm { width: 30px; border-top: 3px solid var(--high); }
 .legend .plain { width: 30px; border-top: 2px solid #a9c3c9; }

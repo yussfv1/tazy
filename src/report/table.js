@@ -18,9 +18,12 @@ const COLUMNS = {
   'причины': row => row.risk.reasons.map(reason => reason.text).join('. '),
 };
 
-export function reasonsCsv(rows) {
+/** wallets: если открыт второй файл, добавляем колонку «кошелёк», куда, похоже, ушли эти деньги. */
+export function reasonsCsv(rows, wallets = []) {
+  const purses = new Map(wallets.flatMap(({ id, links }) => links.map(({ row }) => [row, id])));
+  const columns = purses.size ? { ...COLUMNS, 'кошелёк': row => purses.get(row) ?? '' } : COLUMNS;
   const sorted = [...rows].sort((a, b) => b.risk.score - a.risk.score || (a.id < b.id ? -1 : 1));
-  const lines = [Object.keys(COLUMNS), ...sorted.map(row => Object.values(COLUMNS).map(cell => cell(row)))];
+  const lines = [Object.keys(columns), ...sorted.map(row => Object.values(columns).map(cell => cell(row)))];
   return MARK + lines.map(cells => cells.map(safe).join(BETWEEN) + NEXT_LINE).join('');
 }
 

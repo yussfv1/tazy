@@ -2,6 +2,8 @@
 // Номера счетов в адресную строку не пишем: выбор лежит в памяти вкладки, поэтому «Назад» работает, а в истории браузера чисто.
 import { analyze } from '../core/analyze.js';
 import { decodeFile, readTransactions } from '../core/csv.js';
+import { findWallets, walletsFrom } from '../crypto/match.js';
+import { looksLikeCoins, readCoins } from '../crypto/read.js';
 
 export const TABS = ['data', 'risks', 'graph', 'dog', 'check', 'rules'];
 const FREE = ['data', 'dog', 'check', 'rules']; // эти экраны работают и без файла
@@ -15,10 +17,11 @@ export const app = {
   problems: [],        // строки файла, которые не удалось прочитать
   problemCount: 0,
   error: null,         // почему файл не открылся
+  crypto: null,        // второй файл с кошельками: { file, coins, wallets, problemCount } или { file, error }
   busy: false,
-  selected: null,      // что показано в карточке: { type: 'case' | 'group' | 'row' | 'account', id }
+  selected: null,      // что показано в карточке: { type: 'case' | 'group' | 'row' | 'account' | 'wallet', id }
   path: [],            // через какие карточки сюда пришли, чтобы по ним вернуться
-  focus: null,         // вокруг чего построен граф: { type: 'case' | 'group' | 'account', id }
+  focus: null,         // вокруг чего построен граф: { type: 'case' | 'group' | 'account' | 'wallet', id }
   marked: new Set(),   // что человек отметил для проверки: «case:3», «row:T000743», «account:ACC0162»
   saved: true,         // попали ли эти отметки в отчёт: если нет, перед закрытием вкладки спросим
 };
@@ -71,6 +74,9 @@ export async function openExample() {
 }
 
 export async function openText(text, name, handle = null, tab = 'data') {
+  if (looksLikeCoins(text)) {
+    return app.result ? openCoins(text, name) : showError('Это файл с кошельками. Сначала откройте банковские переводы, а его добавьте вторым.', name);
+  }
   app.busy = true;
   draw();
   await new Promise(done => setTimeout(done, 30)); // даём экрану показать «Читаю», потом считаем
@@ -84,9 +90,32 @@ export async function openText(text, name, handle = null, tab = 'data') {
   }
 }
 
+/** Второй файл: переводы на кошельки. Оценки он не меняет, только показывает, куда деньги ушли из банка. */
+export function openCoins(text, name, example = false) {
+  const { rows: coins, error, problemCount, problems } = readCoins(text);
+  app.crypto = error ? { file: name, error, problems: problems.slice(0, 5) } : { file: name, coins, wallets: findWallets(app.result, coins), problemCount, example };
+  go('data');
+}
+
+export async function openCoinsExample() {
+  const answer = await fetch('data/crypto.csv');
+  openCoins(answer.ok ? decodeFile(await answer.arrayBuffer()) : '', 'crypto.csv', true);
+}
+
+/** Убрать второй файл. Если смотрели на кошелёк, показывать больше нечего. */
+export function forgetCoins() {
+  app.crypto = null;
+  for (const key of [...app.marked]) if (key.startsWith('wallet:')) app.marked.delete(key);
+  const gone = target => (target?.type === 'wallet' ? null : target);
+  go('data', { selected: gone(app.selected), focus: gone(app.focus), path: [] });
+}
+
+/** Кошельки, на которые привели эти переводы: [{ wallet, links }] */
+export const walletsOf = rows => walletsFrom(app.crypto?.wallets ?? [], rows);
+
 export function openRows(rows, name, { problems = [], problemCount = 0, handle = null, tab = 'data' } = {}) {
   fresh = null;
-  Object.assign(app, { file: name, handle, result: analyze(rows), problems, problemCount, error: null, busy: false, marked: new Set(), saved: true });
+  Object.assign(app, { file: name, handle, result: analyze(rows), problems, problemCount, error: null, busy: false, crypto: null, marked: new Set(), saved: true });
   opened();
   go(tab, { selected: null, focus: null });
 }
@@ -94,7 +123,7 @@ export function openRows(rows, name, { problems = [], problemCount = 0, handle =
 /** «Пёс, забудь всё»: как будто файл не открывали. */
 export function forgetFile() {
   fresh = null;
-  Object.assign(app, { file: null, handle: null, result: null, problems: [], problemCount: 0, error: null, marked: new Set(), saved: true });
+  Object.assign(app, { file: null, handle: null, result: null, problems: [], problemCount: 0, error: null, crypto: null, marked: new Set(), saved: true });
   opened();
   go(app.tab, { selected: null, focus: null });
 }
@@ -111,6 +140,7 @@ export function updateRows(rows) {
 export function applyRows() {
   if (!fresh) return;
   const old = app.result, now = analyze(fresh);
+  const wallets = app.crypto?.coins ? findWallets(now, app.crypto.coins) : [];
   fresh = null;
   const has = ({ rows }, { id }) => rows.some(row => row.id === id);
   const move = target => {
@@ -124,14 +154,21 @@ export function applyRows() {
       const same = now.groups.find(group => group.shared.some(({ id }) => id === shared[0].id));
       return same ? { type: 'group', id: same.number } : null;
     }
+    if (target?.type === 'wallet') return wallets.some(({ id }) => id === target.id) ? target : null;
     return target;
   };
-  const marks = [...app.marked].map(key => { const [type, id] = key.split(':'); return move({ type, id: type === 'case' || type === 'group' ? Number(id) : id }); });
+  const marks = [...app.marked].map(key => move(fromKey(key)));
   Object.assign(app, {
-    result: now, selected: app.selected?.id ? move(app.selected) : app.selected, focus: move(app.focus),
+    result: now, crypto: app.crypto?.coins ? { ...app.crypto, wallets } : app.crypto, selected: app.selected?.id ? move(app.selected) : app.selected, focus: move(app.focus),
     path: app.path.map(move).filter(Boolean),
     marked: new Set(marks.filter(Boolean).map(({ type, id }) => `${type}:${id}`)),
   });
+}
+
+/** Отметка обратно в цель: «case:6» это дело №6. В номере кошелька двоеточие бывает своё, поэтому режем только по первому. */
+function fromKey(key) {
+  const cut = key.indexOf(':'), type = key.slice(0, cut), id = key.slice(cut + 1);
+  return { type, id: type === 'case' || type === 'group' ? Number(id) : id };
 }
 
 /** Плохой файл не ломает приложение: показываем причину, а прежние данные остаются. */
@@ -144,6 +181,7 @@ export function find({ type, id }) {
   if (type === 'case') return app.result.cases.find(item => item.number === id);
   if (type === 'group') return app.result.groups.find(item => item.number === id);
   if (type === 'row') return app.result.rows.find(row => row.id === id);
+  if (type === 'wallet') return app.crypto?.wallets?.find(wallet => wallet.id === id);
   return app.result.accounts.get(id);
 }
 

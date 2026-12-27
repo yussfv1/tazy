@@ -1,6 +1,6 @@
 // Цепочка посредников: деньги пришли на счёт и почти сразу ушли дальше, и так несколько раз подряд.
 // СВОЙ ПРИЗНАК внутри: «ромб». По дороге деньги разделили на части, а потом снова собрали на одном счёте.
-import { MINUTE, duration, transfers } from '../words.js';
+import { MINUTE, after, duration, transfers } from '../words.js';
 import { between, total } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
@@ -70,7 +70,7 @@ function noteChain(path, next, report) {
       ? `Отсюда пошёл след: ${transfers(path.length)} друг за другом за ${duration(length)}`
       : splits
         ? 'Деньги разделили на части, провели через разные счета и снова собрали'
-        : `Шаг ${i + 1} из ${path.length}: деньги пришли и через ${duration(row.time - path[i - 1].time)} ушли дальше`;
+        : `Шаг ${i + 1} из ${path.length}: деньги пришли и ${after(row.time - path[i - 1].time)} ушли дальше`;
     report.note(row, kind, NOSE.chain.weight, text);
   });
 }

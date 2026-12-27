@@ -20,9 +20,8 @@ export function compare(rows, truth, traps = new Map()) {
 
 /** Построить один город и отправить туда пса. */
 export function checkTown(seed, options) {
-  const town = new Town(seed, options);
-  analyze(town.rows);
-  return { seed, town, ...compare(town.rows, town.truth, town.traps) };
+  const town = new Town(seed, options), result = analyze(town.rows);
+  return { seed, town, result, ...compare(town.rows, town.truth, town.traps) };
 }
 
 /** Сложить проверки многих городов. recall: какую долю нашёл. precision: какая доля тревог была по делу. */

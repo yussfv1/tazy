@@ -61,7 +61,8 @@ export function range(list, after, until) {
   return [lowerBound(list, after + 1, row => row.time), lowerBound(list, until + 1, row => row.time)];
 }
 
-function lowerBound(list, target, key) {
+/** Номер первого элемента, у которого key не меньше target. Список отсортирован по key. */
+export function lowerBound(list, target, key) {
   let low = 0, high = list.length;
   while (low < high) {
     const middle = (low + high) >> 1;

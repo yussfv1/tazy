@@ -32,15 +32,15 @@ export function risksScreen() {
   const show = () => {
     const current = LISTS[view.list], found = matching(current);
     fill(filters,
-      choice('Уровень риска', withCounts(current), view.level, level => change({ level })),
+      current.score && choice('Уровень риска', withCounts(current), view.level, level => change({ level })),
       view.list === 'case' && [kindFilter(kind => change({ kind })), left > 0 && orderFilter(order => change({ order }))]);
     fill(list, found.slice(0, view.shown).map(item => entry(current, item)));
     fill(more, found.length === 0 && nothing(),
       found.length > view.shown && el('button', { type: 'button', onclick: () => { view.shown += PART; show(); } }, `Показать ещё, осталось ${number(found.length - view.shown)}`));
   };
 
-  const lists = Object.entries(LISTS).map(([id, item]) => ({ id, title: item.title, size: item.all().length })).filter(({ id, size }) => id !== 'group' || size);
-  const openList = id => { Object.assign(view, { list: id, kind: 'all', order: 'risk', shown: PART }); select(id, null); };
+  const lists = Object.entries(LISTS).map(([id, item]) => ({ id, title: item.title, size: item.all().length })).filter(({ id, size }) => !['group', 'wallet'].includes(id) || size);
+  const openList = id => { Object.assign(view, { list: id, kind: 'all', order: 'risk', shown: PART, level: LISTS[id].score ? view.level : 'all' }); select(id, null); };
   const chosen = app.selected?.id ? card(app.selected) : null;
   show();
 
@@ -72,6 +72,7 @@ function matching(current) {
     if (view.level === 'marked' ? !isMarked(view.list, current.id(item)) : view.level !== 'all' && levelOf(current.score(item)).id !== view.level) return false;
     return view.list !== 'case' || view.kind === 'all' || item.kind === view.kind;
   };
+  if (!current.score) return search(current.all(), view.query, current.parts); // кошельки уже стоят от уверенных к сомнительным
   const byRisk = (a, b) => current.score(b) - current.score(a) || (b.amount ?? 0) - (a.amount ?? 0);
   return search(current.all().filter(fits), view.query, current.parts).sort((a, b) => (byMoney() ? b.now.left - a.now.left : 0) || byRisk(a, b));
 }
@@ -118,7 +119,7 @@ function entry(current, item) {
   const id = current.id(item), [title, right, middle, note] = byMoney() ? [item.title, money(item.now.left), item.when, item.now.text] : current.line(item);
   const open = app.path[0] ?? app.selected, active = open?.type === view.list && open.id === id;
   return el('li', null, el('button', { type: 'button', 'aria-current': active ? 'true' : null, onclick: () => select(view.list, id) },
-    badge(current.score(item)),
+    current.mark ? current.mark(item) : badge(current.score(item)),
     el('span.name', null, title, isMarked(view.list, id) && el('span.mark', { title: 'Отмечено для проверки' }, ' ✓')),
     el('span.right', null, right),
     middle && el('span.middle', null, middle),

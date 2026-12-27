@@ -44,6 +44,9 @@ export function duration(ms) {
   return plural(Math.round(ms / DAY), 'день', 'дня', 'дней');
 }
 
+/** «через 19 минут» или «меньше чем через минуту» */
+export const after = ms => (ms < MINUTE / 2 ? 'меньше чем через минуту' : `через ${duration(ms)}`);
+
 export const clock = time => { const d = new Date(time); return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`; };
 export const day = time => { const d = new Date(time); return `${d.getUTCDate()}${NBSP}${MONTHS[d.getUTCMonth()]}`; };
 export const dayAndClock = time => `${day(time)}, ${clock(time)}`;

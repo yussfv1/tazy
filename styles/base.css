@@ -84,6 +84,10 @@ input[type=search] { width: 280px; max-width: 100%; }
 .badge.medium { background: var(--medium); }
 .badge.low { background: var(--low); }
 .badge.big { width: 70px; height: 58px; border-radius: 10px; font-size: 38px; }
+.purse { display: inline-grid; place-items: center; flex: none; width: 40px; height: 28px; border-radius: 6px; background: var(--accent); }
+.purse svg { width: 24px; fill: #fff; }
+.purse.big { width: 70px; height: 58px; border-radius: 10px; }
+.purse.big svg { width: 42px; }
 
 .hint { color: var(--mute); font-size: 15px; }
 .busy-text, .no-start { padding: 80px 28px; text-align: center; font-size: 20px; }

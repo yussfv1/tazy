@@ -6,5 +6,5 @@ import { reasonsCsv } from './table.js';
 
 export const reportButtons = () => [
   el('button', { type: 'button', onclick: openReport, title: 'Дела, которые вы отметили для проверки. Если ничего не отмечено, десять самых опасных' }, 'Скачать отчёт'),
-  el('button', { type: 'button', onclick: () => download('tazy-prichiny.csv', reasonsCsv(app.result.rows)), title: 'Все переводы с оценкой и причинами. Открывается в Excel' }, 'Скачать таблицу'),
+  el('button', { type: 'button', onclick: () => download('tazy-prichiny.csv', reasonsCsv(app.result.rows, app.crypto?.wallets)), title: 'Все переводы с оценкой и причинами. Открывается в Excel' }, 'Скачать таблицу'),
 ];

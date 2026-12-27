@@ -10,8 +10,8 @@ const SHIFTS = [0, -0.08, 0.08, -0.16, 0.16, -0.23, 0.23]; // места вдо�
 const FAN = 3, MANY = 7;      // веер: столько стрелок у одного счёта. Когда их совсем много, пишем только суммы
 
 /** Подпись для каждой стрелки дела: строки текста и точка, где у них середина. */
-export function placeLabels(links, nodes, { city, center, width }) {
-  const hot = links.filter(link => link.hot.length), when = clockOrDate(hot), taken = nodes.flatMap(nodeBoxes);
+export function placeLabels(links, nodes, { city, dated, center, width }) {
+  const hot = links.filter(link => link.hot.length), when = dated ? clock : clockOrDate(hot), taken = nodes.flatMap(nodeBoxes);
   const labels = hot.map(link => {
     const [out, into] = ['from', 'to'].map(end => hot.filter(other => other[end] === link[end]).length);
     const lines = Math.max(out, into) >= MANY ? [money(total(link.hot))] : labelLines(link.hot, when, city);
@@ -68,11 +68,11 @@ function spotsFor(curve, lines, center, fan) {
 }
 
 /** Что занял счёт: кружок, номер и роль под ним. */
-function nodeBoxes({ x, y, r, id, place, role = '', dense, more }) {
+function nodeBoxes({ x, y, r, id, place, role = '', dense, more, date }) {
   const box = (half, top, bottom) => ({ left: x - half, right: x + half, top: y + top, bottom: y + bottom });
   if (more) return [box(r, -r, r)];
   const main = place === 'main';
-  return [box(r + 2, -r - 2, r + 2), box(id.length * 4.1, r + 2, r + 19), main && !dense && box(role.length * 3.3, r + 19, r + 34)].filter(Boolean);
+  return [box(r + 2, -r - 2, r + 2), box(id.length * 4.1, r + 2, r + 19), date && box(date.length * 3.8, -r - 24, -r - 6), main && !dense && box(role.length * 3.3, r + 19, r + 34)].filter(Boolean);
 }
 
 const overlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));

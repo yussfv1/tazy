@@ -1,12 +1,16 @@
 // Честная проверка пса на выдуманных городах, где правильные ответы известны.
 // Запуск: npm run check. То же самое есть в приложении на экране «Проверка».
 import { addUp, checkTown } from '../src/fox/check.js';
+import { addCoins, checkCoins } from '../src/fox/coins.js';
 
 const TOWNS = Number(process.argv[2] ?? 60);
 const FIRST_SEED = 5000;
 
-export const checkTowns = (count, { firstSeed = FIRST_SEED, hard = false } = {}) =>
-  addUp(Array.from({ length: count }, (_, i) => checkTown(firstSeed + i, { hard })));
+/** coins: проверка второго файла, с кошельками. */
+export function checkTowns(count, { firstSeed = FIRST_SEED, hard = false } = {}) {
+  const towns = Array.from({ length: count }, (_, i) => checkTown(firstSeed + i, { hard }));
+  return { ...addUp(towns), coins: addCoins(towns.map(checkCoins)) };
+}
 
 if (process.argv[1]?.endsWith('check.mjs')) {
   show('Обычные мошенники', checkTowns(TOWNS));
@@ -19,4 +23,6 @@ function show(title, result) {
   console.log(`Нашёл: ${result.found} (${percent(result.recall)}). Ложных тревог: ${result.extra}. Точность тревог: ${percent(result.precision)}\n`);
   for (const [kind, line] of Object.entries(result.kinds)) console.log(`  ${kind.padEnd(14)} ${line.found} из ${line.all}`);
   console.log('На чём ошибся зря:', Object.keys(result.traps).length ? result.traps : 'ни на чём');
+  const { real, said, right } = result.coins;
+  console.log(`Кошельки: дел, которые на них ведут, ${real}. Верно назвал ${right} (${percent(right / real)}), зря ${said - right}.`);
 }

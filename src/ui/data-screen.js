@@ -5,6 +5,7 @@ import { channelName, dayAndClock, fullPeriod, money, number, plural } from '../
 import { meadow } from '../dog/meadow.js';
 import { canWatch, pickFile } from '../dog/watch-file.js';
 import { app, go, openExample, openFile, openHandle } from './app.js';
+import { coinsBox } from './coins-box.js';
 import { el } from './dom.js';
 import { dataTable } from './table.js';
 
@@ -74,6 +75,7 @@ function loaded() {
         : 'Пёс ничего подозрительного не учуял.'),
       el('button.main', { type: 'button', onclick: () => go('risks') }, 'Смотреть риски')),
     skipped(),
+    coinsBox(),
     el('div.title-row', null, el('h2', null, 'Все переводы'),
       el('input', { type: 'search', placeholder: 'Счёт, операция, дата или сумма', 'aria-label': 'Поиск по таблице', oninput: event => table.show(search(rows, event.target.value, rowParts)) })),
     table.node);

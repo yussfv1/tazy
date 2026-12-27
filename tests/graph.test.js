@@ -30,7 +30,7 @@ test('все дела рисуются без наложений, с сосед�
 });
 
 test('любой счёт рисуется на один и на два шага', () => {
-  for (const id of result.accounts.keys()) for (const steps of [1, 2]) checkScene(layout(accountGraph(result, id, steps), 880), `${id}, шагов ${steps}`);
+  for (const id of result.accounts.keys()) for (const steps of [1, 2]) checkScene(layout(accountGraph(result, id, { steps }), 880), `${id}, шагов ${steps}`);
 });
 
 test('цепочка идёт слева направо', () => {

@@ -3,8 +3,10 @@ import { connect } from './curve.js';
 import { placeLabels } from './labels.js';
 
 export const HILLS = 78;               // полоса холмов над графом
-const MARGIN = { side: 66, top: HILLS + 56, bottom: 64 };
-const STEP = { min: 132, max: 290 };   // расстояние между столбцами
+const MARGIN = { side: 56, top: HILLS + 56, bottom: 64 };
+const STEP = { min: 118, max: 290 };   // расстояние между столбцами
+const WALLET = 60;                     // к кошельку сходится много стрелок, поэтому он стоит дальше
+const DATE = 16;                       // место для даты над началом следа
 const MIN_HEIGHT = 380;
 const SIZE = {                         // радиус кружка и место по высоте
   main: { r: 25, gap: 100 },
@@ -26,7 +28,7 @@ export function layout(picture, width) {
     ...link, curve: connect(byId.get(link.from), byId.get(link.to), link.hot.length ? middle : null, nodes),
     plain: [link.from, link.to].some(id => byId.get(id).place === 'outer'), // тут спрятаны и те, кто платил, и те, кому платили: стрелка соврала бы
   }));
-  const labels = placeLabels(links, nodes, { city: picture.city, center: middle, width: total });
+  const labels = placeLabels(links, nodes, { city: picture.city, dated: picture.dated, center: middle, width: total });
   return { width: total, height, nodes, links: links.map(link => ({ ...link, label: labels.get(link.key) })) };
 }
 
@@ -36,9 +38,10 @@ function columns({ nodes, links }, width) {
   const layers = [...new Set(inColumn.map(node => node.layer))].sort((a, b) => a - b);
   const has = place => nodes.some(node => node.place === place);
   const side = MARGIN.side + (has('outer') ? NEAR.outer : has('above') || has('below') ? NEAR.spread - 6 : 0);
-  const step = clamp((width - side * 2) / Math.max(1, layers.length - 1), STEP.min, STEP.max);
-  const total = Math.max(width, step * (layers.length - 1) + side * 2);
-  const left = (total - step * (layers.length - 1)) / 2;
+  const far = nodes.some(node => node.wallet && links.filter(link => link.to === node.id).length > 1) ? WALLET : 0;
+  const step = clamp((width - side * 2 - far) / Math.max(1, layers.length - 1), STEP.min, STEP.max);
+  const total = Math.max(width, step * (layers.length - 1) + far + side * 2);
+  const left = (total - step * (layers.length - 1) - far) / 2, date = nodes.some(node => node.date) ? DATE : 0;
   const placed = new Map();
 
   // Сначала середина, потом края: тогда к каждому столбцу уже известно, где стоят его соседи
@@ -48,11 +51,11 @@ function columns({ nodes, links }, width) {
       return average(known.map(id => placed.get(id).y));
     });
     const dense = list.filter(node => node.place === 'main').length > 7;
-    const sizes = list.map(node => (node.place === 'calm' ? SIZE.calm : dense ? SIZE.dense : SIZE.main));
+    const sizes = list.map(node => (node.place === 'calm' ? SIZE.calm : dense ? SIZE.dense : { r: SIZE.main.r, gap: SIZE.main.gap + date }));
     let y = -sizes.reduce((sum, size) => sum + size.gap, 0) / 2;
     list.forEach((node, i) => {
       y += sizes[i].gap / 2;
-      placed.set(node.id, { ...node, dense, r: sizes[i].r, x: left + (layer - layers[0]) * step, y });
+      placed.set(node.id, { ...node, dense, r: sizes[i].r, x: left + (layer - layers[0]) * step + (node.wallet ? far : 0), y });
       y += sizes[i].gap / 2;
     });
   }

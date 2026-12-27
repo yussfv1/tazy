@@ -132,9 +132,10 @@ const { accounts, cases, groups, summary } = analyze(rows);
 
 | Кто | За что отвечает |
 |---|---|
-| [yussfv1](https://github.com/yussfv1) | «мозг», экраны, граф, проверка точности |
-| [smqlr](https://github.com/smqlr) | пёс поверх окон, настройки приватности, установка как приложение |
+| [yussfv1](https://github.com/yussfv1) | «мозг», экраны, граф, проверка точности, первая версия пса поверх окон и установки |
+| [smqlr](https://github.com/smqlr) | капитан команды, выбор кейса и сдача работы |
 | [kassenovzhalgas-afk](https://github.com/kassenovzhalgas-afk) | новый интерфейс, обучение, сборка в один файл, отчёт, проверка на плохих файлах, PDF и видео |
+| Алишер | выступление |
 
 ## Документы
 

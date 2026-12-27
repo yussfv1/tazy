@@ -28,7 +28,7 @@ export const BY_KIND = {
     for (const row of gone)
       if (!back.some(({ from }) => from === row.to)) note(row.to, 'end', gathered(hub, row));
   },
-  pyramid({ rows, hub }, note) {
+  pyramid({ rows, hub, next }, note) {
     const income = rows.filter(row => row.to === hub), back = rows.filter(row => row.from === hub);
     note(hub, 'pyramid', `Собрал ${money(total(income))} и платил первым людям деньгами следующих`);
     for (const [id, own] of groupBy(income, row => row.from))
@@ -36,6 +36,8 @@ export const BY_KIND = {
     for (const { to } of back)
       if (!income.some(({ from }) => from === to))
         note(to, 'receiver', 'Получил деньги со счёта, похожего на пирамиду');
+    for (const id of next)
+      note(id, 'pyramid', `Сюда люди принесли ${money(total(rows.filter(row => row.to === id)))} после выплат из пирамиды`);
   },
   pack({ rows }, note) {
     const senders = distinct(rows, 'from');

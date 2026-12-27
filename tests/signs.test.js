@@ -341,3 +341,14 @@ test('телепорт: если свой город стоит в конце, �
   assert.equal(cases[0].amount, 63_000);
   assert.ok(alarm(thief) && medium([own]));
 });
+
+test('пирамида, второй круг: после выплаты трое несут ещё больше на один и тот же новый счёт', () => {
+  const rounds = [['A', 'X', 3], ['B', 'Y', 4], ['C', 'Z', 5]].flatMap(([first, second, day]) => [
+    pay(`2026-11-0${day} 12:00`, first, 'КАССА', day * 20_000),
+    pay(`2026-11-1${day} 10:00`, second, 'КАССА', day * 27_000), pay(`2026-11-1${day} 15:00`, 'КАССА', first, day * 25_000),
+    pay(`2026-11-1${day + 1} 18:00`, first, 'НОВЫЙ', day * 31_000)]);
+  const { cases, accounts } = study(rounds);
+  assert.deepEqual(cases.map(({ kind, rows }) => [kind, rows.length]), [['pyramid', 12]]);
+  assert.match(cases[0].story, /Потом они принесли ещё 372\s000\s₸ на НОВЫЙ\.$/);
+  assert.ok(alarm(rounds) && accounts.get('НОВЫЙ').risk.score >= 70 && accounts.get('A').victim);
+});

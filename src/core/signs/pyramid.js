@@ -1,7 +1,7 @@
 // СВОЙ ПРИЗНАК. Пирамида: вкладчики получают больше, чем принесли, но платят им деньгами следующих вкладчиков.
 // Первые довольны и зовут друзей, а последние теряют всё. Поодиночке каждый перевод выглядит обычным.
 import { HOUR, money, people } from '../words.js';
-import { between, distinct, total } from '../ledger.js';
+import { between, distinct, groupBy, total } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
 export default {
@@ -19,10 +19,13 @@ export default {
       const paid = findPayouts(account, free, book.scaled(NOSE.pyramid.minAmount));
       if (new Set(paid.map(({ payout }) => payout.to)).size < NOSE.pyramid.people) continue;
       const rows = [...new Set(paid.flatMap(({ stake, fresh, payout }) => [stake, fresh, payout]))];
-      const back = paid.map(({ payout }) => payout);
-      report.open('pyramid', rows, { hub: account.id });
+      const back = paid.map(({ payout }) => payout), again = takenAgain(back, book, free);
+      report.open('pyramid', [...rows, ...again.flat()], { hub: account.id, next: again.map(([{ to }]) => to) });
       const text = `Счёт вернул с прибылью ${money(total(back))}, их получили ${people(distinct(back, 'to'))}, а перед каждой выплатой кто-то другой приносил новые деньги`;
       for (const row of rows) report.note(row, 'pyramid', NOSE.pyramid.weight, text);
+      for (const more of again) for (const row of more)
+        report.note(row, 'pyramid', NOSE.pyramid.weight,
+          `${people(more.length)} получили деньги из пирамиды и принесли ещё больше на другой счёт, вместе ${money(total(more))}`);
     }
   },
 };
@@ -47,4 +50,13 @@ function findPayouts(account, free, minAmount) {
     found.push({ stake, payout, fresh });
   }
   return found;
+}
+
+/** Второй круг: трое или больше получили выплату и отнесли ещё больше на один и тот же новый счёт. */
+function takenAgain(back, book, free) {
+  const { again, people: enough } = NOSE.pyramid;
+  const isNew = id => id !== back[0].from && !book.get(id).shop && !book.get(id).hub;
+  const carried = back.map(payout => between(book.get(payout.to).out, payout.time, payout.time + again)
+    .find(row => row.amount > payout.amount && isNew(row.to) && free(row))).filter(Boolean);
+  return [...groupBy(new Set(carried), row => row.to).values()].filter(rows => distinct(rows, 'from') >= enough);
 }

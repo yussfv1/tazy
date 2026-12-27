@@ -35,17 +35,17 @@ export const NOSE = {
   // profit: во сколько раз больше взноса вернули, more: во сколько раз следующий взнос крупнее первого
   bait: { people: 3, answer: 1.5 * DAY, period: 3 * DAY, ratio: 4, profit: [1.02, 2], more: 2, weight: 78 },
   // Пирамида: вкладчикам возвращают больше, чем они принесли, из денег следующих. profit: во сколько раз больше,
-  // fresh: сколько часов назад пришли чужие деньги
-  pyramid: { people: 3, period: 14 * DAY, profit: [1.02, 3], fresh: 24, share: 0.8, minAmount: 5_000, weight: 78 },
+  // fresh: сколько часов назад пришли чужие деньги, again: за сколько после выплаты люди несут ещё больше на другой счёт
+  pyramid: { people: 3, period: 14 * DAY, profit: [1.02, 3], fresh: 24, share: 0.8, minAmount: 5_000, again: 7 * DAY, weight: 78 },
   // Стая: несколько счетов почти одновременно платят одним и тем же людям. near: на сколько соседних переводов
   // смотрим у одного получателя
   pack: { accounts: 3, receivers: 3, pause: 6 * HOUR, near: 30, minTotal: 50_000, weight: 78 },
   // Под копирку: разные люди повторяют одни и те же платежи, и суммы растут. ratio: во сколько раз больше следующая,
   // cards, quick, burst: сколько карт, как быстро идёт второе списание и за сколько времени проверили все карты
-  // bills: сколько одинаковых счетов они оплатили
+  // crowd: сколько людей нужно, если шагов только два, bills: сколько одинаковых счетов они оплатили
   // probe: сначала мелочь, потом сумма в ratio раз больше
   copy: {
-    people: 3, ratio: 2, pause: 3 * DAY, near: 15, cards: 4, quick: 30 * MINUTE, burst: 6 * HOUR, bills: 3,
+    people: 3, ratio: 2, pause: 3 * DAY, near: 15, cards: 4, quick: 30 * MINUTE, burst: 6 * HOUR, crowd: 5, bills: 3,
     probe: { small: 1000, ratio: 100, wait: 6 * HOUR, period: 7 * DAY }, weight: 78,
   },
   // Тропа: люди заплатили на один счёт, а потом в ratio раз больше на другой. before: за сколько до этого их нашли

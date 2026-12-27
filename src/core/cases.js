@@ -100,14 +100,15 @@ const TEXT = {
       amount: total(back),
     };
   },
-  pyramid: ({ hub }, rows) => {
+  pyramid: ({ hub, next }, rows) => {
     const income = rows.filter(row => row.to === hub), back = rows.filter(row => row.from === hub);
+    const more = rows.filter(row => next.includes(row.to));
     return {
       title: `Пирамида: ${people(distinct(rows.filter(row => row.to === hub), 'from'))}`,
       story: `На счёт ${hub} принесли ${money(total(income))}, а ${people(distinct(back, 'to'))} получили обратно с прибылью ${money(total(back))}. `
-        + 'Платят им деньгами следующих, поэтому последние останутся ни с чем.',
+        + `Платят им деньгами следующих, поэтому последние останутся ни с чем.${more.length ? ` Потом они принесли ещё ${money(total(more))} на ${next.join(' и ')}.` : ''}`,
       ask: `Спросите тех, кто платил на ${hub}, какую прибыль им обещали`,
-      amount: total(income),
+      amount: total(income) + total(more),
     };
   },
   pack: (item, rows) => {

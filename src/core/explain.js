@@ -1,6 +1,6 @@
 // «Объясни этот счёт»: черновик простыми словами. Складываем его только из того, что пёс уже посчитал,
 // и у каждого факта пишем номера операций, чтобы его можно было проверить. Выдумать здесь нечего.
-import { age, day, dayAndClock, few, money, people, times, transfers } from './words.js';
+import { age, day, dayAndClock, few, money, people, plural, times, transfers } from './words.js';
 import { askOwner } from './cases.js';
 import { distinct, movesOf, total } from './ledger.js';
 
@@ -136,9 +136,9 @@ const QUESTIONS = {
     'Кому вы отдали эти деньги и кто вас об этом попросил?', FROM_WHOM[1],
   ] : RECEIVED(own)),
   receiver: RECEIVED,
-  collector: ({ came }) => [
+  collector: ({ came, sent }) => [
     `${day(came[0].time)} вам прислали деньги ${people(distinct(came, 'from'))}. За что они платили?`,
-    'Почему почти вся сумма сразу ушла дальше?', FROM_WHOM[1],
+    ...(sent.length ? ['Почему деньги сразу ушли дальше и кому?'] : []), FROM_WHOM[1],
   ],
   payer: PAID,
   lured: PAID,
@@ -160,10 +160,12 @@ const QUESTIONS = {
     'Знаете ли вы, что эти деньги прошли по кругу и вернулись?',
     FROM_WHOM[0],
   ],
-  bait: ({ came }) => [
+  bait: ({ came, sent }) => (!came.length ? [
+    `За что вы отправили деньги ${plural(distinct(sent, 'to'), 'человеку', 'людям', 'людям')}?`, ...FROM_WHOM,
+  ] : [
     `Вам прислали деньги ${people(distinct(came, 'from'))}. За что они платили?`,
     'Что вы им обещали?', FROM_WHOM[1],
-  ],
+  ]),
   pyramid: ({ came }) => [
     `Вам прислали ${sum(came)}. За что платили эти люди?`,
     'Откуда деньги, которые вы вернули им с прибылью?', FROM_WHOM[1],

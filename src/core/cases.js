@@ -100,22 +100,29 @@ const TEXT = {
       amount: total(back),
     };
   },
-  pyramid: ({ hub, next }, rows) => {
+  pyramid: ({ hub, next }, rows, book) => {
     const income = rows.filter(row => row.to === hub), back = rows.filter(row => row.from === hub);
     const more = rows.filter(row => next.includes(row.to));
+    const paid = new Set(book.get(hub).out.map(row => row.to)); // кому этот счёт хоть что-то вернул
+    const empty = distinct(income.filter(row => !paid.has(row.from)), 'from');
     return {
       title: `Пирамида: ${people(distinct(rows.filter(row => row.to === hub), 'from'))}`,
       story: `На счёт ${hub} принесли ${money(total(income))}, а ${people(distinct(back, 'to'))} получили обратно с прибылью ${money(total(back))}. `
-        + `Платят им деньгами следующих, поэтому последние останутся ни с чем.${more.length ? ` Потом они принесли ещё ${money(total(more))} на ${next.join(' и ')}.` : ''}`,
+        + `Платят им деньгами следующих. ${empty ? `${people(empty)} пока не получили ничего.` : 'Когда новых людей не станет, платить будет нечем.'}${more.length ? ` Потом они принесли ещё ${money(total(more))} на ${next.join(' и ')}.` : ''}`,
       ask: `Спросите тех, кто платил на ${hub}, какую прибыль им обещали`,
       amount: total(income) + total(more),
     };
   },
   pack: (item, rows) => {
+    const receivers = distinct(rows, 'to');
+    const payers = [...groupBy(rows, row => row.to).values()].map(own => distinct(own, 'from'));
+    const same = Math.min(...payers) === distinct(rows, 'from'); // каждому получателю заплатили все
     const senders = plural(distinct(rows, 'from'), 'счёт', 'счёта', 'счетов');
     return {
       title: `Стая: ${senders}`,
-      story: `${senders} за ${span(rows)} заплатили одним и тем же ${plural(distinct(rows, 'to'), 'человеку', 'людям', 'людям')}, всего ${money(total(rows))}. `
+      story: `${senders} за ${span(rows)} ${same
+        ? `заплатили одним и тем же ${plural(receivers, 'человеку', 'людям', 'людям')}`
+        : `платили общим получателям: их ${receivers}, и каждому прислали деньги хотя бы ${plural(Math.min(...payers), 'счёт', 'счёта', 'счетов')} из этих`}, всего ${money(total(rows))}. `
         + 'Похоже, всеми счетами управляет один человек.',
       ask: `Узнайте у владельца ${rows[0].from}, кто ещё пользуется его счётом`,
       amount: total(rows),
@@ -141,11 +148,11 @@ const TEXT = {
     }[way];
     return { title: `Под копирку: ${who}`, story, ask, amount: total(paid) };
   },
-  path: ({ first, last, walkers }, rows) => {
-    const own = rows.filter(row => walkers.includes(row.from)), onto = id => total(own.filter(row => row.to === id));
+  path: ({ first, last, walkers, small, big }, rows) => {
+    const own = rows.filter(row => walkers.includes(row.from));
     return {
       title: `Тропа: ${people(walkers.length)}`,
-      story: `${people(walkers.length)} прошли по одним и тем же счетам: сначала на ${first}, всего ${money(onto(first))}, потом на ${last}, всего ${money(onto(last))}. `
+      story: `${people(walkers.length)} прошли по одним и тем же счетам: сначала на ${first}, всего ${money(total(small))}, потом на ${last}, всего ${money(total(big))}. `
         + 'Чужие друг другу люди так не совпадают. Похоже, их вёл один и тот же мошенник.',
       ask: `Спросите владельца ${walkers[0]}, кто дал ему номер счёта ${last}`,
       amount: total(own),

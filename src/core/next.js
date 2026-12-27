@@ -14,6 +14,16 @@ export function trailTo(row, rows) {
   }
 }
 
+/** То же для найденной цепочки: идём назад только по тем переводам, которые сама цепочка и связала. */
+export function trailIn({ rows, next }, row) {
+  const trail = [row];
+  for (let before = row; before;) {
+    before = rows.find(({ id }) => next[id]?.includes(trail[0].id) && !trail.some(other => other.id === id));
+    if (before) trail.unshift(before);
+  }
+  return trail;
+}
+
 /** Сколько деньги в среднем лежали на счетах этого следа. null, если перевод пока один. */
 export const usualWait = trail => (trail.length > 1 ? (trail.at(-1).time - trail[0].time) / (trail.length - 1) : null);
 

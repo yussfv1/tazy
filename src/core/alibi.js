@@ -87,7 +87,7 @@ function gift(account, book, alibi) {
     if (gone > came(start, end) * CALM.gift.spent) return;
     if (isPassed(start, end)) return;
     const text = `Похоже на общий сбор: ${people(friends)} прислали `
-      + `${amounts > 1 ? 'похожие' : 'одинаковые'} суммы, и ${gone ? 'большая часть этих денег' : 'эти деньги'} другим людям не ${gone ? 'ушла' : 'ушли'}`;
+      + `${amounts > 1 ? 'похожие' : 'одинаковые'} суммы, и ${gone ? 'большая часть этих денег' : 'эти деньги'} другим людям за сутки не ${gone ? 'ушла' : 'ушли'}`;
     for (told = Math.max(told, start); told < end; told++) alibi.set(income[told].id, { kind: 'gift', text });
   });
 }

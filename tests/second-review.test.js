@@ -7,7 +7,9 @@ import { askAbout, checkAnswer } from '../src/core/ask-ai.js';
 import { parseAmount, readTransactions } from '../src/core/csv.js';
 import { explainAccount } from '../src/core/explain.js';
 import { findAccount } from '../src/core/search.js';
+import { Duty } from '../src/dog/duty.js';
 import { sniff } from '../src/dog/sniff.js';
+import { alarmText } from '../src/dog/talk.js';
 import { accountGraph } from '../src/graph/picture.js';
 import { pay, study, usualLife } from './help.js';
 
@@ -63,7 +65,8 @@ test('владельца спрашивают о том, что отправил
     for (const question of explainAccount(account).questions) assert.ok(!question.includes(`на счёт ${id}?`), question);
   // наживка: сначала человеку прислали немного, и только потом заплатил он сам
   const rows = ['A', 'B', 'C', 'D'].flatMap((who, i) => [
-    pay(`2026-11-10 1${i}:00`, 'ВКЛАД', who, 6_000 + i * 200), pay(`2026-11-10 1${i + 4}:00`, who, 'ВКЛАД', 60_000 + i * 900),
+    pay(`2026-11-10 1${i}:00`, 'ВКЛАД', who, 6_000 + i * 200),
+    pay(`2026-11-10 1${i + 4}:00`, who, 'ВКЛАД', 60_000 + i * 900),
   ]);
   const { accounts, kinds } = study(rows);
   assert.deepEqual(kinds, ['bait']);
@@ -138,7 +141,7 @@ test('сбор на подарок: если большая часть дене�
   const { rows } = study([...gift, pay('2026-11-10 16:00', 'X', 'Z', 34_000)]);
   assert.ok(rows.every(({ risk }) => risk.alibi !== 'gift'));
   study([...gift, pay('2026-11-10 16:00', 'X', 'Z', 9_000)]);
-  assert.match(gift[0].risk.reasons[0].text, /большая часть этих денег другим людям не ушла/);
+  assert.match(gift[0].risk.reasons[0].text, /большая часть этих денег другим людям за сутки не ушла/);
 });
 
 test('все платят всем: случайные совпадения не становятся тропой или пирамидой', () => {
@@ -152,4 +155,14 @@ test('все платят всем: случайные совпадения не
   });
   for (const { kind, rows: own } of study(rows).cases) if (['path', 'pyramid'].includes(kind)) alarms += own.length;
   assert.ok(alarms < 50, `зря ${alarms} из 1000`);
+});
+
+test('пёс на посту: про несколько крупных переводов говорит вместе, а не только про последний', () => {
+  const usual = [1, 2, 3, 4, 5].map(day => pay(`2026-11-0${day} 12:00`, 'A', `знакомый ${day}`, 9_000));
+  const drain = ['X', 'Y', 'X', 'Z', 'Y'].map((to, i) => pay(`2026-11-20 14:${10 + i * 12}`, 'A',
+    to,
+    64_000 + i * 3_000));
+  const duty = new Duty(), alarms = [...usual, ...drain].flatMap(row => duty.add([row]));
+  assert.match(alarmText(alarms.at(-1)).map(part => part.strong ?? part.wide ?? part).join(''),
+    /^350\s000\s₸ ушли подряд: 5\sпереводов за 48\sминут, и каждый намного больше обычного\.$/);
 });

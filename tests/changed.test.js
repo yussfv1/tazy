@@ -71,6 +71,7 @@ test('прячем суммы и номера любого вида, а обыч
     .map(part => part.text);
   for (const id of ids.slice(0, 4))
     assert.deepEqual(hidden(`${id} отправил ${money(90_000)} за 13 минут.`), [id, money(90_000)]);
-  assert.deepEqual(hidden('KZ75 125K ZT10, низкий риск'), ['KZ75', '125K', 'ZT10']);
+  assert.deepEqual(hidden('KZ75 125K ZT10, низкий риск'), ['KZ75 125K ZT10']);
+  assert.deepEqual(hidden('код 125K, риск 1'), ['125K'], 'кусок такого номера тоже номер');
   assert.equal(splitSecrets('Через 49 минут 96% ушло дальше.', word => isNumber(word, result)).length, 1);
 });

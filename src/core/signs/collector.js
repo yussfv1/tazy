@@ -1,4 +1,4 @@
-// Сборщик: много разных людей прислали деньги на один счёт, и почти всё сразу ушло дальше.
+// Сборщик: много разных людей прислали деньги на один счёт, и большая часть вскоре ушла дальше.
 import { money, people, share, took } from '../words.js';
 import { between, eachWindow, distinct, fitting, sums, total } from '../ledger.js';
 import { NOSE } from '../nose.js';
@@ -7,7 +7,8 @@ export default {
   finds: [
     {
       id: 'collector', name: 'Сборщик', own: false, weight: NOSE.collector.weight,
-      about: 'За двое или трое суток деньги прислали пять и больше разных людей, и ещё за сутки почти всё ушло дальше. '
+      about: 'За двое или трое суток деньги прислали пять и больше разных людей, и ещё за сутки '
+        + `${share(NOSE.collector.share, 1)} или больше ушло дальше. `
         + `Если деньги прошли насквозь быстро и их от ${money(NOSE.rush.minTotal)}, хватит и двух человек. `
         + 'Четверо прислали крупные суммы друг за другом? Тогда не важно, ушли ли деньги дальше.',
     },
@@ -51,7 +52,8 @@ function rush(account, free, onward, minTotal, report) {
     const income = run.filter(row => row.to === account.id);
     const out = run.filter(row => row.from === account.id);
     const came = total(income), gone = total(out);
-    if (distinct(income, 'from') < payers || came < minTotal || gone < came * least || !isCovered(run, account.id)) continue;
+    if (distinct(income, 'from') < payers || came < minTotal || gone < came * least || !isCovered(run, account.id))
+      continue;
     openCase(income, out, report);
   }
 }

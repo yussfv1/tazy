@@ -103,7 +103,9 @@ function realAmount(text) {
   return amount > 0 && amount <= MAX_AMOUNT ? amount : null;
 }
 
-const bareNumber = text => text.replace(/[\s\u00A0\u202F'’]|₸|тг\.?|тенге|kzt/gi, '');
+/** Без пробелов между тысячами и без валюты. Валюта бывает только с краю: «100₸200» это ошибка, а не 100 200. */
+const bareNumber = text =>
+  text.replace(/[\s\u00A0\u202F'’]/g, '').replace(/^(₸|тг\.?|тенге|kzt)|(₸|тг\.?|тенге|kzt)$/gi, '');
 
 export function aboutAmount(text) {
   if (!text) return 'не указана сумма';

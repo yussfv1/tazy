@@ -114,7 +114,7 @@ function describeWallet(result, wallet) {
     graph: walletGraph(result, wallet),
     cases: wallet.cases.length,
     rows: wallet.links.map(({ coin, row, delay }) => ({
-      score: row.cases[0]?.score ?? row.risk.score, title: row.cases[0]?.title ?? 'Обычный перевод',
+      score: row.risk.score, title: row.cases[0]?.title ?? 'Обычный перевод',
       id: row.id, when: dayAndClock(row.time), sent: money(row.amount), came: money(coin.amount), after: after(delay),
     })),
   };

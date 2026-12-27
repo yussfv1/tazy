@@ -29,7 +29,8 @@ export function findPrepayments(book, free) {
   for (const { first, second, payers } of pairs) {
     if (first.to !== second.to && payers.size >= NOSE.copy.crowd) found.push([...payers.values()].flat());
     for (const { payers: others } of after.get(stepOf(second)) ?? []) {
-      const caught = [...payers.keys()].filter(id => others.has(id));
+      // третий шаг должен идти после второго, а не когда угодно
+      const caught = [...payers.keys()].filter(id => others.has(id) && others.get(id)[1].time > payers.get(id)[1].time);
       if (caught.length < NOSE.copy.people) continue;
       found.push(caught.flatMap(id => [...payers.get(id), others.get(id)[1]]));
     }
@@ -37,7 +38,10 @@ export function findPrepayments(book, free) {
   return found;
 }
 
-/** Кто после платежа first сделал платёж second, хотя бы вдвое больше: { first, second, payers: счёт → два перевода } */
+/**
+ * Кто после платежа first сделал платёж second, хотя бы вдвое больше: { first, second, payers: счёт → два
+ * перевода }
+ */
 function growing(book, free) {
   const pairs = new Map();
   for (const account of book.accounts.values()) {

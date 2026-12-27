@@ -1,7 +1,7 @@
 // Дежурство: переводы приходят один за другим, и пёс каждый раз знает только то, что уже случилось.
 import { analyze } from '../core/analyze.js';
 import { hour, printOf, usualAmount } from '../core/ledger.js';
-import { nextStep, trailTo, usualWait } from '../core/next.js';
+import { nextStep, trailIn, trailTo, usualWait } from '../core/next.js';
 import { CALM } from '../core/nose.js';
 
 const MEMORY = 20_000; // сколько последних переводов помним, чтобы на больших файлах не тормозить
@@ -48,7 +48,11 @@ export class Duty {
         item.score >= this.threshold && item.rows.some(row => isNew.has(row.id)) && !mayBePayday(item, accounts))
       .map(item => {
         const row = item.rows.filter(({ id }) => isNew.has(id)).at(-1);
-        const trail = MOVING.has(item.kind) ? trailTo(row, this.rows) : item.rows;
+        const trail = item.kind === 'chain'
+          ? trailIn(item, row)
+          : MOVING.has(item.kind)
+          ? trailTo(row, this.rows)
+          : item.rows;
         return { item, row, trail, next: MOVING.has(item.kind) ? nextStep(trail, spare) : null, accounts };
       })
       // путь начали свои, значит и дальше идут их деньги

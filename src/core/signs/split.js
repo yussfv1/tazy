@@ -27,15 +27,16 @@ export default {
     const { several } = NOSE.split;
     for (const account of book.accounts.values()) {
       const near = account.in.filter(row => above(row) && free(row));
-      if (near.length < several.count || distinct(near, 'from') > several.people) continue;
+      if (near.length < several.count) continue;
       for (const list of groupBy(near, above).values()) openCases(list, report, several);
     }
   },
 };
 
-function openCases(list, report, { count, period } = NOSE.split) {
-  eachWindow(list, period, [], (start, end) => {
-    if (end - start < count) return;
+/** people: если за это время пришло больше разных людей, это уже похоже на обычную цену, а не на дробление. */
+function openCases(list, report, { count, period, people = Infinity } = NOSE.split) {
+  eachWindow(list, period, ['from'], (start, end, payers) => {
+    if (end - start < count || payers > people) return;
     const batch = list.slice(start, end);
     const senders = distinct(batch, 'from');
     const where = distinct(batch, 'to') > 1

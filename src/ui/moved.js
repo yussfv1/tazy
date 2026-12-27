@@ -2,15 +2,20 @@
 // Файл могли и заменить: тогда прежних переводов и счетов в нём нет, и показывать нечего.
 import { printOf } from '../core/ledger.js';
 
+/** То же дело в другом разборе: тот же вид и больше всего общих переводов. Один перевод бывает в двух делах сразу. */
+export function sameCase(cases, { kind, rows }) {
+  const ids = new Set(rows.map(({ id }) => id)), shared = item => item.rows.filter(({ id }) => ids.has(id)).length;
+  const alike = cases.filter(shared).sort((a, b) => (b.kind === kind) - (a.kind === kind) || shared(b) - shared(a));
+  return alike[0] ?? null;
+}
+
 /** @returns функция: цель в старом разборе → та же цель в новом или null, если её больше нет */
 export function movedTo(old, now, wallets) {
-  const has = ({ rows }, { id }) => rows.some(row => row.id === id);
   const prints = new Set(now.rows.map(printOf)), stays = row => prints.has(printOf(row));
   const MOVES = {
     case: ({ id }) => {
-      const { kind, rows } = old.cases.find(item => item.number === id), first = rows.find(stays);
-      const same = first
-        && (now.cases.find(item => item.kind === kind && has(item, first)) ?? now.cases.find(item => has(item, first)));
+      const { kind, rows } = old.cases.find(item => item.number === id);
+      const same = sameCase(now.cases, { kind, rows: rows.filter(stays) });
       return same && { type: 'case', id: same.number };
     },
     group: ({ id }) => {
@@ -27,12 +32,12 @@ export function movedTo(old, now, wallets) {
 
 /** В истории браузера рядом с номером дела или группы лежит то, что не сдвинется: первый перевод или общий счёт. */
 export const withKey = (target, item) => {
-  if (target?.type === 'case') return { ...target, key: item.rows[0].id };
+  if (target?.type === 'case') return { ...target, key: item.rows[0].id, kind: item.kind };
   return target?.type === 'group' ? { ...target, key: item.shared[0].id } : target;
 };
-export function byKey({ type, id, key }, { cases, groups }) {
+export function byKey({ type, id, key, kind }, { cases, groups }) {
   const same = key && (type === 'case'
-    ? cases.find(({ rows }) => rows.some(row => row.id === key))
+    ? sameCase(cases, { kind, rows: [{ id: key }] })
     : groups.find(({ shared }) => shared.some(account => account.id === key)));
   return { type, id: same ? same.number : id };
 }

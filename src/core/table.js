@@ -39,6 +39,11 @@ export function readTable(text, columns, read) {
   }
 
   const place = Object.fromEntries(columns.map(column => [column.key, find(column)])), [{ key: first }] = columns;
+  for (const { key, names = [] } of columns) {
+    const alike = [...new Set(header.filter(name => name === key || names.includes(name)))];
+    if (alike.length > 1)
+      return fail(`Колонки ${alike.join(' и ')} означают одно и то же, и непонятно, какой верить. Оставьте одну.`);
+  }
   const twice = Object.values(place).find(at => header.lastIndexOf(header[at]) !== at);
   if (twice !== undefined) return fail(`Колонка ${header[twice]} встречается дважды, и непонятно, какой верить.`);
   const rows = [], problems = [], seen = new Set();

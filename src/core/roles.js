@@ -23,8 +23,13 @@ export const BY_KIND = {
     note(hub, 'bait',
       `Раздал людям небольшие суммы, а они ${till === hub ? 'прислали ему' : 'отправили на другой счёт'} ${came}`);
     if (till !== hub) note(till, 'collector', `Сюда прислали ${came} те, кому перед этим показали лёгкую прибыль`);
-    for (const row of back)
-      note(row.from, 'lured', `Получил немного, а потом отправил ${money(row.amount)}. Возможно, человека обманули`);
+    for (const [id, own] of groupBy(back, row => row.from)) {
+      // сначала заплатил сам, потом получил прибыль
+      const first = given.find(row => row.to === id && row.time >= own[0].time);
+      note(id, 'lured', first
+        ? `Внёс ${money(own[0].amount)}, получил обратно ${money(first.amount)} и сразу внёс ещё ${money(total(own.slice(1)))}. Возможно, человека обманули`
+        : `Получил немного, а потом отправил ${money(total(own))}. Возможно, человека обманули`);
+    }
     for (const row of gone)
       if (!back.some(({ from }) => from === row.to)) note(row.to, 'end', gathered(hub, row));
   },
@@ -44,7 +49,7 @@ export const BY_KIND = {
     const senders = distinct(rows, 'from');
     for (const [id, own] of groupBy(rows, row => row.from))
       note(id, 'pack',
-        `Вместе с ещё ${plural(senders - 1, 'счётом', 'счетами', 'счетами')} платил одним и тем же людям, сам отправил ${money(total(own))}`);
+        `Вместе с ещё ${plural(senders - 1, 'счётом', 'счетами', 'счетами')} платил общим получателям, сам отправил ${money(total(own))}`);
     for (const [id, own] of groupBy(rows, row => row.to))
       note(id, 'receiver',
         `Почти одновременно получил деньги от ${plural(own.length, 'счёта', 'счетов', 'счетов')}, вместе ${money(total(own))}`);
@@ -102,12 +107,13 @@ export const BY_KIND = {
         note(row.from, 'ring',
           `Вернул почти всё, что получил, ${money(row.amount)}, и оставил себе ${percent(fee)}, как и остальные`);
     } else for (const row of rows)
-      note(row.from, 'ring', `Через этот счёт деньги прошли по кругу и вернулись: ${money(row.amount)}`);
+      note(row.from, 'ring',
+        `Деньги прошли по кругу через этот счёт. Он отправил ${money(row.amount)}`);
   },
   collector({ rows, hub }, note) {
     const income = rows.filter(row => row.to === hub), out = rows.filter(row => row.from === hub);
     note(hub, 'collector',
-      `Собрал ${money(total(income))}: прислали ${people(distinct(income, 'from'))}, ${out.length ? 'почти всё сразу ушло дальше' : 'и всё друг за другом'}`);
+      `Собрал ${money(total(income))}: прислали ${people(distinct(income, 'from'))}, ${out.length ? `и ${share(total(out), total(income))} ушло дальше` : 'и всё друг за другом'}`);
     for (const row of income)
       note(row.from, 'payer', `Отправил ${money(row.amount)} на счёт-сборщик. Возможно, человека обманули`);
     for (const row of out) note(row.to, 'end', gathered(hub, row));

@@ -13,8 +13,8 @@ const SHORT = {
   ring: ({ amount, rows, hub, fee }) => (hub ? [
     { strong: `${people(rows.length / 2)} вернули ${money(amount)}` }, `, и каждый оставил себе ${percent(fee)}.`,
   ] : [
-    { strong: `${money(amount)} прошли по кругу` }, ` и через ${span(rows)} вернулись`, { wide: ' на тот же счёт' },
-    '.',
+    { strong: `${money(amount)} прошли по кругу` },
+    `, и через ${span(rows)} ${share(rows.at(-1).amount, rows[0].amount)} вернулось`, { wide: ' на тот же счёт' }, '.',
   ]),
   diamond: ({ amount, rows }) => [
     { strong: `${money(amount)} разделили на части` },
@@ -42,7 +42,7 @@ const SHORT = {
   ],
   pack: ({ amount, rows }) => [
     { strong: `${bills(distinct(rows, 'from'))} отправили ${money(amount)}` },
-    ' одним и тем же людям', { wide: `, и всё за ${span(rows)}. Похоже, ими управляет один человек` }, '.',
+    ' общим получателям', { wide: `, и всё за ${span(rows)}. Похоже, ими управляет один человек` }, '.',
   ],
   path: ({ amount, walkers }) => [
     { strong: `${people(walkers.length)} прошли по одним и тем же счетам` }, `, вместе ${money(amount)}`,
@@ -76,9 +76,21 @@ const SHORT = {
   ],
 };
 
+/** Крупная сумма бывает и из нескольких переводов: тогда говорим про все, а не про последний. */
+const MANY = {
+  pieces: ({ amount, rows }) => [
+    { strong: `${money(amount)} ушли по частям` }, `: ${transfers(rows.length)} одному человеку за ${span(rows)}.`,
+  ],
+  rush: ({ amount, rows }) => [
+    { strong: `${money(amount)} ушли подряд` },
+    `: ${transfers(rows.length)} за ${span(rows)}`, { wide: ', и каждый намного больше обычного' }, '.',
+  ],
+};
+
 /** Тревога. trail: след до этого места, next: когда ждать следующий шаг. */
 export function alarmText({ item, trail, next }) {
-  if (SHORT[item.kind]) return SHORT[item.kind](item);
+  const say = SHORT[item.kind] ?? (item.pieces ? MANY.pieces : item.rush && MANY.rush);
+  if (say) return say(item);
   const first = trail[0], last = trail.at(-1), passed = trail.length - 1;
   if (!passed) {
     return [
@@ -122,31 +134,40 @@ export function eyesText({ file, watching, looking }) {
 }
 
 const PRIVATE = /\d[\d\u00A0]*\u00A0₸|[\p{L}\d][\p{L}\d_-]*/gu;
-// разбор файла → номера, которые состоят из нескольких слов, по кусочкам: «KZ75 125K ZT10»
-const pieces = new WeakMap();
+const MAX_PIECES = 8; // из скольких слов бывает номер: «KZ75 125K ZT10 0000 0162»
+// разбор файла → номера целиком и кусочки тех, что состоят из нескольких слов
+const known = new WeakMap();
 
 /** Это слово номер счёта или операции из открытого файла? */
 export function isNumber(word, result) {
-  if (!result || !/\d/.test(word)) return false;
-  if (!pieces.has(result)) {
-    const ids = [...result.accounts.keys(), ...result.rows.map(({ id }) => id)];
-    pieces.set(result,
-      new Set(ids.flatMap(id => [id, ...(id.match(PRIVATE) ?? []).filter(piece => piece.length > 3)])));
+  if (!result) return false;
+  if (!known.has(result)) {
+    const ids = new Set([...result.accounts.keys(), ...result.rows.map(({ id }) => id)]);
+    const pieces = new Set([...ids].flatMap(id => (id.match(PRIVATE) ?? []).filter(piece => piece.length > 3)));
+    known.set(result, { ids, pieces });
   }
-  return pieces.get(result).has(word);
+  const { ids, pieces } = known.get(result);
+  // счёт могут звать «И»: одну букву без цифр не прячем, иначе пропадут обычные слова
+  return (ids.has(word) && (word.length > 1 || /\d/.test(word))) || (/\d/.test(word) && pieces.has(word));
 }
 
 /**
  * Делим текст на обычное и личное (суммы и номера), чтобы личное можно было засыпать снегом. isId(слово):
- * это номер?
+ * это номер? Номер бывает из нескольких слов, поэтому сначала примеряем самый длинный кусок.
  */
 export function splitSecrets(text, isId) {
+  const words = [...text.matchAll(PRIVATE)].map(({ 0: found, index }) => ({ found, index, end: index + found.length }));
   const parts = [];
   let done = 0;
-  for (const { 0: found, index } of text.matchAll(PRIVATE)) {
-    if (!found.endsWith('₸') && !isId(found)) continue;
-    parts.push({ text: text.slice(done, index) }, { text: found, secret: true });
-    done = index + found.length;
+  for (let i = 0; i < words.length; i++) {
+    const { found, index } = words[i];
+    let last = Math.min(words.length, i + MAX_PIECES) - 1;
+    while (last >= i && !isId(text.slice(index, words[last].end))) last--;
+    if (last < i && !found.endsWith('₸')) continue;
+    last = Math.max(last, i);
+    parts.push({ text: text.slice(done, index) }, { text: text.slice(index, words[last].end), secret: true });
+    done = words[last].end;
+    i = last;
   }
   return [...parts, { text: text.slice(done) }].filter(part => part.text);
 }

@@ -63,44 +63,37 @@ function openTrail(path, next, report) {
   return Boolean(kind);
 }
 
-/** Для каждого входящего перевода ищем, каким переводом (или какими частями) деньги ушли дальше. */
+/**
+ * Для каждого входящего перевода ищем, каким переводом (или какими частями) деньги ушли дальше.
+ * Подходят несколько: идём туда, где след длиннее, а из равных туда, куда ушло больше.
+ */
 function linkTransfers(book, report, alibi) {
   const { wait, share, part } = NOSE.chain, minAmount = book.scaled(NOSE.chain.minAmount);
-  const next = new Map();
-  const pieces = new Set(); // части суммы, которую уже разделили: за ними идём, даже если они небольшие
   const usable = row => row.amount >= minAmount * part && !alibi.has(row.id) && !report.isTaken(row);
-  const onwardFrom = income => between(book.get(income.to).out, income.time - 1, income.time + wait)
-    .filter(row => usable(row) && !book.get(row.to).shop);
-  const almostAll = (income, list) =>
-    list.filter(row => row.amount <= income.amount && row.amount >= income.amount * share);
-
-  const known = new Map(); // перевод → сколько ещё шагов деньги пройдут после него почти целиком
-  const stepsAfter = income => {
+  const known = new Map(), NOWHERE = { rows: [], steps: 0 }; // steps: сколько ещё шагов деньги пройдут после перевода
+  const lookOnward = income => {
     if (known.has(income)) return known.get(income);
-    known.set(income, 0); // деньги могут вернуться сюда же в ту же минуту
-    const { hub, shop } = book.get(income.to);
-    const list = hub || shop ? [] : almostAll(income, onwardFrom(income));
-    const steps = list.length && 1 + Math.max(...list.map(stepsAfter));
-    known.set(income, steps);
-    return steps;
+    known.set(income, NOWHERE); // деньги могут вернуться сюда же в ту же минуту
+    const { hub, shop, out } = book.get(income.to);
+    const left = hub || shop ? [] : between(out, income.time - 1, income.time + wait)
+      .filter(row => usable(row) && !book.get(row.to).shop);
+    const isWhole = row => row.amount <= income.amount && row.amount >= income.amount * share;
+    const longest = rows => 1 + Math.max(...rows.map(row => lookOnward(row).steps));
+    const [whole] = left.filter(isWhole).sort((a, b) => longest([b]) - longest([a]) || b.amount - a.amount);
+    const parts = fitting(left.filter(row => row.amount >= income.amount * part), income.amount);
+    if (whole) known.set(income, { rows: [whole], steps: longest([whole]) });
+    else if (parts.length > 1 && total(parts) >= income.amount * share)
+      known.set(income, { rows: parts, steps: longest(parts) });
+    return known.get(income);
   };
   // считаем с конца: тогда следующий шаг уже известен, и длинный след не переполнит память
-  for (let i = book.rows.length - 1; i >= 0; i--) if (usable(book.rows[i])) stepsAfter(book.rows[i]);
+  for (let i = book.rows.length - 1; i >= 0; i--) if (usable(book.rows[i])) lookOnward(book.rows[i]);
 
+  const next = new Map(), pieces = new Set(); // части суммы, которую разделили: за ними идём, даже если они небольшие
   for (const income of book.rows) {
-    const account = book.get(income.to);
-    if (account.shop || account.hub || !usable(income) || (income.amount < minAmount && !pieces.has(income.id)))
-      continue;
-    const left = onwardFrom(income);
-    // подходят несколько: идём туда, где след длиннее, а из равных туда, куда ушло больше
-    const [whole] = almostAll(income, left).sort((a, b) => stepsAfter(b) - stepsAfter(a) || b.amount - a.amount);
-    if (whole) { next.set(income.id, [whole]); continue; }
-
-    const parts = fitting(left.filter(row => row.amount >= income.amount * part), income.amount);
-    if (parts.length > 1 && total(parts) >= income.amount * share) {
-      next.set(income.id, parts);
-      parts.forEach(row => pieces.add(row.id));
-    }
+    const { rows = [] } = income.amount >= minAmount || pieces.has(income) ? known.get(income) ?? {} : {};
+    if (rows.length) next.set(income.id, rows);
+    if (rows.length > 1) for (const row of rows) pieces.add(row);
   }
   return next;
 }

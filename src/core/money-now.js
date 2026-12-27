@@ -11,7 +11,9 @@ const NOTHING = { text: '', left: 0, sum: null, note: '' };
  * text: одной фразой. sum и note: то же по частям, чтобы сумму показать крупно, а остальное рядом
  * left: сколько из этих денег ещё не ушло с последних счетов. С таких дел стоит начинать: деньги можно успеть вернуть
  */
-export function moneyNow(rows, book) {
+export function moneyNow(all, book) {
+  const rows = all.filter(row => row.from !== row.to); // перевод самому себе деньги никуда не двигает
+  if (!rows.length) return NOTHING;
   const senders = new Set(rows.map(row => row.from)), last = rows.at(-1);
   const ring = last.to === rows[0].from; // деньги обошли круг и вернулись
   const stopped = id => (ring ? id === last.to : !senders.has(id)) && !book.get(id).shop;

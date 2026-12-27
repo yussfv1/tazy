@@ -24,7 +24,9 @@ export default {
       const [{ small: { to: first }, big: { to: last } }] = steps, given = steps.map(({ big }) => big);
       const rows = new Set([...steps.flatMap(({ small, big }) => [small, big]), ...alongside(steps, book, free)]);
       const gone = goneAfter(book.get(last), given, row => free(row) && !rows.has(row));
-      report.open('path', [...rows, ...gone], { first, last, walkers: steps.map(({ small }) => small.from) });
+      report.open('path', [...rows, ...gone], {
+        first, last, walkers: steps.map(({ small }) => small.from), small: steps.map(({ small }) => small), big: given,
+      });
       const text = `${people(steps.length)} прошли по одним и тем же счетам: сначала немного на ${first}, `
         + `потом на ${last}, вместе ${money(total(given))}`;
       for (const row of [...rows, ...gone]) report.note(row, 'path', NOSE.path.weight, text);

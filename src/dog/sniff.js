@@ -17,19 +17,32 @@ export function sniff(text, { accounts, rows }) {
   const operations = new Map(rows.map(row => [keyOf(row.id), row]));
   const shapes = new Set([...names.keys()].map(shapeOf));
   const longest = [...names.keys()].reduce((most, { length }) => Math.max(most, length), 0);
-  const words = text.split(/[^\p{L}\d_-]+/u).filter(Boolean);
+  const spots = [...text.matchAll(/[\p{L}\d_-]+/gu)], words = spots.map(([word]) => word);
   const found = { accounts: new Set(), rows: new Set(), strangers: new Set() };
 
   for (let i = 0; i < words.length; i++) {
-    const tries = [{ key: keyOf(words[i]), end: i }, ...glued(words, i, longest)];
+    const tries = [
+      ...asWritten(text, spots, i, longest), { key: keyOf(words[i]), end: i }, ...glued(words, i, longest)
+    ];
     const known = tries.find(({ key }) => names.has(key)), alike = tries.find(({ key }) => shapes.has(shapeOf(key)));
-    if (known) for (const id of sameName(names.get(known.key), words.slice(i, known.end + 1).join('')))
+    if (known) for (const id of sameName(names.get(known.key), known.raw ?? words.slice(i, known.end + 1).join('')))
       found.accounts.add(id);
-    else if (operations.has(tries[0].key)) found.rows.add(operations.get(tries[0].key));
+    else if (operations.has(keyOf(words[i]))) found.rows.add(operations.get(keyOf(words[i])));
     else if (alike) found.strangers.add(alike.key.toUpperCase());
-    i = (known ?? alike ?? tries[0]).end;
+    i = (known ?? alike ?? { end: i }).end;
   }
   return { accounts: [...found.accounts], rows: [...found.rows], strangers: [...found.strangers] };
+}
+
+/** Это слово вместе со следующими, как в тексте: в номере бывают пробелы, точки и «/». Сначала самый длинный кусок. */
+function asWritten(text, spots, start, longest) {
+  const list = [];
+  for (let end = start + 1; end < spots.length; end++) {
+    const raw = text.slice(spots[start].index, spots[end].index + spots[end][0].length);
+    if (raw.length > longest) break;
+    list.unshift({ key: keyOf(raw), raw, end });
+  }
+  return list;
 }
 
 /** Это слово вместе со следующими, без пробелов. end: номер последнего из них. */

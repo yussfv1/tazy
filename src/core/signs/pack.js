@@ -1,4 +1,4 @@
-// СВОЙ ПРИЗНАК. Стая: несколько счетов почти одновременно платят одним и тем же людям.
+// СВОЙ ПРИЗНАК. Стая: несколько счетов почти одновременно платят общим получателям.
 // Поодиночке такие переводы обычные. Странно, что чужие друг другу счета действуют как один человек.
 import { duration, money, plural, took } from '../words.js';
 import { between, distinct, groupBy, total } from '../ledger.js';
@@ -10,7 +10,7 @@ export default {
   finds: [
     {
       id: 'pack', name: 'Стая', own: true, weight: NOSE.pack.weight,
-      about: 'Три и больше счёта друг за другом заплатили одним и тем же трём или больше людям, а если счёта два, то четверым. '
+      about: 'Три и больше счёта друг за другом платят, и у них трое или больше общих получателей. Если счёта два, общих должно быть четверо. '
         + `Паузы между переводами до ${duration(NOSE.pack.pause)}. Похоже, всеми управляет один человек.`,
     },
   ],
@@ -26,7 +26,7 @@ export default {
       }
       report.open('pack', rows);
       const text = `${bills(distinct(rows, 'from'))} за ${took(rows[0].time, rows.at(-1).time)} `
-        + `заплатили одним и тем же людям, вместе ${money(total(rows))}`;
+        + `заплатили общим получателям, вместе ${money(total(rows))}`;
       for (const row of rows) report.note(row, 'pack', NOSE.pack.weight, text);
     }
   },

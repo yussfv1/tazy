@@ -148,3 +148,25 @@ test('номера шагов идут с пропуском: последний
   const { nodes, width } = layout(picture, 770);
   assert.ok(nodes.every(({ x, r }) => x - r > 0 && x + r < width));
 });
+
+test('кольцо на телефоне: номера не встречаются посередине, а суммы не вылезают за рисунок', () => {
+  for (const count of [3, 4, 5, 6]) {
+    const ids = Array.from({ length: count }, (_, i) => `A${307745 + i * 5311}`);
+    const rows = ids.map((from, i) => pay(`2026-11-10 1${i}:00`, from, ids[(i + 1) % count], 498_000 - i * 4000));
+    const own = study(rows);
+    assert.equal(own.cases[0].kind, 'ring');
+    for (const width of [345, 770]) {
+      const { nodes, links, height } = layout(caseGraph(own, own.cases[0]), width, { least: 300, most: 300 });
+      const ids = nodes.map(node => nodeBoxes(node)[1]);
+      for (const [i, a] of ids.entries()) for (const b of ids.slice(i + 1)) {
+        const wide = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const high = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        assert.ok(wide <= 0 || high <= 14, // у рамки запас по высоте: на соседних строках номера не касаются
+           `${count} счетов, ширина ${width}`);
+      }
+      assert.ok(
+        links.every(({ label }) => label.top >= 0 && label.bottom <= height),
+        `${count} счетов, ширина ${width}`);
+    }
+  }
+});

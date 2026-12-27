@@ -2,11 +2,11 @@
 // проверить тестом.
 import { SIDE, SIZE, clamp, columns } from './columns.js';
 import { connect, pointsOn } from './curve.js';
-import { labelWords, placeLabels } from './labels.js';
+import { idHalf, labelWords, placeLabels, roleHalf } from './labels.js';
 import { arrow } from './picture.js';
 
 // от крайних кружков и стрелок до края. bare: если рядом с ними нет подписи
-const EDGE = { top: 29, bottom: 47, bare: 14 };
+const EDGE = { top: 29, bottom: 47, bare: 14, text: 4 };
 const FAN_TURN = 0.24; // угол между соседями одного счёта в кольце
 const HEIGHT = { least: 380, most: 480 };        // для отчёта и тестов. На экране высоту знает доска
 
@@ -25,24 +25,30 @@ export function layout(picture, width, { least = HEIGHT.least, most = HEIGHT.mos
   const bends = curves.flatMap(curve => pointsOn(curve).map(point => point.y));
   // у кольца суммы стоят снаружи, за стрелками
   const bare = node => node.aside && !center, bend = center ? EDGE.bottom : EDGE.bare;
+  const middle = center && { ...center, y: 0 };
+  const flat = picture.links.map((link, i) => ({
+    ...link, curve: curves[i],
+    // тут спрятаны и те, кто платил, и те, кому платили: стрелка соврала бы
+    plain: [link.from, link.to].some(id => byId.get(id).place === 'outer'),
+  }));
+  const labels = placeLabels(flat, spots, { words, center: middle, width: total }), texts = [...labels.values()];
   const top = Math.min(
+    ...texts.map(text => text.top - EDGE.text),
     ...spots.map(node => node.y - node.r - (bare(node) ? EDGE.bare : EDGE.top)),
     ...bends.map(y => y - bend));
   const bottom = Math.max(
+    ...texts.map(text => text.bottom + EDGE.text),
     ...spots.map(node => node.y + node.r + (bare(node) ? EDGE.bare : EDGE.bottom)),
     ...bends.map(y => y + bend));
   const height = Math.max(least, bottom - top);
   const shift = -top + (height - (bottom - top)) / 2;
   const down = place => ({ ...place, y: place.y + shift });
 
-  const nodes = spots.map(down), middle = center && { ...center, y: shift };
-  const links = picture.links.map((link, i) => ({
-    ...link, curve: curves[i].map(down),
-    // тут спрятаны и те, кто платил, и те, кому платили: стрелка соврала бы
-    plain: [link.from, link.to].some(id => byId.get(id).place === 'outer'),
-  }));
-  const labels = placeLabels(links, nodes, { words, center: middle, width: total });
-  return { width: total, height, nodes, links: links.map(link => ({ ...link, label: labels.get(link.key) })) };
+  const lower = text => text && { ...text, y: text.y + shift, top: text.top + shift, bottom: text.bottom + shift };
+  return {
+    width: total, height, nodes: spots.map(down),
+    links: flat.map(link => ({ ...link, curve: link.curve.map(down), label: lower(labels.get(link.key)) })),
+  };
 }
 
 /**
@@ -65,15 +71,21 @@ function ring({ nodes, route }, width, most) {
   }), Math.min(FAN_TURN, Math.PI * 2 / outer.length));
   const at = (turn, distance) => ({ x: center.x + Math.cos(turn) * distance * stretch, y: Math.sin(turn) * distance });
 
+  // у боковых счетов номер пишем внутрь кольца: под ними проходит стрелка. room: сколько там места до середины
+  const beside = id => Math.abs(Math.cos(angle(id))) > 0.5;
+  const room = id => Math.abs(at(angle(id), radius).x - center.x) - SIZE.main.r - 12;
+  const roomy = nodes.every(node => node.place !== 'main' || !beside(node.id)
+    || idHalf(node) * 2 + roleHalf(node) < room(node.id));
+
   return {
     width: total, center,
     nodes: nodes.map(node => {
       if (node.place === 'main') {
-        // у боковых счетов номер пишем внутрь кольца: под ними проходит стрелка
-        const sideways = Math.cos(angle(node.id)), beside = Math.abs(sideways) > 0.5;
+        const turn = angle(node.id), side = beside(node.id);
         return {
-          ...node, ...at(angle(node.id), radius), r: SIZE.main.r, aside: beside ? -Math.sign(sideways) : 0,
-          dense: beside, ring: true,
+          ...node, ...at(turn, radius), r: SIZE.main.r, aside: side ? -Math.sign(Math.cos(turn)) : 0, ring: true,
+          dense: side || !roomy, // роль у всех одна и та же: если ей тесно, обойдёмся без неё
+          over: side && idHalf(node) * 2 > room(node.id), // узкое кольцо: номера встретились бы, поднимаем их
         };
       }
       return { ...node, ...at(turns[outer.indexOf(node)], radius + far), r: SIZE.calm.r };

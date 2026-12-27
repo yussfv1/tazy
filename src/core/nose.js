@@ -75,6 +75,11 @@ export const NOSE = {
     count: 3, wait: 6 * HOUR, period: 7 * DAY, minTotal: 50_000, weight: 78,
     crowd: { people: 4, wait: 30 * MINUTE, period: 14 * DAY },
   },
+  // Обменник: одному счёту платят, другой отправляет почти столько же. deals: сколько таких сделок, people: сколько
+  // разных клиентов, fee: какую долю оставляют себе, same: насколько эта доля может отличаться из-за округления
+  exchange: {
+    deals: 4, people: 3, wait: HOUR, fee: [0.001, 0.1], same: 0.0005, minAmount: 20_000, weight: 78,
+  },
   // Дробление: несколько переводов чуть ниже круглой суммы. rounds: какие суммы считаем круглыми
   split: {
     rounds: [
@@ -143,8 +148,8 @@ export const ALIBI_LIMIT = 35;
 /** Вес роли в деле, по нему считаем риск счёта. Город сам по себе счёт опасным не делает, поэтому у card меньше 70. */
 export const ROLE_WEIGHT = {
   transit: 85, collector: 85, bait: 85, pyramid: 85, pack: 82, ring: 80, splitter: 78, target: 78, end: 75, burst: 74,
-  double: 82, guide: 80, card: 66,
-  start: 55, spike: 55, odd: 55, payer: 45, lured: 45, tested: 45, doubled: 55, receiver: 45,
+  double: 82, desk: 82, guide: 80, card: 66,
+  start: 55, spike: 55, odd: 55, payer: 45, lured: 45, tested: 45, doubled: 55, receiver: 45, client: 45,
 };
 
 /** Возможного пострадавшего и простого получателя держим на среднем уровне. */

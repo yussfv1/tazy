@@ -1,6 +1,6 @@
 // Что говорит пёс. Здесь только слова и числа из разбора: про окошко и рисунок этот файл не знает.
 // Фраза это список кусков: { strong } главное, { wide } подробность, её видно только в большом окошке.
-import { clock, money, number, people, percent, plural, share, took, transfers } from '../core/words.js';
+import { clock, money, number, people, percent, plural, share, times, took, transfers } from '../core/words.js';
 import { repeated } from '../core/signs/copy.js';
 import { distinct, total } from '../core/ledger.js';
 
@@ -51,6 +51,10 @@ const SHORT = {
   double: ({ amount, rows }) => [
     { strong: `${money(amount)} заплатили второй раз` },
     ', и всё на один счёт', { wide: '. Те же суммы перед этим уже ушли другим' }, '.',
+  ],
+  exchange: ({ amount, paid, fee }) => [
+    { strong: 'Одному счёту платят, а другой отдаёт столько же' }, ` без ${percent(fee)}, и так ${times(paid.length)}`,
+    { wide: `, вместе ${money(amount)}. Похоже на обменник` }, '.',
   ],
   copy: ({ rows, way }) => [
     { strong: `${people(distinct(repeated(rows, way), 'from'))} заплатили под копирку` },

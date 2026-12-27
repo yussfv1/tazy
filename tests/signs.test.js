@@ -336,7 +336,9 @@ test('тропа: троих по очереди провели по одним 
 
 test('телепорт: если свой город стоит в конце, чужими считаем оплаты до него', () => {
   const home = [2, 3, 5, 6].map(day => pay(`2026-11-0${day} 13:00`, 'A', 'кафе', 3000, { channel: 'card' }));
-  const thief = [0, 4, 9].map(minute => pay(`2026-11-20 11:0${minute}`, 'A', 'лавка', 21_000, { channel: 'card', city: 'Алматы' }));
+  const thief = [0, 4, 9].map(minute => pay(`2026-11-20 11:0${minute}`, 'A', 'лавка', 21_000, {
+    channel: 'card', city: 'Алматы',
+  }));
   const own = pay('2026-11-20 11:40', 'A', 'аптека', 2500, { channel: 'card' });
   const { cases } = study([...home, ...thief, own]);
   assert.equal(cases[0].amount, 63_000);
@@ -346,7 +348,8 @@ test('телепорт: если свой город стоит в конце, �
 test('пирамида, второй круг: после выплаты трое несут ещё больше на один и тот же новый счёт', () => {
   const rounds = [['A', 'X', 3], ['B', 'Y', 4], ['C', 'Z', 5]].flatMap(([first, second, day]) => [
     pay(`2026-11-0${day} 12:00`, first, 'КАССА', day * 20_000),
-    pay(`2026-11-1${day} 10:00`, second, 'КАССА', day * 27_000), pay(`2026-11-1${day} 15:00`, 'КАССА', first, day * 25_000),
+    pay(`2026-11-1${day} 10:00`, second, 'КАССА', day * 27_000),
+    pay(`2026-11-1${day} 15:00`, 'КАССА', first, day * 25_000),
     pay(`2026-11-1${day + 1} 18:00`, first, 'НОВЫЙ', day * 31_000)]);
   const { cases, accounts } = study(rounds);
   assert.deepEqual(cases.map(({ kind, rows }) => [kind, rows.length]), [['pyramid', 12]]);
@@ -357,7 +360,9 @@ test('пирамида, второй круг: после выплаты тро�
 test('пирамида: одну выплату покрывают несколько взносов поменьше, и последние вкладчики тоже в деле', () => {
   const wave = (names, day, amount) => names.map((who, i) => pay(`2026-11-0${day + i} 12:00`, who, 'ФОНД', amount));
   const back = (names, day, amount) => names.map((who, i) => pay(`2026-11-${day + i} 15:00`, 'ФОНД', who, amount));
-  const rows = [...wave(['A', 'B', 'C'], 1, 20_000), ...wave(['D', 'E', 'F', 'G'], 5, 21_000), ...back(['A', 'B', 'C'], 10, 26_000)];
+  const rows = [
+    ...wave(['A', 'B', 'C'], 1, 20_000), ...wave(['D', 'E', 'F', 'G'], 5, 21_000), ...back(['A', 'B', 'C'], 10, 26_000)
+  ];
   const { cases } = study(rows);
   assert.deepEqual(cases.map(({ kind, rows: own }) => [kind, own.length]), [['pyramid', 10]]);
   assert.ok(alarm(rows));
@@ -383,7 +388,10 @@ test('дробление: суммы чуть ниже круглой одном
 });
 
 test('стая из двух счетов: нужны четыре общих получателя', () => {
-  const visit = (who, start, targets) => targets.map((to, i) => pay(`2026-11-07 ${start + i}:20`, who, to, 31_000 + i * 7_300 + start * 100));
+  const visit = (who, start, targets) => targets.map((to, i) => pay(`2026-11-07 ${start + i}:20`,
+    who,
+    to,
+    31_000 + i * 7_300 + start * 100));
   const four = ['P', 'R', 'S', 'T'];
   assert.deepEqual(study([...visit('A', 10, four), ...visit('B', 11, four)]).kinds, ['pack']);
   assert.ok(!study([...visit('A', 10, four.slice(1)), ...visit('B', 11, four.slice(1))]).kinds.includes('pack'));
@@ -391,8 +399,31 @@ test('стая из двух счетов: нужны четыре общих п
 
 test('крупные переводы подряд разным людям: со счёта забирают всё', () => {
   const usual = [1, 2, 3, 4, 5].map(day => pay(`2026-11-0${day} 12:00`, 'A', `знакомый ${day}`, 9_000));
-  const drain = ['X', 'Y', 'X', 'Z', 'Y'].map((to, i) => pay(`2026-11-20 14:${10 + i * 12}`, 'A', to, 64_000 + i * 3_000));
+  const drain = ['X', 'Y', 'X', 'Z', 'Y'].map((to, i) => pay(`2026-11-20 14:${10 + i * 12}`, 'A',
+    to,
+    64_000 + i * 3_000));
   const { cases, accounts } = study([...usual, ...drain]);
   assert.match(cases.map(item => item.title).join(), /^Крупные переводы подряд: 5\sпереводов$/);
   assert.ok(alarm(drain) && calm(usual) && accounts.get('A').victim);
+});
+
+test('обменник: двум счетам платят по очереди, а комиссия каждый раз одна и та же', () => {
+  const deal = (day, desk, other, amount, fee) => [
+    pay(`2026-11-0${day} 12:00`, `клиент ${day}`, desk, amount),
+    pay(`2026-11-0${day} 12:17`, other, `гость ${day}`, Math.round(amount * (1 - fee))),
+  ];
+  const sums = [310_500, 142_900, 488_000, 205_300, 97_400];
+  const turns = sums.map((sum, i) => deal(i + 1, i % 2 ? 'Б' : 'А', i % 2 ? 'А' : 'Б', sum, 0.021));
+  const { cases: [item], accounts, kinds } = study(turns.flat());
+  assert.deepEqual(kinds, ['exchange']);
+  assert.ok(alarm(turns.flat()));
+  assert.match(item.story, /^Люди платят на счёт А или Б, .* без 2,1% кому-то ещё\. Так было 5\sраз/);
+  assert.equal(accounts.get('Б').role, 'касса обменника');
+  assert.ok(accounts.get('клиент 1').victim && accounts.get('гость 2').victim);
+
+  const oneWay = sums.map((sum, i) => deal(i + 1, 'А', 'Б', sum, 0.021));
+  assert.match(study(oneWay.flat()).cases[0].story, /^Люди платят на счёт А, а счёт Б вскоре отправляет/);
+  const chance = sums.map((sum, i) => deal(i + 1, 'А', 'Б', sum, 0.011 + i * 0.009));
+  assert.ok(!study(chance.flat()).kinds.includes('exchange'), 'комиссия разная: это совпадение');
+  assert.ok(!study(turns.slice(0, 3).flat()).kinds.includes('exchange'), 'трёх сделок мало');
 });

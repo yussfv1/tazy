@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Приложение может обращаться только к своим файлам. Таблица с переводами остаётся на компьютере. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Z+sBK9LeEdLERJp2vuZ2qDFCcpFzNV9m+d8SseQ73Wc='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-n4wtm+vSDL/tewPhy0pIJaYe+AQioWP8RIkZtATD3ww='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Тазы</title>
   <meta name="description" content="Находит подозрительные переводы, показывает путь денег и объясняет, почему">
   <meta name="theme-color" content="#f4f5f7">
@@ -2578,6 +2578,11 @@ const NOSE = {
     count: 3, wait: 6 * HOUR, period: 7 * DAY, minTotal: 50_000, weight: 78,
     crowd: { people: 4, wait: 30 * MINUTE, period: 14 * DAY },
   },
+  // Обменник: одному счёту платят, другой отправляет почти столько же. deals: сколько таких сделок, people: сколько
+  // разных клиентов, fee: какую долю оставляют себе, same: насколько эта доля может отличаться из-за округления
+  exchange: {
+    deals: 4, people: 3, wait: HOUR, fee: [0.001, 0.1], same: 0.0005, minAmount: 20_000, weight: 78,
+  },
   // Дробление: несколько переводов чуть ниже круглой суммы. rounds: какие суммы считаем круглыми
   split: {
     rounds: [
@@ -2646,8 +2651,8 @@ const ALIBI_LIMIT = 35;
 /** Вес роли в деле, по нему считаем риск счёта. Город сам по себе счёт опасным не делает, поэтому у card меньше 70. */
 const ROLE_WEIGHT = {
   transit: 85, collector: 85, bait: 85, pyramid: 85, pack: 82, ring: 80, splitter: 78, target: 78, end: 75, burst: 74,
-  double: 82, guide: 80, card: 66,
-  start: 55, spike: 55, odd: 55, payer: 45, lured: 45, tested: 45, doubled: 55, receiver: 45,
+  double: 82, desk: 82, guide: 80, card: 66,
+  start: 55, spike: 55, odd: 55, payer: 45, lured: 45, tested: 45, doubled: 55, receiver: 45, client: 45,
 };
 
 /** Возможного пострадавшего и простого получателя держим на среднем уровне. */
@@ -3628,6 +3633,77 @@ function copiesOf(account, rows, wait) {
 return { standard };
 })();
 
+// src/core/signs/exchange.js
+const src_core_signs_exchange_js = (() => {
+// СВОЙ ПРИЗНАК. Обменник: клиент платит на один счёт, а другой счёт тут же отправляет ту же сумму кому-то ещё,
+// каждый раз без одной и той же комиссии. Между собой эти два счёта ничего не переводят, поэтому следа не видно.
+const { duration, money, percent, times } = src_core_words_js;
+const { distinct, total } = src_core_ledger_js;
+const { NOSE } = src_core_nose_js;
+
+const standard = {
+  finds: [
+    {
+      id: 'exchange', name: 'Обменник', own: true, weight: NOSE.exchange.weight,
+      about: `На один счёт приходят деньги, и не позже чем через ${duration(NOSE.exchange.wait)} другой счёт отправляет почти столько же. `
+        + `Так ${times(NOSE.exchange.deals)} или больше, и доля, которую оставили себе, всегда одна и та же.`,
+    },
+  ],
+
+  find(book, report, alibi) {
+    const { deals: enough, people, weight, minAmount } = NOSE.exchange, least = book.scaled(minAmount);
+    const free = row => row.amount >= least && !alibi.has(row.id) && !report.isTaken(row);
+    for (const [desks, found] of findPairs(book.rows.filter(free), book)) {
+      const deals = sameFee(found.filter(({ paid, sent }) => free(paid) && free(sent)));
+      if (deals.length < enough || distinct(deals.map(({ paid }) => paid), 'from') < people) continue;
+      const rows = deals.flatMap(({ paid, sent }) => [paid, sent]), came = deals.map(({ paid }) => paid);
+      const fee = deals[deals.length >> 1].fee;
+      const [{ to: first }] = came, both = desks.split('\n'), second = both.find(id => id !== first);
+      report.open('exchange', rows, { desks: [first, second], paid: came.map(({ id }) => id), fee });
+      const text = `Одному счёту заплатили, а другой сразу отправил столько же без ${percent(fee)}: `
+        + `${times(deals.length)}, вместе ${money(total(came))}`;
+      for (const row of rows) report.note(row, 'exchange', weight, text);
+    }
+  },
+};
+
+/** Пары счетов: на один пришли деньги, а с другого вскоре ушло чуть меньше. «Счёт\nсчёт» → сделки. */
+function findPairs(rows, book) {
+  const { deals, wait, fee: [least, most] } = NOSE.exchange, pairs = new Map();
+  // у счёта с парой переводов столько сделок не наберётся: большой файл так разбирается быстрее
+  const busy = new Set([...book.accounts.values()].filter(own => own.in.length + own.out.length >= deals).map(({ id }) => id));
+  rows.forEach((paid, i) => {
+    if (!busy.has(paid.to)) return;
+    for (let j = i + 1; j < rows.length && rows[j].time - paid.time <= wait; j++) {
+      const sent = rows[j], fee = 1 - sent.amount / paid.amount;
+      if (fee < least || fee > most || !busy.has(sent.from)) continue;
+      if (sent.from === paid.to || sent.from === paid.from || sent.to === paid.to) continue;
+      const key = paid.to < sent.from ? `${paid.to}\n${sent.from}` : `${sent.from}\n${paid.to}`;
+      if (!pairs.has(key)) pairs.set(key, []);
+      pairs.get(key).push({ paid, sent, fee });
+    }
+  });
+  return pairs;
+}
+
+/** Самая большая группа сделок с одной и той же комиссией. Один перевод идёт только в одну сделку. */
+function sameFee(deals) {
+  const sorted = [...deals].sort((a, b) => a.fee - b.fee);
+  let best = [];
+  sorted.forEach(({ fee }, start) => {
+    const used = new Set();
+    const group = sorted.slice(start).filter(({ fee: other, paid, sent }) => {
+      if (other - fee > NOSE.exchange.same || used.has(paid.id) || used.has(sent.id)) return false;
+      used.add(paid.id).add(sent.id);
+      return true;
+    });
+    if (group.length > best.length) best = group;
+  });
+  return best.sort((a, b) => a.paid.time - b.paid.time);
+}
+return { standard };
+})();
+
 // src/core/signs/path.js
 const src_core_signs_path_js = (() => {
 // СВОЙ ПРИЗНАК. Тропа: чужие друг другу люди прошли по одним и тем же счетам. Сначала немного на один,
@@ -4451,6 +4527,7 @@ const { standard: pack } = src_core_signs_pack_js;
 const { standard: copy } = src_core_signs_copy_js;
 const { standard: pyramid } = src_core_signs_pyramid_js;
 const { standard: double } = src_core_signs_double_js;
+const { standard: exchange } = src_core_signs_exchange_js;
 const { standard: path } = src_core_signs_path_js;
 const { standard: chain } = src_core_signs_chain_js;
 const { standard: collector } = src_core_signs_collector_js;
@@ -4460,7 +4537,7 @@ const { standard: teleport } = src_core_signs_teleport_js;
 const { standard: amount } = src_core_signs_amount_js;
 const { standard: small } = src_core_signs_small_js;
 
-const SIGNS = [ring, bait, pyramid, copy, double, pack, path, chain, collector, night, split, teleport, amount, small];
+const SIGNS = [ring, bait, pyramid, copy, double, exchange, pack, path, chain, collector, night, split, teleport, amount, small];
 
 /** Всё, что умеют находить признаки: название, вес, описание и наш ли это признак. */
 const FINDS = SIGNS.flatMap(sign => sign.finds);
@@ -4643,13 +4720,14 @@ const ROLES = {
   start: 'начало следа', transit: 'посредник', end: 'конец следа', collector: 'сборщик', payer: 'платил сборщику',
   bait: 'раздаёт наживку', pyramid: 'собирает на пирамиду', pack: 'счёт из стаи', lured: 'возможно, обманут',
   tested: 'карту могли украсть', guide: 'счёт на тропе', doubled: 'платит дважды', double: 'получает дубли',
+  desk: 'касса обменника', client: 'клиент обменника',
   ring: 'участник кольца', splitter: 'дробит сумму', target: 'получатель', burst: 'ночная серия',
   receiver: 'получатель', card: 'карта в двух городах', spike: 'крупный перевод', odd: 'странный перевод',
   shop: 'магазин', plain: 'обычный счёт',
 };
 
 // Эти люди скорее сами пострадали: им звонят, а не подозревают
-const VICTIMS = new Set(['start', 'payer', 'lured', 'tested', 'doubled', 'spike', 'odd', 'receiver']);
+const VICTIMS = new Set(['start', 'payer', 'lured', 'tested', 'doubled', 'spike', 'odd', 'receiver', 'client']);
 
 /** Для каждого вида дела: раздаёт роли через note(счёт, роль, текст). */
 const BY_KIND = {
@@ -4711,6 +4789,21 @@ const BY_KIND = {
       note(id, 'doubled',
         `Уже заплаченные суммы ушли отсюда ещё раз: ${transfers(own.length)}, вместе ${money(total(own))}`);
     note(to, 'double', `Получил ${times(rows.length)} те же суммы, что перед этим ушли другим людям, вместе ${sum}`);
+  },
+  exchange({ rows, desks, paid, fee }, note) {
+    for (const id of desks) {
+      const came = rows.filter(row => row.to === id), sent = rows.filter(row => row.from === id);
+      note(id, 'desk', [
+        came.length && `Принял от людей ${money(total(came))}`,
+        sent.length && `${came.length ? 'отправил' : 'Отправил'} другим ${money(total(sent))}`,
+      ].filter(Boolean).join(', ') + `. С каждой суммы остаётся ${percent(fee)}`);
+    }
+    for (const row of rows) {
+      const own = paid.includes(row.id);
+      note(own ? row.from : row.to, 'client', own
+        ? `Отправил ${money(row.amount)} на счёт, похожий на подпольный обменник`
+        : `Получил ${money(row.amount)} со счёта, похожего на подпольный обменник`);
+    }
   },
   copy({ rows, way }, note) {
     const paid = repeated(rows, way), others = distinct(paid, 'from') - 1;
@@ -4996,6 +5089,19 @@ const TEXT = {
         + 'Так бывает, когда внутри фирмы кто-то проводит платёж второй раз, уже себе.',
       ask: `Сверьте с владельцем ${from}, за что он ${times(rows.length)} платил счёту ${to}`,
       amount: total(rows),
+    };
+  },
+  exchange: ({ desks, paid, fee }, rows) => {
+    const came = rows.filter(row => paid.includes(row.id)), [first, second] = desks;
+    const turns = came.some(row => row.to === second)
+      ? `Люди платят на счёт ${first} или ${second}, а другой из этих двух счетов вскоре отправляет`
+      : `Люди платят на счёт ${first}, а счёт ${second} вскоре отправляет`;
+    return {
+      title: `Обменник: ${plural(paid.length, 'сделка', 'сделки', 'сделок')}`,
+      story: `${turns} столько же без ${percent(fee)} кому-то ещё. Так было ${times(paid.length)}, на ${money(total(came))}, и комиссия каждый раз одна и та же. `
+        + 'Похоже на подпольный обменник: деньги передают мимо банка.',
+      ask: `Узнайте у владельца ${first}, как он связан со счётом ${second}`,
+      amount: total(came),
     };
   },
   split: (item, rows) => ({
@@ -7132,6 +7238,13 @@ const QUESTIONS = {
     'Сходятся ли эти суммы с вашими чеками?',
   ],
   double: RECEIVED,
+  desk: ({ came, sent }) => [
+    came.length
+      ? `За что вам платили ${people(distinct(came, 'from'))}?`
+      : `За что вы платили ${plural(distinct(sent, 'to'), 'человеку', 'людям', 'людям')}?`,
+    'С кем вы договорились, что один принимает деньги, а другой отправляет?', FROM_WHOM[1],
+  ],
+  client: own => (own.sent.length ? SENT : RECEIVED)(own),
   guide: RECEIVED,
   ring: ({ sent: [row] }) => [
     `Кому и за что вы отправили ${money(row.amount)} ${when(row)}?`,
@@ -11164,7 +11277,7 @@ return { canLook, lookAtWindow };
 const src_dog_talk_js = (() => {
 // Что говорит пёс. Здесь только слова и числа из разбора: про окошко и рисунок этот файл не знает.
 // Фраза это список кусков: { strong } главное, { wide } подробность, её видно только в большом окошке.
-const { clock, money, number, people, percent, plural, share, took, transfers } = src_core_words_js;
+const { clock, money, number, people, percent, plural, share, times, took, transfers } = src_core_words_js;
 const { repeated } = src_core_signs_copy_js;
 const { distinct, total } = src_core_ledger_js;
 
@@ -11215,6 +11328,10 @@ const SHORT = {
   double: ({ amount, rows }) => [
     { strong: `${money(amount)} заплатили второй раз` },
     ', и всё на один счёт', { wide: '. Те же суммы перед этим уже ушли другим' }, '.',
+  ],
+  exchange: ({ amount, paid, fee }) => [
+    { strong: 'Одному счёту платят, а другой отдаёт столько же' }, ` без ${percent(fee)}, и так ${times(paid.length)}`,
+    { wide: `, вместе ${money(amount)}. Похоже на обменник` }, '.',
   ],
   copy: ({ rows, way }) => [
     { strong: `${people(distinct(repeated(rows, way), 'from'))} заплатили под копирку` },

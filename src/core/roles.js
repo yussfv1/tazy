@@ -7,13 +7,14 @@ export const ROLES = {
   start: 'начало следа', transit: 'посредник', end: 'конец следа', collector: 'сборщик', payer: 'платил сборщику',
   bait: 'раздаёт наживку', pyramid: 'собирает на пирамиду', pack: 'счёт из стаи', lured: 'возможно, обманут',
   tested: 'карту могли украсть', guide: 'счёт на тропе', doubled: 'платит дважды', double: 'получает дубли',
+  desk: 'касса обменника', client: 'клиент обменника',
   ring: 'участник кольца', splitter: 'дробит сумму', target: 'получатель', burst: 'ночная серия',
   receiver: 'получатель', card: 'карта в двух городах', spike: 'крупный перевод', odd: 'странный перевод',
   shop: 'магазин', plain: 'обычный счёт',
 };
 
 // Эти люди скорее сами пострадали: им звонят, а не подозревают
-export const VICTIMS = new Set(['start', 'payer', 'lured', 'tested', 'doubled', 'spike', 'odd', 'receiver']);
+export const VICTIMS = new Set(['start', 'payer', 'lured', 'tested', 'doubled', 'spike', 'odd', 'receiver', 'client']);
 
 /** Для каждого вида дела: раздаёт роли через note(счёт, роль, текст). */
 export const BY_KIND = {
@@ -75,6 +76,21 @@ export const BY_KIND = {
       note(id, 'doubled',
         `Уже заплаченные суммы ушли отсюда ещё раз: ${transfers(own.length)}, вместе ${money(total(own))}`);
     note(to, 'double', `Получил ${times(rows.length)} те же суммы, что перед этим ушли другим людям, вместе ${sum}`);
+  },
+  exchange({ rows, desks, paid, fee }, note) {
+    for (const id of desks) {
+      const came = rows.filter(row => row.to === id), sent = rows.filter(row => row.from === id);
+      note(id, 'desk', [
+        came.length && `Принял от людей ${money(total(came))}`,
+        sent.length && `${came.length ? 'отправил' : 'Отправил'} другим ${money(total(sent))}`,
+      ].filter(Boolean).join(', ') + `. С каждой суммы остаётся ${percent(fee)}`);
+    }
+    for (const row of rows) {
+      const own = paid.includes(row.id);
+      note(own ? row.from : row.to, 'client', own
+        ? `Отправил ${money(row.amount)} на счёт, похожий на подпольный обменник`
+        : `Получил ${money(row.amount)} со счёта, похожего на подпольный обменник`);
+    }
   },
   copy({ rows, way }, note) {
     const paid = repeated(rows, way), others = distinct(paid, 'from') - 1;

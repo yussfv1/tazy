@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { analyze } from '../src/core/analyze.js';
-import { COLUMNS, decodeFile, readTransactions } from '../src/core/csv.js';
+import { COLUMNS, readTransactions } from '../src/core/csv.js';
+import { decodeFile } from '../src/core/table.js';
 import { number, stamp } from '../src/core/words.js';
 import { Town } from '../src/fox/town.js';
 

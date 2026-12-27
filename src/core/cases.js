@@ -175,6 +175,19 @@ const TEXT = {
       amount: total(rows),
     };
   },
+  exchange: ({ desks, paid, fee }, rows) => {
+    const came = rows.filter(row => paid.includes(row.id)), [first, second] = desks;
+    const turns = came.some(row => row.to === second)
+      ? `Люди платят на счёт ${first} или ${second}, а другой из этих двух счетов вскоре отправляет`
+      : `Люди платят на счёт ${first}, а счёт ${second} вскоре отправляет`;
+    return {
+      title: `Обменник: ${plural(paid.length, 'сделка', 'сделки', 'сделок')}`,
+      story: `${turns} столько же без ${percent(fee)} кому-то ещё. Так было ${times(paid.length)}, на ${money(total(came))}, и комиссия каждый раз одна и та же. `
+        + 'Похоже на подпольный обменник: деньги передают мимо банка.',
+      ask: `Узнайте у владельца ${first}, как он связан со счётом ${second}`,
+      amount: total(came),
+    };
+  },
   split: (item, rows) => ({
     title: `Дробление: ${transfers(rows.length)}`,
     story: `${money(total(rows))} отправили кусками чуть ниже круглой суммы за ${span(rows)}, `

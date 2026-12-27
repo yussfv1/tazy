@@ -154,6 +154,13 @@ const QUESTIONS = {
     'Сходятся ли эти суммы с вашими чеками?',
   ],
   double: RECEIVED,
+  desk: ({ came, sent }) => [
+    came.length
+      ? `За что вам платили ${people(distinct(came, 'from'))}?`
+      : `За что вы платили ${plural(distinct(sent, 'to'), 'человеку', 'людям', 'людям')}?`,
+    'С кем вы договорились, что один принимает деньги, а другой отправляет?', FROM_WHOM[1],
+  ],
+  client: own => (own.sent.length ? SENT : RECEIVED)(own),
   guide: RECEIVED,
   ring: ({ sent: [row] }) => [
     `Кому и за что вы отправили ${money(row.amount)} ${when(row)}?`,

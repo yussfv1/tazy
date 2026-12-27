@@ -98,6 +98,8 @@
 .ask { padding-top: 12px; border-top: 1px solid var(--line); }
 .ask summary { font-weight: 600; }
 .ask > * + * { margin-top: 10px; }
+.ask label { display: block; font-weight: 600; }
+.ask label + textarea { margin-top: 6px; }
 .ask textarea { display: block; width: 100%; max-width: 84ch; min-height: 92px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: inherit; font: inherit; resize: vertical; }
 .ask pre { max-width: 84ch; max-height: 220px; overflow: auto; padding: 10px 12px; border-radius: 10px; background: var(--rail); font: inherit; font-size: 13px; white-space: pre-wrap; }
 .ask .answer { white-space: pre-line; }

@@ -39,12 +39,16 @@ const cashOut = rows => (rows.at(-1).channel === 'atm' ? ' В конце ден�
 export const askOwner = row => `Спросите владельца ${row.from}, сам ли он отправил ${money(row.amount)}`;
 
 const TEXT = {
-  chain: (item, rows) => ({
-    title: `Цепочка: ${transfers(rows.length)}`,
-    story: `${money(rows[0].amount)} за ${span(rows)} прошли через ${plural(middlemen(rows), 'счёт', 'счёта', 'счетов')}. `
-      + `${longestStop(item, rows)}${cashOut(rows)}`,
-    ask: askOwner(rows[0]),
-  }),
+  chain: (item, rows) => {
+    const branches = distinct(rows.filter(row => row.from === rows[0].from), 'to'), passed = plural(middlemen(rows), 'счёт', 'счёта', 'счетов');
+    const way = branches > 1 ? `разошлись на ${branches} части и прошли через ${passed}` : `прошли через ${passed}`;
+    return {
+      title: `Цепочка: ${transfers(rows.length)}`,
+      story: `${money(sentFirst(rows))} за ${span(rows)} ${way}. ${longestStop(item, rows)}${cashOut(rows)}`,
+      ask: askOwner(rows[0]),
+      amount: sentFirst(rows),
+    };
+  },
   diamond: (item, rows) => ({
     title: `Ромб: ${transfers(rows.length)}`,
     story: `${money(sentFirst(rows))} разделили на части, провели через разные счета и за ${span(rows)} снова собрали вместе. `
@@ -63,7 +67,7 @@ const TEXT = {
     return {
       title: `Сборщик: ${payers}`,
       story: `На счёт ${hub} за ${span(income)} прислали деньги ${payers}, всего ${money(total(income))}. `
-        + `Потом ${share(total(out), total(income))} ушло дальше.${cashOut(rows)}`,
+        + (out.length ? `Потом ${share(total(out), total(income))} ушло дальше.${cashOut(rows)}` : 'Суммы для них крупные, а шли друг за другом, будто по команде.'),
       ask: `Спросите тех, кто платил на ${hub}, за что они платили`,
       amount: total(income),
     };
@@ -76,6 +80,16 @@ const TEXT = {
       story: `Счёт ${hub} раздал ${money(total(given))}, а ${caught} вернули ему ${money(total(back))}. Так заманивают в «инвестиции»: сначала показывают лёгкую прибыль.`,
       ask: `Спросите тех, кто платил на ${hub}, что им обещали`,
       amount: total(back),
+    };
+  },
+  pyramid: ({ hub }, rows) => {
+    const income = rows.filter(row => row.to === hub), back = rows.filter(row => row.from === hub);
+    return {
+      title: `Пирамида: ${people(distinct(rows.filter(row => row.to === hub), 'from'))}`,
+      story: `На счёт ${hub} принесли ${money(total(income))}, а ${people(distinct(back, 'to'))} получили обратно с прибылью ${money(total(back))}. `
+        + 'Платят им деньгами следующих, поэтому последние останутся ни с чем.',
+      ask: `Спросите тех, кто платил на ${hub}, какую прибыль им обещали`,
+      amount: total(income),
     };
   },
   pack: (item, rows) => {
@@ -109,10 +123,14 @@ const TEXT = {
     ask: `Спросите владельца ${rows[0].from}, где он был ${day(rows[0].time)} и у него ли карта`,
     amount: total(rows.slice(1)),
   }),
-  amount: (item, [row], book) => {
-    const { out } = book.get(row.from), before = out.slice(0, out.indexOf(row));
+  amount: (item, rows, book) => {
+    const row = rows.reduce((best, other) => (other.amount > best.amount ? other : best)), { out } = book.get(row.from), before = out.slice(0, out.indexOf(rows[0]));
     const odd = highest(before, item => item.amount) < row.amount ? 'Раньше он таких сумм не отправлял.' : 'Обычно он отправляет намного меньше.';
-    return { title: 'Необычно крупный перевод', story: `Со счёта ${row.from} ушло ${money(row.amount)}. ${odd}`, odd, ask: askOwner(row) };
+    const many = rows.length > 1, how = many ? ` за ${span(rows)}, ${transfers(rows.length)} на один счёт` : '';
+    return {
+      title: many ? `Необычно крупная сумма: ${transfers(rows.length)}` : 'Необычно крупный перевод',
+      story: `Со счёта ${row.from} ушло ${money(total(rows))}${how}. ${odd}`, odd, ask: askOwner(row), amount: total(rows),
+    };
   },
   mixed: (item, [row]) => ({
     title: 'Много странностей сразу',

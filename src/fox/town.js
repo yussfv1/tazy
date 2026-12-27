@@ -208,6 +208,18 @@ export const SCHEMES = {
     }
     town.pay(last + between(0.2, 8) * HOUR, hub, town.mule(), round(sum * between(0.7, 0.98), 100), { channel: pick(['mobile', 'atm']), scheme: 'наживка' });
   },
+  'пирамида'(town) {
+    const { whole, between, pick } = town.random;
+    const hub = town.mule(), profit = 1 + between(0.1, 0.4);
+    let time = START + whole(1, 8) * DAY + between(9, 19) * HOUR, stake = whole(15, 60) * 1000, before = null;
+    for (const person of town.crowd(whole(4, 8), hub)) {
+      town.pay(time, person, hub, stake, { scheme: 'пирамида' });
+      if (before) town.pay(time + between(3, town.dare(90, 1500)) * MINUTE, hub, before.person, before.stake * profit, { channel: pick(['mobile', 'web']), scheme: 'пирамида' });
+      before = { person, stake };
+      time += between(10, 60) * HOUR;
+      stake = round(stake * profit * between(1.01, 1.1), 500);
+    }
+  },
   'стая'(town) {
     const { whole, between, spread } = town.random;
     const receivers = [...town.crowd(whole(3, 5), null)], start = town.moment(9, 18), base = between(30, 180) * 1000;

@@ -132,6 +132,13 @@ export function groupBy(list, key) {
   return groups;
 }
 
+/** Сколько раз в списке встретилось каждое значение: «кому → сколько переводов». */
+export function countBy(list, key) {
+  const counts = new Map();
+  for (const item of list) counts.set(item[key], (counts.get(item[key]) ?? 0) + 1);
+  return counts;
+}
+
 /** По этой строчке узнаём тот же самый перевод. Одного номера мало: в новом файле с него могли начать другой день, а сумму исправить. */
 export const printOf = ({ id, time, from, to, amount, channel, city, age }) => [id, time, from, to, amount, channel, city, age].join('|');
 

@@ -21,19 +21,25 @@ export default {
     const next = linkTransfers(book, report, alibi), continued = new Set([...next.values()].flat().map(row => row.id));
     const starts = book.rows.filter(row => next.has(row.id) && !continued.has(row.id)); // идём только от начала следа
     // К одним и тем же деньгам могут вести два следа. Верим тому, что длиннее и быстрее, а второй раз их не считаем
-    const paths = starts.map(row => follow(row, next)).sort((a, b) => b.length - a.length || lasted(a) - lasted(b));
+    const paths = starts.map(row => follow([row], next)).sort((a, b) => b.length - a.length || lasted(a) - lasted(b));
     const pairs = paths.filter(path => !openTrail(path, next, report));
-    for (const path of findFans(book, next)) if (!path.some(row => report.isTaken(row))) noteTrail('diamond', path, next, report);
+    for (const { kind, path } of findFans(book, next)) if (!path.some(row => report.isTaken(row))) noteTrail(kind, path, next, report);
     for (const path of pairs) notePair(path, report);
   },
 };
 
-/** Один и тот же счёт отправил деньги трём и больше людям, и все они передали их одному. Откуда деньги у первого, в файле не видно. */
+/**
+ * Один и тот же счёт отправил деньги трём и больше людям, и все они сразу передали их дальше.
+ * Если дальше деньги пришли к одному, это ромб, а если разошлись, то цепочка с ветками. Откуда деньги у первого, в файле не видно.
+ */
 function findFans(book, next) {
-  const pairs = book.rows.filter(row => next.get(row.id)?.length === 1).map(row => [row, next.get(row.id)[0]]).filter(([first, second]) => first.from !== second.to);
-  return [...groupBy(pairs, ([first, second]) => `${first.from}\n${second.to}`).values()]
-    .filter(list => new Set(list.map(([row]) => row.to)).size >= NOSE.chain.minSteps && list.at(-1)[0].time - list[0][0].time <= NOSE.chain.wait)
-    .map(list => [...new Set(list.flat())].sort((a, b) => a.time - b.time));
+  const passed = book.rows.filter(row => next.has(row.id) && next.get(row.id).every(({ to }) => to !== row.from));
+  const enough = rows => new Set(rows.map(row => row.to)).size >= NOSE.chain.minSteps && rows.at(-1).time - rows[0].time <= NOSE.chain.wait;
+  const fans = (rows, key, kind) => [...groupBy(rows, key).values()].filter(enough).map(list => ({ kind, path: follow(list, next) }));
+  return [
+    ...fans(passed.filter(row => next.get(row.id).length === 1), row => `${row.from}\n${next.get(row.id)[0].to}`, 'diamond'),
+    ...fans(passed, row => row.from, 'chain'),
+  ];
 }
 
 const lasted = path => path.at(-1).time - path[0].time;
@@ -70,8 +76,8 @@ function linkTransfers(book, report, alibi) {
 
 const onward = (row, next) => next.get(row.id) ?? [];
 
-function follow(start, next) {
-  const found = new Set([start]);
+function follow(starts, next) {
+  const found = new Set(starts);
   for (const row of found) for (const following of onward(row, next)) found.add(following);
   return [...found].sort((a, b) => a.time - b.time);
 }

@@ -1,7 +1,7 @@
 // Алиби: переводы, которые выглядят странно, но у них есть обычное объяснение.
 // Без этого шага пёс лаял бы на зарплату, сбор на подарок и крупную покупку.
 import { DAY, people, transfers } from './words.js';
-import { between, eachWindow, hour, range, sums } from './ledger.js';
+import { between, countBy, eachWindow, hour, range, sums } from './ledger.js';
 import { CALM, NOSE } from './nose.js';
 
 const SELF = { kind: 'self', text: 'Перевод самому себе: деньги остались у того же человека' };
@@ -17,7 +17,7 @@ export function findAlibis(book) {
 
 /** Зарплата: давний счёт днём платит сразу многим людям, и деньги на это не пришли только что. */
 function salary({ in: income, out }, book, alibi) {
-  const { workers: enough, period, age, from, to, fresh } = CALM.salary;
+  const { workers: enough, period, age, from, to, fresh, extra } = CALM.salary;
   const paid = sums(out), came = sums(income);
   if (out.length < enough) return;
   const isPassed = handedOver(out, book);
@@ -29,7 +29,8 @@ function salary({ in: income, out }, book, alibi) {
     if (came(...range(income, first.time - DAY, first.time)) > paid(start, end) * fresh) return;
     if (isPassed(start, end)) return;
     const text = `Похоже на зарплату: ${transfers(end - start)} разным людям за пару часов, днём, с давнего счёта`;
-    for (const row of out.slice(start, end)) alibi.set(row.id, { kind: 'salary', text });
+    const batch = out.slice(start, end), times = countBy(batch, 'to');
+    for (const row of batch) if (times.get(row.to) < extra) alibi.set(row.id, { kind: 'salary', text });
     return end;
   });
 }
@@ -50,9 +51,8 @@ function givenBefore(rows, book) {
 
 /** Отвечает, есть ли между двумя строками деньги, которые у трёх и больше людей прошли через одни и те же руки. Считает один раз на весь счёт. */
 function sameHands(rows, personOf) {
-  const hands = rows.map(personOf), times = new Map(), until = [0];
-  for (const id of hands) if (id !== undefined) times.set(id, (times.get(id) ?? 0) + 1);
-  for (const id of hands) until.push(until.at(-1) + (times.get(id) >= NOSE.chain.minSteps ? 1 : 0));
+  const hands = rows.map(row => ({ person: personOf(row) })), times = countBy(hands, 'person'), until = [0];
+  for (const { person } of hands) until.push(until.at(-1) + (person !== undefined && times.get(person) >= NOSE.chain.minSteps ? 1 : 0));
   return (start, end) => until[end] > until[start];
 }
 
@@ -65,7 +65,7 @@ function gift(account, book, alibi) {
   const isPassed = givenBefore(income, book);
   let told = 0; // до этого места переводы уже объяснили
   eachWindow(income, period, ['from', 'amount'], (start, end, friends, amounts) => {
-    if (friends < payers || amounts > 2) return;
+    if (friends < payers || amounts > 2 || income[start].channel === 'card') return; // картой платят в магазине, а не другу
     const last = income[end - 1].time;
     if (spent(...range(passed, last, last + drain)) >= came(start, end) * share) return;
     if (isPassed(start, end)) return;

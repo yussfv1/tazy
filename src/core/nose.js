@@ -17,8 +17,12 @@ export const NOSE = {
   collector: { payers: 5, period: 2 * DAY, slow: 3 * DAY, drain: DAY, share: 0.7, weight: 75, quietWeight: 15 },
   // Быстрый сборщик: людей меньше, но деньги проходят через счёт насквозь за считаные часы. minTotal: мелочь так ходит и у обычных людей
   rush: { payers: 2, pause: 3 * HOUR, share: 0.8, minTotal: 200_000, weight: 75 },
+  // Залп: несколько человек друг за другом прислали на один счёт крупные суммы. large: во сколько раз выше заметных сумм файла
+  volley: { payers: 4, pause: 15 * MINUTE, large: 3 },
   // Наживка: счёт раздаёт небольшие суммы, а люди возвращают ему в разы больше
   bait: { people: 3, answer: 1.5 * DAY, period: 3 * DAY, ratio: 4, weight: 78 },
+  // Пирамида: вкладчикам возвращают больше, чем они принесли, из денег следующих. profit: во сколько раз больше, fresh: сколько часов назад пришли чужие деньги
+  pyramid: { people: 3, period: 14 * DAY, profit: [1.02, 3], fresh: 24, share: 0.8, minAmount: 5_000, weight: 78 },
   // Стая: несколько счетов почти одновременно платят одним и тем же людям. near: на сколько соседних переводов смотрим у одного получателя
   pack: { accounts: 3, receivers: 3, period: 6 * HOUR, near: 30, minTotal: 50_000, weight: 78 },
   // Дробление: несколько переводов чуть ниже круглой суммы. rounds: какие суммы считаем круглыми
@@ -42,10 +46,12 @@ export const NOSE = {
     minAmount: 100_000, ratio: 12, noHistory: 8, weight: 72, someRatio: 5, someMin: 40_000, someWeight: 40, shopWeight: 35,
     inCaseRatio: 1.5, inCaseWeight: 15,
     // Получателю крупно платят и другие люди, а деньги у него лежат: похоже на аренду, поэтому риск только средний. large: во сколько раз выше заметных сумм файла
-    trusted: { payers: 3, large: 3, rest: DAY, weight: 55 },
+    trusted: { payers: 3, large: 3, rest: DAY, apart: 30 * MINUTE, weight: 55 },
+    // Вслед за крупным переводом на тот же счёт ушло ещё: всё это одно дело
+    beside: 2 * HOUR,
   },
   // Небольшие странности: сами по себе тревогу не поднимают
-  small: { newAccountDays: 30, newAccount: 10, cash: 10, firstTime: 12, bigAmount: 100_000 },
+  small: { newAccountDays: 30, newAccount: 10, cash: 10, firstTime: 12, bigAmount: 100_000, extraWages: 50 },
   // Группы: счёт получил деньги в одном деле и за эти дни отправил почти столько же в другом
   link: { period: 7 * DAY, share: 0.9 },
   // Кошельки: на кошелёк пришла почти та же сумма, что незадолго до этого ушла из банка. chance: как часто такое может совпасть случайно
@@ -59,7 +65,8 @@ export const CALM = {
   // Касса организации: столько отправок за день, что деньги уже не различить
   hub: { transfers: 150 },
   // Зарплата: давний счёт днём платит многим сразу, и деньги пришли на него заранее
-  salary: { workers: 8, period: 2 * HOUR, age: 180, from: 8, to: 20, fresh: 0.2 },
+  // extra: столько выплат одному человеку за раз уже не зарплата
+  salary: { workers: 8, period: 2 * HOUR, age: 180, from: 8, to: 20, fresh: 0.2, extra: 3 },
 };
 
 /** Выше этой оценки операцию с понятным объяснением (зарплата, подарок, магазин) не поднимаем. */
@@ -67,8 +74,8 @@ export const ALIBI_LIMIT = 35;
 
 /** Вес роли в деле, по нему считаем риск счёта. Город сам по себе счёт опасным не делает, поэтому у card меньше 70. */
 export const ROLE_WEIGHT = {
-  transit: 85, collector: 85, bait: 85, pack: 82, ring: 80, splitter: 78, target: 78, end: 75, burst: 74, card: 66,
-  start: 55, spike: 55, odd: 55, payer: 45, receiver: 45,
+  transit: 85, collector: 85, bait: 85, pyramid: 85, pack: 82, ring: 80, splitter: 78, target: 78, end: 75, burst: 74, card: 66,
+  start: 55, spike: 55, odd: 55, payer: 45, lured: 45, receiver: 45,
 };
 
 /** Возможного пострадавшего и простого получателя держим на среднем уровне. */

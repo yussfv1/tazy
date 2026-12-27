@@ -27,10 +27,10 @@ export default {
         report.note(row, 'amount', shopWeight, text);
         alibi.set(row.id, { kind: 'purchase', text: `Похоже на покупку: получателю платят много разных людей в разные дни` });
       } else if (huge) {
-        const known = report.isTaken(row), calm = !known && isLandlord(book, row.to);
+        const known = report.isTaken(row), calm = !known && isLandlord(book, row);
         report.note(row, 'amount', known ? inCaseWeight : calm ? trusted.weight : weight, text);
         if (calm) report.note(row, 'landlord', 0, 'Но этому получателю крупно платят и другие, а деньги у него остаются: похоже на аренду');
-        else if (!known) report.open('amount', [row]);
+        else if (!known) openCase(row, book, report, alibi, text);
       } else if (usual && row.amount >= usual * someRatio && row.amount >= someMin && !toShop) {
         report.note(row, 'amount', someWeight, text);
       } else if (report.isTaken(row) && usual && row.amount >= usual * inCaseRatio) {
@@ -40,11 +40,21 @@ export default {
   },
 };
 
+/** Вслед за крупным переводом на тот же счёт часто уходит ещё: вор или обманутый человек отправляет всё, что есть. */
+function openCase(row, book, report, alibi, text) {
+  const { beside, weight } = NOSE.amount;
+  const others = between(book.get(row.from).out, row.time - beside, row.time + beside)
+    .filter(other => other !== row && other.to === row.to && !report.isTaken(other) && !alibi.has(other.id));
+  report.open('amount', [row, ...others]);
+  for (const other of others) report.note(other, 'amount', weight, `Рядом с крупным переводом на тот же счёт. ${text}`);
+}
+
 /** Хозяин квартиры: крупно платят разные люди, и за следующие сутки деньги к другим людям не уходят. */
-function isLandlord(book, id) {
-  const { payers, large: times, rest } = NOSE.amount.trusted, account = book.get(id);
+function isLandlord(book, row) {
+  const { payers, large: times, rest, apart } = NOSE.amount.trusted, account = book.get(row.to);
   const large = account.in.filter(row => row.amount >= book.typicalLarge * times);
   if (distinct(large, 'from') < payers) return false;
+  if (row.channel === 'atm' || large.some(other => other.from !== row.from && Math.abs(other.time - row.time) < apart)) return false; // за квартиру не платят все сразу
   return large.every(row => {
     const passed = between(account.out, row.time - 1, row.time + rest).filter(next => !book.get(next.to).shop);
     return total(passed) < row.amount * 0.5;

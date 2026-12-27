@@ -90,7 +90,8 @@ function manyTowns(refresh) {
       bars(many),
       el('div.halves', null, wrong('Пропустил', missedKinds(many.kinds)), wrong('Зря залаял', Object.entries(many.traps))),
       el('p', null, aboutWallets(many.coins)),
-      el('h3', null, 'А если проще?'), compareTable(many.rivals)],
+      el('h3', null, 'А если проще?'), compareTable(many.rivals),
+      el('p.hint', null, 'Города те же. Лесу разрешили поднять столько же тревог, сколько поднял пёс.')],
     el('p.hint', null, 'Этих мошенников придумали мы. Настоящие хитрее, и на настоящих данных пёс ошибался бы чаще.'));
 }
 

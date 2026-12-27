@@ -26,6 +26,10 @@ const SHORT = {
     const back = rows.filter(row => row.to === hub), given = rows.filter(row => row.from === hub && back.some(({ from }) => from === row.to));
     return [`Счёт раздал ${money(total(given))}, а `, { strong: `${people(distinct(back, 'from'))} вернули ${money(amount)}` }, '.', { wide: ' Похоже на обман с «инвестициями».' }];
   },
+  pyramid: ({ amount, rows, hub }) => [
+    { strong: `${people(distinct(rows.filter(row => row.to === hub), 'from'))} принесли ${money(amount)}` },
+    ', а первым платят деньгами следующих', { wide: '. Похоже на пирамиду' }, '.',
+  ],
   pack: ({ amount, rows }) => [
     { strong: `${bills(distinct(rows, 'from'))} отправили ${money(amount)}` },
     ' одним и тем же людям', { wide: `, и всё за ${span(rows)}. Похоже, ими управляет один человек` }, '.',

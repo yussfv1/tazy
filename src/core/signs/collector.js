@@ -8,7 +8,8 @@ export default {
     {
       id: 'collector', name: 'Сборщик', own: false, weight: NOSE.collector.weight,
       about: 'За двое или трое суток деньги прислали пять и больше разных людей, и ещё за сутки почти всё ушло дальше. '
-        + `Если деньги прошли насквозь быстро и их от ${money(NOSE.rush.minTotal)}, хватит и двух человек.`,
+        + `Если деньги прошли насквозь быстро и их от ${money(NOSE.rush.minTotal)}, хватит и двух человек. `
+        + 'Четверо прислали крупные суммы друг за другом? Тогда не важно, ушли ли деньги дальше.',
     },
   ],
 
@@ -20,6 +21,7 @@ export default {
       gather(account, NOSE.collector.period, free, onward, report);
       gather(account, NOSE.collector.slow, free, onward, report);
       if (!account.hub) rush(account, free, onward, book.scaled(NOSE.rush.minTotal), report);
+      volley(account, free, book.typicalLarge * NOSE.volley.large, report);
       quietNotes(account, free, report);
     }
   },
@@ -51,6 +53,17 @@ function rush(account, free, onward, minTotal, report) {
   }
 }
 
+/** Залп: несколько человек друг за другом прислали крупные суммы, будто по команде. Деньги могли ещё не уйти. */
+function volley(account, free, large, report) {
+  const income = account.in.filter(row => row.amount >= large && free(row));
+  for (let start = 0, end; start < income.length; start = end) {
+    end = start + 1;
+    while (end < income.length && income[end].time - income[end - 1].time <= NOSE.volley.pause) end++;
+    const batch = income.slice(start, end);
+    if (distinct(batch, 'from') >= NOSE.volley.payers) openCase(batch, [], report);
+  }
+}
+
 /** Платили многие, но деньги остались на счёте. Это ещё не дело, только слабая пометка. */
 function quietNotes(account, free, report) {
   const income = account.in.filter(free);
@@ -71,7 +84,8 @@ function whereItWent({ out }, last, sum, onward) {
 }
 
 function openCase(batch, out, report) {
-  const text = `Деньги прислали ${people(distinct(batch, 'from'))} за ${took(batch[0].time, batch.at(-1).time)}, потом ${share(total(out), total(batch))} ушло дальше`;
+  const who = `${people(distinct(batch, 'from'))} за ${took(batch[0].time, batch.at(-1).time)}`;
+  const text = out.length ? `Деньги прислали ${who}, потом ${share(total(out), total(batch))} ушло дальше` : `Крупные суммы на один счёт прислали ${who}`;
   report.open('collector', [...batch, ...out], { hub: batch[0].to });
   for (const row of [...batch, ...out]) report.note(row, 'collector', NOSE.collector.weight, text);
 }

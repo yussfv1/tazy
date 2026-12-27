@@ -50,7 +50,7 @@ function hideIds(text, ids, toMark) {
 const LOOKALIKE = { C: 'С', c: 'С', с: 'С', P: 'П', п: 'П' }; // нейросеть может написать метку латиницей или с маленькой буквы
 const BLAME = /(?:винов(?:ен|на|ат|ны)|мошенни|преступн|заблокир|арест)\p{L}*/giu;
 const PIECES = new RegExp([
-  '(?<mark>\\[[СCсc]\\d+\\]|(?<![\\p{L}\\d])[СCсcПPп]\\d+(?![\\p{L}\\d]))', `(?<blame>${BLAME.source})`,
+  '(?<mark>\\[[СCсcПPп]\\d+\\]|(?<![\\p{L}\\d])[СCсcПPп]\\d+(?![\\p{L}\\d]))', `(?<blame>${BLAME.source})`,
   '(?<number>\\d+(?:[\\s\\u00A0\\u202F]\\d{3})*(?:[.,:]\\d+)?)',
 ].join('|'), 'giu');
 
@@ -70,7 +70,7 @@ export function checkAnswer(answer, { text: question, marks }) {
   for (const { 0: found, index, groups } of text.matchAll(PIECES)) {
     const end = index + found.length;
     if (groups.mark) {
-      const name = found.replace(/[[\]]/g, ''), target = marks.get((LOOKALIKE[name[0]] ?? name[0]) + name.slice(1)); // скобки вокруг счёта в готовом тексте не нужны
+      const name = found.replace(/[[\]]/g, ''), target = marks.get((LOOKALIKE[name[0]] ?? name[0]) + name.slice(1)); // скобки вокруг метки в готовом тексте не нужны
       if (target) right++; else wrong.add(name);
       put(index, end, target ? { text: target.id, ...target } : { text: name, wrong: true });
     } else if (groups.blame || !isKnown(found, numbers)) {

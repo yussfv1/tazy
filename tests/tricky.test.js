@@ -178,3 +178,49 @@ test('сбор на подарок: купили его в магазине, и 
   const { kinds } = study([...shop, ...gift, pay('2026-11-10 15:00', 'H', 'магазин', 34_000)]);
   assert.deepEqual(kinds, []);
 });
+
+test('пирамида: первым платят деньгами следующих, а возврат долга с процентами это не она', () => {
+  const rows = [
+    pay('2026-11-10 10:00', 'V1', 'H', 50_000), pay('2026-11-11 10:00', 'V2', 'H', 62_000), pay('2026-11-11 10:20', 'H', 'V1', 60_000),
+    pay('2026-11-12 10:00', 'V3', 'H', 76_000), pay('2026-11-12 10:20', 'H', 'V2', 74_000), pay('2026-11-13 10:00', 'V4', 'H', 93_000), pay('2026-11-13 10:20', 'H', 'V3', 91_000),
+  ];
+  const { kinds, cases, accounts } = study(rows);
+  assert.deepEqual(kinds, ['pyramid']);
+  assert.ok(rows.every(row => row.risk.score >= 70));
+  assert.match(plain(cases[0].story), /принесли 281 000 ₸, а 3 человека получили обратно с прибылью 225 000 ₸/);
+  assert.ok(accounts.get('H').risk.score >= 70 && accounts.get('V4').victim, 'последний вкладчик сам пострадал');
+  const debts = ['D1', 'D2', 'D3'].flatMap((id, i) => [pay(`2026-11-1${i} 10:00`, id, 'K', 50_000), pay(`2026-11-1${i} 18:00`, 'K', id, 55_000)]);
+  assert.ok(!study(debts).kinds.includes('pyramid'), 'чужих денег перед возвратом не было');
+});
+
+test('цепочка с ветками: деньги разошлись и обратно не сошлись', () => {
+  const rows = [1, 2, 3].flatMap(i => [pay(`2026-11-10 10:0${i}`, 'A', `M${i}`, 400_000), pay(`2026-11-10 10:3${i}`, `M${i}`, `X${i}`, 200_000), pay(`2026-11-10 10:5${i}`, `M${i}`, `Y${i}`, 185_000)]);
+  const { kinds, cases } = study(rows);
+  assert.deepEqual(kinds, ['chain']);
+  assert.equal(cases[0].rows.length, 9);
+  assert.match(plain(cases[0].story), /^1 200 000 ₸ за 52 минуты разошлись на 3 части и прошли через 3 счёта/);
+});
+
+test('залп: четверо друг за другом прислали крупные суммы, хотя деньги ещё не ушли', () => {
+  const life = Array.from({ length: 30 }, (_, i) => pay(`2026-11-0${1 + i % 8} 12:0${i % 10}`, `L${i}`, `L${i + 1}`, 9000));
+  const shots = [1, 2, 3, 4].map(i => pay(`2026-11-10 10:0${i * 2}`, `P${i}`, 'H', 200_000 + i * 15_000));
+  const { cases } = study([...life, ...shots]), item = cases.find(({ kind }) => kind === 'collector');
+  assert.equal(item.rows.length, 4);
+  assert.match(plain(item.story), /прислали деньги 4 человека, всего 950 000 ₸\. Суммы для них крупные/);
+});
+
+test('вслед за крупным переводом туда же ушло ещё: это одно дело', () => {
+  const rows = [...usualLife('A'), pay('2026-11-20 14:00', 'A', 'Z', 600_000), pay('2026-11-20 14:04', 'A', 'Z', 40_000), pay('2026-11-20 14:09', 'A', 'Z', 25_000)];
+  const { cases } = study(rows);
+  assert.equal(cases.length, 1);
+  assert.equal(cases[0].amount, 665_000);
+  assert.ok(rows.slice(-3).every(row => row.risk.score >= 70));
+});
+
+test('в одной зарплате одному человеку заплатили четыре раза: это уже не зарплата', () => {
+  const staff = Array.from({ length: 10 }, (_, i) => pay(`2026-11-10 10:${10 + i}`, 'ТОО', `W${i}`, 200_000 + i * 1000, { age: 2000 }));
+  const extra = Array.from({ length: 4 }, (_, i) => pay(`2026-11-10 10:${30 + i}`, 'ТОО', 'G', 210_000 + i * 3000, { age: 2000 }));
+  study([...staff, ...extra]);
+  assert.ok(staff.every(row => row.risk.alibi === 'salary' && row.risk.score < 40));
+  assert.ok(extra.every(row => row.risk.alibi === null && row.risk.score >= 40), extra.map(row => row.risk.score).join(' '));
+});

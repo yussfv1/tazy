@@ -24,7 +24,7 @@ test('хороший ответ: метки становятся номерам�
   assert.deepEqual(wrong, []);
   assert.equal(right, 5);
   assert.deepEqual(parts.filter(part => part.id).map(part => part.id), ['KZ-300400', chain[0].id, chain[1].id]);
-  assert.equal(parts.map(part => part.text).join(''), `На счёт KZ-300400 пришло 100 000 ₸ [${chain[0].id}], и 95% ушло дальше [${chain[1].id}]. Это 2 перевода.`);
+  assert.equal(parts.map(part => part.text).join(''), `На счёт KZ-300400 пришло 100 000 ₸ ${chain[0].id}, и 95% ушло дальше ${chain[1].id}. Это 2 перевода.`);
 });
 
 test('выдуманное видно: чужая сумма, несуществующий перевод и обвинение', () => {

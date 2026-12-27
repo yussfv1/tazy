@@ -1,18 +1,21 @@
 // Мелкие странности. Одна такая ничего не значит, поэтому веса маленькие:
 // они только добавляют уверенности, когда рядом есть признак посильнее.
-import { money, plural } from '../words.js';
-import { NOSE } from '../nose.js';
+import { money, plural, times } from '../words.js';
+import { groupBy, total } from '../ledger.js';
+import { CALM, NOSE } from '../nose.js';
 
 export default {
   finds: [
     {
       id: 'small', name: 'Мелкие странности', own: false, weight: NOSE.small.firstTime,
-      about: 'Новый счёт с крупной суммой, крупная сумма через банкомат, первый перевод новому человеку, перевод ночью.',
+      about: 'Новый счёт с крупной суммой, крупная сумма через банкомат, первый перевод новому человеку, перевод ночью, '
+        + 'несколько выплат одному человеку в одной зарплате.',
     },
   ],
 
   find(book, report, alibi) {
     const { newAccountDays, newAccount, cash, firstTime } = NOSE.small, bigAmount = book.scaled(NOSE.small.bigAmount);
+    extraWages(book, report, alibi);
     const met = new Set();
     for (const row of book.rows) {
       const pair = `${row.from}>${row.to}`, isFirst = !met.has(pair);
@@ -27,3 +30,18 @@ export default {
     }
   },
 };
+
+/** Зарплату платят один раз. Если вместе со всеми кому-то заплатили трижды, это стоит проверить: возможно, такого работника нет. */
+function extraWages(book, report, alibi) {
+  const { period, extra } = CALM.salary;
+  for (const { out } of book.accounts.values()) {
+    const wages = out.filter(row => alibi.get(row.id)?.kind === 'salary');
+    if (!wages.length) continue;
+    const isNear = row => row.time >= wages[0].time - period && row.time <= wages.at(-1).time + period;
+    for (const rows of groupBy(out.filter(row => !alibi.has(row.id) && isNear(row)), row => row.to).values()) {
+      if (rows.length < extra) continue;
+      const text = `Вместе с зарплатой этому человеку заплатили ${times(rows.length)}, всего ${money(total(rows))}`;
+      for (const row of rows) report.note(row, 'wages', NOSE.small.extraWages, text);
+    }
+  }
+}

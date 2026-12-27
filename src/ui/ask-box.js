@@ -30,7 +30,7 @@ function answerView({ parts, wrong, right }) {
   const facts = plural(right, 'число или номер', 'числа и номера', 'чисел и номеров');
   return [
     el('p.answer', null, parts.map(part => (part.id ? el('button.link', { type: 'button', onclick: () => open(part.type, part.id) }, part.id) : part.wrong ? el('mark', null, part.text) : part.text))),
-    el('p', null, wrong.length ? `Осторожно: ${wrong.map(text => `«${text}»`).join(', ')}. Этого нет в том, что посчитал пёс.`
+    el(wrong.length ? 'p.trouble' : 'p', null, wrong.length ? `Осторожно: ${wrong.map(text => `«${text}»`).join(', ')}. Этого пёс не считал.`
       : right ? `Сверено с разбором: ${facts}, лишнего нет.` : 'В ответе нет ни номеров, ни чисел, поэтому сверить его не с чем.'),
     el('p.hint', null, 'Это черновик нейросети. Решает человек.'),
   ];

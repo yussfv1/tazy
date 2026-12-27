@@ -17,22 +17,23 @@ const calmSecond = parents => (parents <= 4 ? 2 : parents <= 8 ? 1 : 0);
  * wallets: кошельки из второго файла, на которые привело это дело, [{ wallet, links }]
  */
 export function caseGraph(result, item, neighbours = false, wallets = []) {
-  const picture = new Picture(result, [item]);
+  // общая касса тоже возвращает деньги, но людей там много, поэтому её рисуем столбцами
+  const picture = new Picture(result, [item]), circle = item.kind === 'ring' && !item.till && !item.hub;
   const layers = caseLayers(item.rows), steps = [...layers.values()];
   for (const [id, layer] of layers) picture.add(id, layer, 'main');
   // кольцо замкнуто, продолжать его некуда
-  if (item.kind !== 'ring') for (const { wallet, links } of wallets) {
+  if (!circle) for (const { wallet, links } of wallets) {
     const layer = Math.max(...links.map(({ row }) => layers.get(row.to)));
     picture.addWallet(wallet.id, layer + 1, links);
   }
   const finish = () => ({
-    ...picture.finish(item.kind === 'ring' ? 'ring' : 'columns'),
+    ...picture.finish(circle ? 'ring' : 'columns'),
     city: item.kind === 'teleport',
   });
   if (!neighbours) return finish();
 
   for (const [id, layer] of layers) {
-    const alone = item.kind === 'ring' || steps.filter(step => step === layer).length === 1;
+    const alone = circle || steps.filter(step => step === layer).length === 1;
     if (alone) {
       picture.addPartners(id, layer, -1, () => CALM_NEAR, () => 'above');
       picture.addPartners(id, layer, +1, () => CALM_NEAR, () => 'below');
@@ -220,14 +221,19 @@ class Picture {
   }
 }
 
-/** Шаги внутри дела: по времени каждый следующий получатель встаёт правее отправителя. */
+/**
+ * Шаги внутри дела: по времени каждый следующий получатель встаёт правее отправителя. А кому деньги вернули и кто
+ * потом заплатил туда же ещё раз, остаётся на месте: стрелка к нему пойдёт назад.
+ */
 export function caseLayers(rows) {
-  const layers = new Map();
-  for (const row of rows) {
-    if (!layers.has(row.from)) layers.set(row.from, layers.has(row.to) ? layers.get(row.to) - 1 : 0);
-    const next = layers.get(row.from) + 1;
-    if (!layers.has(row.to) || (layers.get(row.to) < next && row.to !== rows[0].from)) layers.set(row.to, next);
-  }
+  const layers = new Map(), paid = new Set(), last = new Map(rows.map((row, i) => [arrow(row.from, row.to), i]));
+  rows.forEach(({ from, to }, i) => {
+    if (!layers.has(from)) layers.set(from, layers.has(to) ? layers.get(to) - 1 : 0);
+    const next = layers.get(from) + 1, back = arrow(to, from);
+    const stays = to === rows[0].from || (paid.has(back) && last.get(back) > i);
+    if (!layers.has(to) || (layers.get(to) < next && !stays)) layers.set(to, next);
+    paid.add(arrow(from, to));
+  });
   return layers;
 }
 

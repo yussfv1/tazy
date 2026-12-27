@@ -11,6 +11,8 @@ export const BELOW = 22; // и на сколько время ниже
 const AIR = 6;                // а от суммы до кружков по бокам не меньше этого
 const SHIFTS = [0, -0.08, 0.08, -0.16, 0.16, -0.23, 0.23]; // места вдоль стрелки, которые пробуем
 const MAX_ID = 12, TAIL = 6; // длинный номер на графе сокращаем до «…345678»
+// какую часть подписи можно закрыть, чтобы она читалась. В густом графе меньше
+const COVERED = { few: 0.1, many: 0.03 };
 const FAN = 3, MANY = 6;      // веер: столько стрелок у одного счёта. Когда их совсем много, пишем только суммы
 
 export const shortId = id => (id.length > MAX_ID ? `…${id.slice(-TAIL)}` : id);
@@ -27,7 +29,8 @@ export function placeLabels(links, nodes, { words, center, width }) {
   const hot = links.filter(link => link.hot.length && !beside.has(link.key)), taken = nodes.flatMap(nodeBoxes);
   const labels = hot.map(link => {
     const [out, into] = ['from', 'to'].map(end => hot.filter(other => other[end] === link[end]).length);
-    const lines = words.get(link.key).slice(0, Math.max(out, into) >= MANY ? 1 : undefined);
+    const crowd = Math.max(out, into) >= MANY || Math.min(out, into) >= FAN; // «каждый платил каждому»
+    const lines = words.get(link.key).slice(0, crowd ? 1 : undefined);
     const spots = spotsFor(link.curve, lines, center, into >= FAN ? 0.3 : out >= FAN ? 0.7 : 0);
     return { key: link.key, lines, trail: pointsOn(link.curve), spots, best: null };
   });
@@ -44,7 +47,23 @@ export function placeLabels(links, nodes, { words, center, width }) {
       label.best = label.spots.map(spot => [cost(spot), spot]).sort((a, b) => a[0] - b[0])[0][1];
     }
   }
-  return new Map([...beside, ...labels.map(({ key, lines, best }) => [key, { ...best, lines }])]);
+  const amount = new Map(hot.map(({ key, hot: rows }) => [key, total(rows)]));
+  const shown = readable(labels.sort((a, b) => amount.get(b.key) - amount.get(a.key)), taken);
+  return new Map([...beside, ...shown.map(({ key, lines, best }) => [key, { ...best, lines }])]);
+}
+
+/**
+ * Когда стрелок много, подписи ложатся друг на друга, и не прочитать ни одной. Тогда оставляем крупные суммы, а
+ * остальные видны, если навести на стрелку, и в таблице под графом.
+ */
+function readable(labels, taken) {
+  const shown = [], most = labels.length > MANY ? COVERED.many : COVERED.few;
+  for (const label of labels) {
+    const { best } = label, area = (best.right - best.left) * (best.bottom - best.top);
+    const covered = Math.max(0, ...[...taken, ...shown.map(other => other.best)].map(box => overlap(best, box)));
+    if (covered <= area * most) shown.push(label);
+  }
+  return shown;
 }
 
 /** Если номер счёта стоит сбоку от кружка, сумму пишем под ним, а стрелка остаётся чистой. */

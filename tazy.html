@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Приложение может обращаться только к своим файлам. Таблица с переводами остаётся на компьютере. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-A8N1ah9aBPC83NV6jOchJBf4xYocgTasyoiNoLmCiLU='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7qnOhM82XXh6cAmh1glJBF4e/h+f1KFB7vRYbqRfxdQ='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Тазы</title>
   <meta name="description" content="Находит подозрительные переводы, показывает путь денег и объясняет, почему">
   <meta name="theme-color" content="#f4f5f7">
@@ -5744,14 +5744,15 @@ const countCases = count => plural(count, 'дело', 'дела', 'дел');
 function findGroups(cases) {
   const casesOf = new Map(), passed = moneyPassed(cases);
   const link = (id, item) => {
-    if (!casesOf.get(id)?.includes(item)) casesOf.set(id, [...(casesOf.get(id) ?? []), item]);
+    if (!casesOf.has(id)) casesOf.set(id, new Set());
+    casesOf.get(id).add(item);
   };
   for (const item of cases) for (const id of item.suspects) link(id, item);
   for (const { id, from, to } of passed) { link(id, from); link(id, to); }
 
   const groupOf = new Map(cases.map(item => [item, new Set([item])]));
   for (const linked of casesOf.values()) {
-    const all = new Set(linked.flatMap(item => [...groupOf.get(item)]));
+    const all = new Set([...linked].flatMap(item => [...groupOf.get(item)]));
     for (const item of all) groupOf.set(item, all);
   }
 
@@ -5765,7 +5766,10 @@ function findGroups(cases) {
 function moneyPassed(cases) {
   const { period: wait, share } = NOSE.link, sent = new Map(), found = [];
   const rows = [...new Set(cases.flatMap(item => item.rows))].sort((a, b) => a.time - b.time);
-  for (const row of rows) sent.set(row.from, [...(sent.get(row.from) ?? []), row]);
+  for (const row of rows) {
+    if (!sent.has(row.from)) sent.set(row.from, []);
+    sent.get(row.from).push(row);
+  }
   for (const income of rows) {
     const next = between(sent.get(income.to) ?? [], income.time, income.time + wait)
       .find(row =>
@@ -5777,7 +5781,7 @@ function moneyPassed(cases) {
 
 function describe(cases, casesOf, passed) {
   const shared = [...new Set(cases.flatMap(item => item.accounts))]
-    .map(id => ({ id, cases: casesOf.get(id) ?? [] }))
+    .map(id => ({ id, cases: [...(casesOf.get(id) ?? [])] }))
     .filter(account => account.cases.length > 1)
     .sort((a, b) => b.cases.length - a.cases.length);
   const accounts = new Set(cases.flatMap(item => item.accounts));
@@ -8024,22 +8028,23 @@ const calmSecond = parents => (parents <= 4 ? 2 : parents <= 8 ? 1 : 0);
  * wallets: кошельки из второго файла, на которые привело это дело, [{ wallet, links }]
  */
 function caseGraph(result, item, neighbours = false, wallets = []) {
-  const picture = new Picture(result, [item]);
+  // общая касса тоже возвращает деньги, но людей там много, поэтому её рисуем столбцами
+  const picture = new Picture(result, [item]), circle = item.kind === 'ring' && !item.till && !item.hub;
   const layers = caseLayers(item.rows), steps = [...layers.values()];
   for (const [id, layer] of layers) picture.add(id, layer, 'main');
   // кольцо замкнуто, продолжать его некуда
-  if (item.kind !== 'ring') for (const { wallet, links } of wallets) {
+  if (!circle) for (const { wallet, links } of wallets) {
     const layer = Math.max(...links.map(({ row }) => layers.get(row.to)));
     picture.addWallet(wallet.id, layer + 1, links);
   }
   const finish = () => ({
-    ...picture.finish(item.kind === 'ring' ? 'ring' : 'columns'),
+    ...picture.finish(circle ? 'ring' : 'columns'),
     city: item.kind === 'teleport',
   });
   if (!neighbours) return finish();
 
   for (const [id, layer] of layers) {
-    const alone = item.kind === 'ring' || steps.filter(step => step === layer).length === 1;
+    const alone = circle || steps.filter(step => step === layer).length === 1;
     if (alone) {
       picture.addPartners(id, layer, -1, () => CALM_NEAR, () => 'above');
       picture.addPartners(id, layer, +1, () => CALM_NEAR, () => 'below');
@@ -8227,14 +8232,19 @@ class Picture {
   }
 }
 
-/** Шаги внутри дела: по времени каждый следующий получатель встаёт правее отправителя. */
+/**
+ * Шаги внутри дела: по времени каждый следующий получатель встаёт правее отправителя. А кому деньги вернули и кто
+ * потом заплатил туда же ещё раз, остаётся на месте: стрелка к нему пойдёт назад.
+ */
 function caseLayers(rows) {
-  const layers = new Map();
-  for (const row of rows) {
-    if (!layers.has(row.from)) layers.set(row.from, layers.has(row.to) ? layers.get(row.to) - 1 : 0);
-    const next = layers.get(row.from) + 1;
-    if (!layers.has(row.to) || (layers.get(row.to) < next && row.to !== rows[0].from)) layers.set(row.to, next);
-  }
+  const layers = new Map(), paid = new Set(), last = new Map(rows.map((row, i) => [arrow(row.from, row.to), i]));
+  rows.forEach(({ from, to }, i) => {
+    if (!layers.has(from)) layers.set(from, layers.has(to) ? layers.get(to) - 1 : 0);
+    const next = layers.get(from) + 1, back = arrow(to, from);
+    const stays = to === rows[0].from || (paid.has(back) && last.get(back) > i);
+    if (!layers.has(to) || (layers.get(to) < next && !stays)) layers.set(to, next);
+    paid.add(arrow(from, to));
+  });
   return layers;
 }
 
@@ -8247,8 +8257,12 @@ return { caseGraph, groupGraph, walletGraph, accountGraph, caseLayers, arrow };
 const src_graph_curve_js = (() => {
 // Стрелки графа: кривые Безье из четырёх точек. Только числа, без страницы.
 
-/** Кривая от края одного кружка до края другого. center: середина кольца, если граф нарисован кольцом. */
-function connect(a, b, center, nodes) {
+const BESIDE = 44; // на сколько встречная стрелка ниже
+/**
+ * Кривая от края одного кружка до края другого. center: середина кольца, если граф нарисован кольцом.
+ * twin: между этими счетами есть и встречная стрелка
+ */
+function connect(a, b, center, nodes, twin = false) {
   const near = [a, b].find(node => ['above', 'below', 'outer'].includes(node.place));
   if (near) return straight(a, b, near === a ? b : a);
 
@@ -8261,6 +8275,11 @@ function connect(a, b, center, nodes) {
     const half = (b.x - a.x) * 0.45, sag = nodes.some(node => blocks(node, a, b)) ? 104 : 0;
     c0 = { x: a.x + half, y: a.y + sag };
     c1 = { x: b.x - half, y: b.y + sag };
+  } else if (twin && !nodes.some(node => node.x > b.x + 1 && node.x < a.x - 1)) {
+    // деньги вернулись тому, кто платил, и между ними никого нет: ведём стрелку рядом со встречной, чуть ниже
+    const half = (a.x - b.x) * 0.45;
+    c0 = { x: a.x - half, y: a.y + BESIDE };
+    c1 = { x: b.x + half, y: b.y + BESIDE };
   } else {
     // Деньги пошли обратно: обводим стрелку снизу, чтобы она не легла на чужие кружки
     const low = Math.max(...nodes.filter(node => node.x >= b.x - 1 && node.x <= a.x + 1).map(node => node.y)) + 88;
@@ -8329,6 +8348,8 @@ const BELOW = 22; // и на сколько время ниже
 const AIR = 6;                // а от суммы до кружков по бокам не меньше этого
 const SHIFTS = [0, -0.08, 0.08, -0.16, 0.16, -0.23, 0.23]; // места вдоль стрелки, которые пробуем
 const MAX_ID = 12, TAIL = 6; // длинный номер на графе сокращаем до «…345678»
+// какую часть подписи можно закрыть, чтобы она читалась. В густом графе меньше
+const COVERED = { few: 0.1, many: 0.03 };
 const FAN = 3, MANY = 6;      // веер: столько стрелок у одного счёта. Когда их совсем много, пишем только суммы
 
 const shortId = id => (id.length > MAX_ID ? `…${id.slice(-TAIL)}` : id);
@@ -8345,7 +8366,8 @@ function placeLabels(links, nodes, { words, center, width }) {
   const hot = links.filter(link => link.hot.length && !beside.has(link.key)), taken = nodes.flatMap(nodeBoxes);
   const labels = hot.map(link => {
     const [out, into] = ['from', 'to'].map(end => hot.filter(other => other[end] === link[end]).length);
-    const lines = words.get(link.key).slice(0, Math.max(out, into) >= MANY ? 1 : undefined);
+    const crowd = Math.max(out, into) >= MANY || Math.min(out, into) >= FAN; // «каждый платил каждому»
+    const lines = words.get(link.key).slice(0, crowd ? 1 : undefined);
     const spots = spotsFor(link.curve, lines, center, into >= FAN ? 0.3 : out >= FAN ? 0.7 : 0);
     return { key: link.key, lines, trail: pointsOn(link.curve), spots, best: null };
   });
@@ -8362,7 +8384,23 @@ function placeLabels(links, nodes, { words, center, width }) {
       label.best = label.spots.map(spot => [cost(spot), spot]).sort((a, b) => a[0] - b[0])[0][1];
     }
   }
-  return new Map([...beside, ...labels.map(({ key, lines, best }) => [key, { ...best, lines }])]);
+  const amount = new Map(hot.map(({ key, hot: rows }) => [key, total(rows)]));
+  const shown = readable(labels.sort((a, b) => amount.get(b.key) - amount.get(a.key)), taken);
+  return new Map([...beside, ...shown.map(({ key, lines, best }) => [key, { ...best, lines }])]);
+}
+
+/**
+ * Когда стрелок много, подписи ложатся друг на друга, и не прочитать ни одной. Тогда оставляем крупные суммы, а
+ * остальные видны, если навести на стрелку, и в таблице под графом.
+ */
+function readable(labels, taken) {
+  const shown = [], most = labels.length > MANY ? COVERED.many : COVERED.few;
+  for (const label of labels) {
+    const { best } = label, area = (best.right - best.left) * (best.bottom - best.top);
+    const covered = Math.max(0, ...[...taken, ...shown.map(other => other.best)].map(box => overlap(best, box)));
+    if (covered <= area * most) shown.push(label);
+  }
+  return shown;
 }
 
 /** Если номер счёта стоит сбоку от кружка, сумму пишем под ним, а стрелка остаётся чистой. */
@@ -8626,6 +8664,7 @@ const src_graph_layout_js = (() => {
 const { SIDE, SIZE, clamp, columns } = src_graph_columns_js;
 const { connect, pointsOn } = src_graph_curve_js;
 const { labelWords, placeLabels } = src_graph_labels_js;
+const { arrow } = src_graph_picture_js;
 
 // от крайних кружков и стрелок до края. bare: если рядом с ними нет подписи
 const EDGE = { top: 29, bottom: 47, bare: 14 };
@@ -8638,9 +8677,10 @@ function layout(picture, width, { least = HEIGHT.least, most = HEIGHT.most } = {
     ? ring(picture, width, most)
     : columns(picture, width, { words, most });
   const byId = new Map(spots.map(node => [node.id, node]));
+  const keys = new Set(picture.links.map(({ key }) => key));
   const curves = picture.links.map(link => connect(byId.get(link.from), byId.get(link.to),
     link.hot.length && center ? { ...center, y: 0 } : null,
-    spots));
+    spots, keys.has(arrow(link.to, link.from))));
   // стрелка в обход чужих счетов выходит за крайние кружки
   const bends = curves.flatMap(curve => pointsOn(curve).map(point => point.y));
   // у кольца суммы стоят снаружи, за стрелками
@@ -8834,7 +8874,7 @@ function drawLink(link, { step, number, onPick, selected }) {
     label && el('title', null, label),
     el('path.wide', { d }),
     el('path.line', { d, 'marker-end': link.plain ? null : marker, 'marker-start': link.both ? marker : null }),
-    hot && onPick && pawPrints(link.curve), hot && drawLabel(link.label));
+    hot && onPick && pawPrints(link.curve), link.label && drawLabel(link.label));
 }
 
 function linkTitle(link, step) {

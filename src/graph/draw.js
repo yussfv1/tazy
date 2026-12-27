@@ -109,7 +109,7 @@ function drawLink(link, { step, number, onPick, selected }) {
     label && el('title', null, label),
     el('path.wide', { d }),
     el('path.line', { d, 'marker-end': link.plain ? null : marker, 'marker-start': link.both ? marker : null }),
-    hot && onPick && pawPrints(link.curve), hot && drawLabel(link.label));
+    hot && onPick && pawPrints(link.curve), link.label && drawLabel(link.label));
 }
 
 function linkTitle(link, step) {

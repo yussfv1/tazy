@@ -1,7 +1,11 @@
 // Стрелки графа: кривые Безье из четырёх точек. Только числа, без страницы.
 
-/** Кривая от края одного кружка до края другого. center: середина кольца, если граф нарисован кольцом. */
-export function connect(a, b, center, nodes) {
+const BESIDE = 44; // на сколько встречная стрелка ниже
+/**
+ * Кривая от края одного кружка до края другого. center: середина кольца, если граф нарисован кольцом.
+ * twin: между этими счетами есть и встречная стрелка
+ */
+export function connect(a, b, center, nodes, twin = false) {
   const near = [a, b].find(node => ['above', 'below', 'outer'].includes(node.place));
   if (near) return straight(a, b, near === a ? b : a);
 
@@ -14,6 +18,11 @@ export function connect(a, b, center, nodes) {
     const half = (b.x - a.x) * 0.45, sag = nodes.some(node => blocks(node, a, b)) ? 104 : 0;
     c0 = { x: a.x + half, y: a.y + sag };
     c1 = { x: b.x - half, y: b.y + sag };
+  } else if (twin && !nodes.some(node => node.x > b.x + 1 && node.x < a.x - 1)) {
+    // деньги вернулись тому, кто платил, и между ними никого нет: ведём стрелку рядом со встречной, чуть ниже
+    const half = (a.x - b.x) * 0.45;
+    c0 = { x: a.x - half, y: a.y + BESIDE };
+    c1 = { x: b.x + half, y: b.y + BESIDE };
   } else {
     // Деньги пошли обратно: обводим стрелку снизу, чтобы она не легла на чужие кружки
     const low = Math.max(...nodes.filter(node => node.x >= b.x - 1 && node.x <= a.x + 1).map(node => node.y)) + 88;

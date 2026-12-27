@@ -243,7 +243,8 @@ test('счёт, на который за два дня пришло 20 000 пл�
     const began = performance.now();
     study(rows);
     const spent = performance.now() - began;
-    assert.ok(spent < 1500, `разбор занял ${Math.round(spent)} мс`);
+    // обычно меньше секунды, но на GitHub машина слабее. Если разбор снова пойдёт по кругу, это будут минуты
+    assert.ok(spent < 5000, `разбор занял ${Math.round(spent)} мс`);
   }
 });
 

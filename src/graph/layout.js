@@ -3,6 +3,7 @@
 import { SIDE, SIZE, clamp, columns } from './columns.js';
 import { connect, pointsOn } from './curve.js';
 import { labelWords, placeLabels } from './labels.js';
+import { arrow } from './picture.js';
 
 // от крайних кружков и стрелок до края. bare: если рядом с ними нет подписи
 const EDGE = { top: 29, bottom: 47, bare: 14 };
@@ -15,9 +16,10 @@ export function layout(picture, width, { least = HEIGHT.least, most = HEIGHT.mos
     ? ring(picture, width, most)
     : columns(picture, width, { words, most });
   const byId = new Map(spots.map(node => [node.id, node]));
+  const keys = new Set(picture.links.map(({ key }) => key));
   const curves = picture.links.map(link => connect(byId.get(link.from), byId.get(link.to),
     link.hot.length && center ? { ...center, y: 0 } : null,
-    spots));
+    spots, keys.has(arrow(link.to, link.from))));
   // стрелка в обход чужих счетов выходит за крайние кружки
   const bends = curves.flatMap(curve => pointsOn(curve).map(point => point.y));
   // у кольца суммы стоят снаружи, за стрелками

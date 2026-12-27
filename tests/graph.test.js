@@ -7,6 +7,8 @@ import { analyze } from '../src/core/analyze.js';
 import { accountGraph, caseGraph } from '../src/graph/picture.js';
 import { layout } from '../src/graph/layout.js';
 import { nodeBoxes } from '../src/graph/labels.js';
+import { pointAt } from '../src/graph/curve.js';
+import { pay, study } from './help.js';
 
 const { rows } = readTransactions(readFileSync(new URL('../data/transactions.csv', import.meta.url), 'utf8'));
 const result = analyze(rows);
@@ -78,4 +80,36 @@ test('цепочка идёт слева направо', () => {
   const chain = result.cases.find(item => item.kind === 'chain'), scene = layout(caseGraph(result, chain), 880);
   const x = id => scene.nodes.find(node => node.id === id).x;
   for (const row of chain.rows) assert.ok(x(row.from) < x(row.to));
+});
+
+test('когда стрелок много, подписи не ложатся друг на друга', () => {
+  const payers = ['А', 'Б', 'В', 'Г', 'Д', 'Е'], shops = ['1', '2', '3', '4', '5'];
+  const rows = payers.flatMap((from, i) => shops.map((to, j) =>
+    pay(`2026-11-10 07:${10 + i * 6 + j}`, from, `получатель ${to}`, 150_000 + i * 9000 + j * 21_000)));
+  const own = study(rows), { links } = layout(caseGraph(own, own.cases[0]), 770);
+  const labels = links.map(link => link.label).filter(Boolean);
+  const area = box => (box.right - box.left) * (box.bottom - box.top);
+  assert.ok(labels.length >= 10 && labels.length < links.length, 'часть подписей убрана');
+  for (const [i, a] of labels.entries()) for (const b of labels.slice(i + 1)) {
+    const wide = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+    const high = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    assert.ok(
+      wide <= 0 || high <= 0 || wide * high <= Math.max(area(a), area(b)) * 0.1,
+      `${a.lines[0]} и ${b.lines[0]}`);
+  }
+});
+
+test('кому платили проценты, те стоят рядом с остальными вкладчиками, а деньги к ним идут встречной стрелкой', () => {
+  const rows = ['Асан', 'Дина', 'Ерлан', 'Жанна'].flatMap((id, i) => [
+    pay(`2026-11-02 1${i}:00`, id, 'Фонд', 100_000 + i * 10_000),
+    pay(`2026-11-08 1${i}:00`, 'Фонд', id, 20_000 + i * 2000),
+    pay(`2026-11-14 1${i}:00`, 'Фонд', id, 20_000 + i * 2000),
+    pay(`2026-11-16 1${i}:00`, id, 'Фонд', 300_000 + i * 30_000),
+  ]);
+  const own = study(rows), { nodes, links } = layout(caseGraph(own, own.cases[0]), 770);
+  assert.equal(own.cases[0].kind, 'pyramid');
+  assert.equal(new Set(nodes.map(node => node.x)).size, 2, 'два столбца: люди и счёт');
+  const back = links.find(({ from, to }) => from === 'Фонд' && to === 'Ерлан');
+  const there = links.find(({ from, to }) => from === 'Ерлан' && to === 'Фонд');
+  assert.ok(pointAt(back.curve, 0.5).y > pointAt(there.curve, 0.5).y, 'встречная идёт чуть ниже');
 });

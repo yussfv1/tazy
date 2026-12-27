@@ -22,7 +22,7 @@ export const NOSE = {
   burst: { count: 4, period: 10 * MINUTE, weight: 45 },
   // Телепорт: картой одного счёта платят в двух городах, а на дорогу времени не было. flight: км/ч в самолёте, airport: дорога до него и посадка.
   // Вес меньше 70, чтобы город не был единственной причиной высокого риска
-  teleport: { flight: 800, airport: HOUR, weight: 65, firstWeight: 35 },
+  teleport: { flight: 800, airport: HOUR, weight: 65, firstWeight: 35, limit: 69 },
   // Сумма намного выше обычной для счёта. noHistory: во сколько раз выше заметных сумм файла, если у счёта ещё нет своих
   amount: {
     minAmount: 100_000, ratio: 12, noHistory: 8, weight: 72, someRatio: 5, someMin: 40_000, someWeight: 40, shopWeight: 35,
@@ -52,7 +52,7 @@ export const ALIBI_LIMIT = 35;
 /** Вес роли в деле, по нему считаем риск счёта. Город сам по себе счёт опасным не делает, поэтому у card меньше 70. */
 export const ROLE_WEIGHT = {
   transit: 85, collector: 85, ring: 80, splitter: 78, target: 78, end: 75, burst: 74, card: 66,
-  start: 55, spike: 55, payer: 45, receiver: 45,
+  start: 55, spike: 55, odd: 55, payer: 45, receiver: 45,
 };
 
 /** Возможного пострадавшего и простого получателя держим на среднем уровне. */

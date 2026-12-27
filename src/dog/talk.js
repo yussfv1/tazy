@@ -1,6 +1,6 @@
 // Что говорит пёс. Здесь только слова и числа из разбора: про окошко и рисунок этот файл не знает.
 // Фраза это список кусков: { strong } главное, { wide } подробность, её видно только в большом окошке.
-import { clock, money, number, people, plural, took, transfers } from '../core/words.js';
+import { clock, money, number, people, plural, share, took, transfers } from '../core/words.js';
 import { distinct, total } from '../core/ledger.js';
 
 export const bills = count => plural(count, 'счёт', 'счёта', 'счетов');
@@ -19,7 +19,7 @@ const SHORT = {
     const out = total(rows.filter(row => row.from === hub));
     return [
       { strong: `${people(distinct(rows.filter(row => row.to === hub), 'from'))} прислали ${money(amount)}` },
-      out ? `, и ${Math.round(out / amount * 100)}% уже ушло дальше.` : ' на один счёт.',
+      out ? `, и ${share(out, amount)} уже ушло дальше.` : ' на один счёт.',
     ];
   },
   split: ({ amount, rows }) => {
@@ -46,7 +46,7 @@ export function alarmText({ item, trail, next }) {
   if (SHORT[item.kind]) return SHORT[item.kind](item);
   const first = trail[0], last = trail.at(-1), passed = trail.length - 1;
   if (!passed) {
-    return [{ strong: `${first.from} отправил ${money(first.amount)}` }, '. Раньше он таких сумм не отправлял.',
+    return [{ strong: `${first.from} отправил ${money(first.amount)}` }, `. ${item.odd ?? 'Это часть суммы, которую разделили по дороге.'}`,
       next && { wide: ` Если это обман, дальше их отправят около ${clock(next.time)}.` }].filter(Boolean);
   }
   if (last.channel === 'atm') {
@@ -58,7 +58,7 @@ export function alarmText({ item, trail, next }) {
   }
   if (passed === 1) {
     return [
-      { strong: `Через ${span(trail)} ${Math.round(last.amount / first.amount * 100)}% ушли дальше` },
+      { strong: `Через ${span(trail)} ${share(last.amount, first.amount)} ушло дальше` },
       { wide: `, на счёт ${last.to}` }, '. Деньги не задержались.',
     ];
   }

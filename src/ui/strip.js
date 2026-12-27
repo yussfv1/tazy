@@ -1,7 +1,7 @@
 // Объяснение под графом в три столбца: почему такая оценка, где деньги и что сделать.
 import { adviceFor, adviceForRow } from '../core/explain.js';
 import { total } from '../core/ledger.js';
-import { ALIBI_LIMIT, VICTIM_LIMIT } from '../core/nose.js';
+import { ALIBI_LIMIT, NOSE, VICTIM_LIMIT } from '../core/nose.js';
 import { after, age, channelName, dayAndClock, money, number, plural, took, transfers } from '../core/words.js';
 import { aboutWallet, boughtBy, trace } from '../crypto/words.js';
 import { openAccountReport } from '../report/open.js';
@@ -56,7 +56,8 @@ const STRIPS = {
   row: row => {
     const other = row.cases.filter(({ number: id }) => !(app.focus.type === 'case' && app.focus.id === id)), advice = adviceForRow(row);
     return [
-      [`Почему ${row.risk.score}`, 'why', reasons(row.risk), row.risk.alibi && el('p.hint', null, `Нашлось обычное объяснение, поэтому не выше ${ALIBI_LIMIT}.`), el('p.hint', null, how())],
+      [`Почему ${row.risk.score}`, 'why', reasons(row.risk), row.risk.alibi && el('p.hint', null, `Нашлось обычное объяснение, поэтому не выше ${ALIBI_LIMIT}.`),
+        row.risk.placeOnly && el('p.hint', null, `Одного города для высокого риска мало, поэтому не выше ${NOSE.teleport.limit}.`), el('p.hint', null, how())],
       ['Перевод', 'money', el('p.big', null, money(row.amount)), el('p', null, onGraph('account', row.from), ' → ', onGraph('account', row.to)),
         el('p.hint', null, [channelName(row.channel), row.city, row.age !== null && `счёту отправителя ${age(row.age)}`].filter(Boolean).join(', ')), purses([row])],
       ['Что сделать', 'todo', el('p', null, advice ? withLinks(sentence(advice), [row.from, row.to]) : 'Ничего: перевод выглядит обычно.'), actions('row', row.id),

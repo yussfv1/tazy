@@ -44,7 +44,7 @@ export class Duty {
   distrust(ids) { for (const id of ids) this.trusted.delete(id); }
 }
 
-const MOVING = new Set(['chain', 'amount']); // схемы, где деньги идут дальше и за ними можно успеть
+const MOVING = new Set(['chain', 'amount', 'mixed']); // схемы, где деньги идут дальше и за ними можно успеть
 
 /**
  * Давний счёт днём отправил с сайта крупную сумму, а сравнить её не с чем. Чаще всего так начинается зарплата, поэтому пёс ждёт следующих переводов.

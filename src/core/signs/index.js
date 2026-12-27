@@ -13,4 +13,6 @@ export const SIGNS = [ring, chain, collector, night, split, teleport, amount, sm
 
 /** Всё, что умеют находить признаки: название, вес, описание и наш ли это признак. */
 export const FINDS = SIGNS.flatMap(sign => sign.finds);
-export const nameOf = id => FINDS.find(item => item.id === id)?.name ?? id;
+/** Дело, где ни один признак сам не дотянул до высокого риска, а вместе они дотянули. */
+const MIXED = { id: 'mixed', name: 'Много странностей' };
+export const nameOf = id => [...FINDS, MIXED].find(item => item.id === id)?.name ?? id;

@@ -1,5 +1,5 @@
 // Дела: каждую найденную схему превращаем в понятную карточку с заголовком, историей и советом.
-import { clock, day, duration, gap, money, number, people, plural, took, transfers } from './words.js';
+import { clock, day, duration, gap, money, number, people, plural, share, took, transfers } from './words.js';
 import { distinct, highest, total } from './ledger.js';
 import { moneyNow } from './money-now.js';
 import { NOSE } from './nose.js';
@@ -7,7 +7,7 @@ import { NOSE } from './nose.js';
 export function describeCases(found, book) {
   const cases = found.map(item => {
     const { rows } = item, accounts = [...new Set(rows.flatMap(row => [row.from, row.to]))];
-    const card = TEXT[item.kind](item, rows, accounts), score = highest(rows, row => row.risk.score);
+    const card = TEXT[item.kind](item, rows, book), score = highest(rows, row => row.risk.score);
     return {
       ...item, ...card, accounts, score, now: moneyNow(rows, book),
       name: `${card.title}, ${day(rows[0].time)}`,
@@ -27,6 +27,8 @@ const span = rows => took(rows[0].time, rows.at(-1).time);
 const middlemen = rows => distinct(rows.filter(row => rows.some(item => item.from === row.to)), 'to');
 
 function longestStop({ next }, rows) {
+  const stuck = rows.find(row => !next[row.id].length && row !== rows.at(-1));
+  if (stuck) return `Часть денег осталась на счёте ${stuck.to}.`;
   const times = new Map(rows.map(row => [row.id, row.time]));
   const longest = highest(rows, row => Math.max(0, ...next[row.id].map(id => gap(row.time, times.get(id)))));
   return longest > NOSE.chain.pairWait ? `Дольше всего они пролежали на одном счёте ${duration(longest)}.` : 'Нигде деньги не задержались.';
@@ -58,11 +60,11 @@ const TEXT = {
     for (const row of rows) counts.set(row.to, (counts.get(row.to) ?? 0) + 1);
     const hub = [...counts].sort((a, b) => b[1] - a[1])[0][0];
     const income = rows.filter(row => row.to === hub), out = rows.filter(row => row.from === hub);
-    const payers = people(distinct(income, 'from')), share = Math.round(total(out) / total(income) * 100);
+    const payers = people(distinct(income, 'from'));
     return {
       title: `Сборщик: ${payers}`,
       story: `На счёт ${hub} за ${span(income)} прислали деньги ${payers}, всего ${money(total(income))}. `
-        + `Потом ${share}% ушло дальше.${cashOut(rows)}`,
+        + `Потом ${share(total(out), total(income))} ушло дальше.${cashOut(rows)}`,
       ask: `Спросите тех, кто платил на ${hub}, за что они платили`,
       amount: total(income), hub,
     };
@@ -88,9 +90,14 @@ const TEXT = {
     ask: `Спросите владельца ${rows[0].from}, где он был ${day(rows[0].time)} и у него ли карта`,
     amount: rows[1].amount,
   }),
-  amount: (item, [row]) => ({
-    title: 'Необычно крупный перевод',
-    story: `Со счёта ${row.from} ушло ${money(row.amount)}. Раньше он таких сумм не отправлял.`,
-    ask: askOwner(row),
+  amount: (item, [row], book) => {
+    const { out } = book.get(row.from), before = out.slice(0, out.indexOf(row));
+    const odd = highest(before, item => item.amount) < row.amount ? 'Раньше он таких сумм не отправлял.' : 'Обычно он отправляет намного меньше.';
+    return { title: 'Необычно крупный перевод', story: `Со счёта ${row.from} ушло ${money(row.amount)}. ${odd}`, odd, ask: askOwner(row) };
+  },
+  mixed: (item, [row]) => ({
+    title: 'Много странностей сразу',
+    story: `Со счёта ${row.from} на счёт ${row.to} ушло ${money(row.amount)}. Каждая странность здесь небольшая, но их несколько.`,
+    odd: 'Здесь сразу несколько странностей.', ask: askOwner(row),
   }),
 };

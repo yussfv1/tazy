@@ -12,7 +12,7 @@ export class Report {
 
   /** Открыть дело: несколько операций одной схемы. */
   open(kind, rows, extra = {}) {
-    const ordered = [...rows].sort((a, b) => a.time - b.time || (a.id < b.id ? -1 : 1));
+    const ordered = [...rows].sort((a, b) => a.time - b.time); // в одну минуту остаётся порядок, в котором шли деньги
     ordered.forEach(row => this.taken.add(row.id));
     const item = { kind, rows: ordered, ...extra };
     this.cases.push(item);

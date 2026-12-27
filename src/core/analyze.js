@@ -6,6 +6,7 @@ import { Report } from './report.js';
 import { SIGNS } from './signs/index.js';
 import { combine, levelOf, topReasons, SUSPICIOUS } from './score.js';
 import { calmReasons } from './calm.js';
+import { NOSE } from './nose.js';
 import { describeCases } from './cases.js';
 import { scoreAccounts } from './roles.js';
 import { findGroups } from './groups.js';
@@ -25,17 +26,24 @@ export function analyze(rows) {
     met.add(pair);
   }
 
+  // Ни один признак дела не открыл, а вместе они дотянули до высокого риска
+  for (const row of rows) if (row.risk.score >= SUSPICIOUS && !report.isTaken(row)) report.open('mixed', [row]);
+
   const cases = describeCases(report.cases, book);
   scoreAccounts(book, cases);
   return { rows, accounts: book.accounts, cases, groups: findGroups(cases), summary: summarize(rows, book, cases) };
 }
 
+// Город, возраст счёта, банкомат и новый получатель: одного этого для высокого риска мало
+const PLACE = new Set(['teleport', 'new', 'cash', 'first']);
+
 function judge(row, book, notes, alibi, met) {
-  const score = combine(notes, Boolean(alibi));
+  const full = combine(notes, Boolean(alibi)), { limit } = NOSE.teleport;
+  const placeOnly = full > limit && notes.every(({ sign }) => PLACE.has(sign)), score = placeOnly ? limit : full;
   const reasons = alibi
     ? [{ sign: 'alibi', weight: 0, text: alibi.text }, ...topReasons(notes)].slice(0, 3)
     : notes.length ? topReasons(notes) : calmReasons(row, book, met);
-  return { score, level: levelOf(score), reasons, alibi: alibi?.kind ?? null };
+  return { score, level: levelOf(score), reasons, alibi: alibi?.kind ?? null, placeOnly };
 }
 
 function summarize(rows, book, cases) {

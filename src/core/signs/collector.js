@@ -1,6 +1,6 @@
 // Сборщик: много разных людей прислали деньги на один счёт, и почти всё сразу ушло дальше.
-import { HOUR, duration, gap, people } from '../words.js';
-import { eachWindow, distinct, range, sums, total } from '../ledger.js';
+import { people, share, took } from '../words.js';
+import { between, eachWindow, distinct, fitting, sums, total } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
 export default {
@@ -44,22 +44,15 @@ function quietNotes(account, free, report) {
   });
 }
 
-/** Какими переводами собранное ушло дальше. null, если деньги остались или ушло намного больше, чем собрали. */
+/** Какими переводами собранное ушло дальше. null, если деньги остались на счёте. */
 function whereItWent({ out }, last, sum, free) {
-  const { drain, share } = NOSE.collector, [from, to] = range(out, last, last + drain), gone = [];
-  let left = sum * 1.05;
-  for (let i = from; i < to; i++) {
-    if (out[i].amount < sum * 0.2 || !free(out[i])) continue;
-    left -= out[i].amount;
-    if (left < 0) return null;
-    gone.push(out[i]);
-  }
-  return total(gone) >= sum * share ? gone : null;
+  const large = between(out, last - 1, last + NOSE.collector.drain).filter(row => row.amount >= sum * 0.2 && free(row));
+  const gone = fitting(large, sum * 1.05);
+  return total(gone) >= sum * NOSE.collector.share ? gone : null;
 }
 
 function openCase(batch, out, report) {
-  const percent = Math.round(total(out) / total(batch) * 100), time = Math.max(HOUR, gap(batch[0].time, batch.at(-1).time));
-  const text = `Деньги прислали ${people(distinct(batch, 'from'))} за ${duration(time)}, потом ${percent}% ушло дальше`;
+  const text = `Деньги прислали ${people(distinct(batch, 'from'))} за ${took(batch[0].time, batch.at(-1).time)}, потом ${share(total(out), total(batch))} ушло дальше`;
   report.open('collector', [...batch, ...out]);
   for (const row of [...batch, ...out]) report.note(row, 'collector', NOSE.collector.weight, text);
 }

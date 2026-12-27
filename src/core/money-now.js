@@ -15,11 +15,12 @@ export function moneyNow(rows, book) {
   const ring = last.to === rows[0].from; // деньги обошли круг и вернулись
   const stopped = id => (ring ? id === last.to : !senders.has(id)) && !book.get(id).shop;
   const ends = [...new Set(rows.map(row => row.to))].filter(stopped).map(id => {
-    const came = rows.filter(row => row.to === id);
-    return { id, got: total(came), spent: total(between(book.get(id).out, came.at(-1).time, Infinity)) };
+    const came = rows.filter(row => row.to === id), cashed = came.filter(row => row.channel === 'atm');
+    const sent = between(book.get(id).out, came[0].time - 1, Infinity).filter(row => !rows.includes(row));
+    return { id, got: total(came), cashed: total(cashed), spent: total(cashed) + total(sent) };
   });
   if (!ends.length) return NOTHING;
-  if (last.channel === 'atm') return cash(last);
+  if (ends.length === 1 && ends[0].cashed === ends[0].got) return cash({ amount: ends[0].got, time: last.time });
   const left = ends.reduce((sum, { got, spent }) => sum + Math.max(0, got - spent), 0);
   return { ...(ends.length > 1 ? several(ends, left) : single(ends[0])), left, sum: left || null };
 }

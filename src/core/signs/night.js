@@ -1,6 +1,6 @@
 // Серии: много переводов разным людям за несколько минут. Ночью это особенно похоже на взломанный счёт.
 import { clock, money, took, transfers } from '../words.js';
-import { eachWindow, hour, total } from '../ledger.js';
+import { eachWindow, hour, sums, total } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
 export const isNight = time => hour(time) >= NOSE.night.from || hour(time) < NOSE.night.to;
@@ -18,8 +18,8 @@ export default {
     const free = row => !alibi.has(row.id) && !report.isTaken(row) && !book.get(row.to).shop;
     for (const account of book.accounts.values()) {
       const out = account.out.filter(free);
-      nightSeries(out.filter(row => isNight(row.time)), report);
-      daySeries(out.filter(row => !isNight(row.time)), report);
+      nightSeries(out, report);
+      daySeries(out.filter(row => !isNight(row.time) && free(row)), report);
       for (const row of account.out) {
         if (!isNight(row.time) || report.isTaken(row) || report.has(row, 'night')) continue;
         report.note(row, 'night', NOSE.night.singleWeight, `Перевод ночью, в ${clock(row.time)}`);
@@ -29,9 +29,9 @@ export default {
 };
 
 function nightSeries(rows, report) {
-  const { count, period, pause, minTotal, weight } = NOSE.night;
+  const { count, period, pause, minTotal, weight } = NOSE.night, nights = sums(rows.map(row => ({ amount: Number(isNight(row.time)) })));
   eachWindow(rows, period, ['to'], (start, end, receivers) => {
-    if (receivers < count) return;
+    if (receivers < count || nights(start, end) * 2 < end - start) return; // серия могла начаться ночью, а закончиться утром
     // Серия длиннее часа: добираем хвост, пока паузы между переводами короткие
     while (end < rows.length && rows[end].time - rows[end - 1].time <= pause) end++;
     const batch = rows.slice(start, end), large = total(batch) >= minTotal;

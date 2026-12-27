@@ -39,7 +39,7 @@ function closeRing(book, path, free) {
   if (path.length >= maxSteps || book.get(last.to).hub) return null;
 
   const visited = new Set(path.slice(1).map(row => row.from));
-  for (const next of between(book.get(last.to).out, last.time, first.time + period)) {
+  for (const next of between(book.get(last.to).out, last.time - 1, first.time + period)) {
     if (next.amount > last.amount || next.amount < last.amount * share || visited.has(next.to) || !free(next)) continue;
     const ring = closeRing(book, [...path, next], free);
     if (ring) return ring;

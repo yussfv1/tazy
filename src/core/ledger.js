@@ -53,7 +53,10 @@ export function usualAmount(account, row) {
   return others % 2 ? at(middle) : (at(middle - 1) + at(middle)) / 2;
 }
 
-/** Строки списка со временем в промежутке (after, until]. Список уже отсортирован по времени. */
+/**
+ * Строки списка со временем в промежутке (after, until]. Список уже отсортирован по времени.
+ * Чтобы взять и саму минуту after, передают after - 1: время в файле бывает без секунд, и что было раньше, оно не говорит.
+ */
 export const between = (list, after, until) => list.slice(...range(list, after, until));
 
 /** То же самое, но только номера: первая строка и та, что после последней. */
@@ -93,6 +96,23 @@ export function eachWindow(list, period, keys, visit) {
     }
     end = Math.max(end, start);
   }
+}
+
+/** Первые переводы подряд, которые помещаются в эту сумму. Дальше со счёта уходят уже другие деньги. */
+export function fitting(rows, sum) {
+  let left = sum;
+  const extra = rows.findIndex(row => { left -= row.amount; return left < 0; });
+  return extra < 0 ? rows : rows.slice(0, extra);
+}
+
+/** Раскладываем список по ключу. Своя, потому что Map.groupBy есть не во всех браузерах. */
+export function groupBy(list, key) {
+  const groups = new Map();
+  for (const item of list) {
+    if (!groups.has(key(item))) groups.set(key(item), []);
+    groups.get(key(item)).push(item);
+  }
+  return groups;
 }
 
 /** Быстрая сумма любого куска списка: sums(list)(from, to). */

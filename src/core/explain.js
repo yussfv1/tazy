@@ -26,7 +26,7 @@ export function explainAccount(account) {
 function questionsFor({ id, shop, notes }) {
   if (shop || !notes.length) return [];
   const main = notes.find(({ role }) => HACKED.has(role)) ?? notes[0], next = notes.find(note => note.role !== main.role);
-  const ask = ({ role, item }) => QUESTIONS[role](ownRows(id, item), { hub: id });
+  const ask = ({ role, item }) => { const rows = ownRows(id, item); return QUESTIONS[role](rows, { came: rows.filter(row => row.to === id), sent: rows.filter(row => row.from === id) }); };
   return [...new Set([...ask(main), ...(next ? ask(next).slice(0, 1) : [])])];
 }
 
@@ -87,11 +87,12 @@ const ALIBIS = {
 // Вопросы спокойные и без обвинений: человек может оказаться пострадавшим
 const sum = rows => money(total(rows)), when = row => dayAndClock(row.time);
 const FROM_WHOM = ['Кто попросил вас это сделать?', 'Пользуется ли вашей картой или приложением кто-то ещё?'];
-const RECEIVED = rows => [
-  `Вам пришло ${money(rows[0].amount)} ${when(rows[0])}. От кого и за что?`,
-  ...(rows.length > 1 ? ['Почему деньги сразу ушли дальше и кому?'] : []),
+const RECEIVED = (rows, { came, sent }) => [
+  `Вам пришло ${came.length > 1 ? `${transfers(came.length)}, вместе ${sum(came)}` : `${sum(came)} ${when(came[0])}`}. От кого и за что?`,
+  ...(sent.length ? ['Почему деньги сразу ушли дальше и кому?'] : []),
   FROM_WHOM[1],
 ];
+const BIG = ([row]) => [...OWN_HANDS(row), 'За что вы платили и знаете ли вы получателя лично?', 'Перед переводом вам кто-нибудь звонил?'];
 const OWN_HANDS = row => [`Это вы отправили ${money(row.amount)} ${when(row)}?`];
 
 const QUESTIONS = {
@@ -100,15 +101,16 @@ const QUESTIONS = {
     'Перед переводом вам кто-нибудь звонил, например «из банка» или «из полиции»?',
     'Что вам обещали за перевод или чем пугали?',
   ],
-  spike: ([row]) => [...OWN_HANDS(row), 'За что вы платили и знаете ли вы получателя лично?', 'Перед переводом вам кто-нибудь звонил?'],
+  spike: BIG,
+  odd: BIG,
   transit: RECEIVED,
-  end: rows => (rows[0].channel === 'atm' ? [
+  end: (rows, own) => (rows[0].channel === 'atm' ? [
     `${money(rows[0].amount)} прошли через банкомат ${when(rows[0])}. Это вы их сняли?`,
     'Кому вы отдали эти деньги и кто вас об этом попросил?', FROM_WHOM[1],
-  ] : RECEIVED(rows)),
+  ] : RECEIVED(rows, own)),
   receiver: RECEIVED,
-  collector: (rows, { hub }) => [
-    `${day(rows[0].time)} вам прислали деньги ${people(distinct(rows.filter(row => row.to === hub), 'from'))}. За что они платили?`,
+  collector: (rows, { came }) => [
+    `${day(came[0].time)} вам прислали деньги ${people(distinct(came, 'from'))}. За что они платили?`,
     'Почему почти вся сумма сразу ушла дальше?', FROM_WHOM[1],
   ],
   payer: ([row]) => [
@@ -116,13 +118,13 @@ const QUESTIONS = {
     'Где вы нашли этот номер счёта: в объявлении, в чате, вам его прислали?',
     'Получили ли вы то, за что заплатили?',
   ],
-  ring: rows => [
-    `Кому и за что вы отправили ${money(rows[0].amount)} ${when(rows[0])}?`,
+  ring: (rows, { sent: [row] }) => [
+    `Кому и за что вы отправили ${money(row.amount)} ${when(row)}?`,
     'Знаете ли вы, что эти деньги прошли по кругу и вернулись?',
     FROM_WHOM[0],
   ],
   splitter: rows => [`Почему ${sum(rows)} отправили частями, а не одним переводом?`, FROM_WHOM[0]],
-  target: rows => [`Вам пришло ${transfers(rows.length)} подряд, вместе ${sum(rows)}. От кого и за что?`, FROM_WHOM[1]],
+  target: RECEIVED,
   burst: rows => [`Ночью ${day(rows[0].time)} с вашего счёта ушло ${sum(rows)}. Это были вы?`, 'Карта и телефон сейчас у вас?', 'Говорили ли вы кому-нибудь код из СМС?'],
   card: rows => [`Карта сейчас у вас? Где вы были ${day(rows[0].time)}?`, 'Говорили ли вы кому-нибудь номер карты или код из СМС?'],
 };

@@ -1,6 +1,6 @@
 // Риск счёта. Он зависит от роли в деле: тот, кто первым отправил деньги, скорее всего пострадавший,
 // а не мошенник. Поэтому у начала следа риск средний и совет «спросить владельца», а не высокий.
-import { after, clock, gap, lowerFirst, money, people, took, transfers } from './words.js';
+import { after, clock, gap, lowerFirst, money, people, share, took, transfers } from './words.js';
 import { distinct, total } from './ledger.js';
 import { QUIET, ROLE_WEIGHT, VICTIM_LIMIT } from './nose.js';
 import { combine, levelOf, mainReason, topReasons } from './score.js';
@@ -8,16 +8,16 @@ import { combine, levelOf, mainReason, topReasons } from './score.js';
 const ROLES = {
   start: 'начало следа', transit: 'посредник', end: 'конец следа', collector: 'сборщик', payer: 'платил сборщику',
   ring: 'участник кольца', splitter: 'дробит сумму', target: 'получатель', burst: 'ночная серия',
-  receiver: 'получатель', card: 'карта в двух городах', spike: 'крупный перевод', shop: 'магазин', plain: 'обычный счёт',
+  receiver: 'получатель', card: 'карта в двух городах', spike: 'крупный перевод', odd: 'странный перевод', shop: 'магазин', plain: 'обычный счёт',
 };
 
 // Эти люди скорее сами пострадали: им звонят, а не подозревают
-const VICTIMS = new Set(['start', 'payer', 'spike', 'receiver']);
+const VICTIMS = new Set(['start', 'payer', 'spike', 'odd', 'receiver']);
 
 export function scoreAccounts(book, cases) {
   const notes = new Map(), casesOf = new Map();
   for (const item of cases) {
-    item.roles = {}; // кем был счёт именно в этом деле
+    item.roles = Object.create(null); // кем был счёт именно в этом деле
     item.suspects = new Set(); // кто двигал чужие деньги: по ним дела связываются в группы
     BY_KIND[item.kind]?.(item, (id, role, text) => {
       if (!notes.has(id)) notes.set(id, []);
@@ -70,6 +70,10 @@ const BY_KIND = {
     note(row.from, 'spike', `Отправил необычно крупную для себя сумму: ${money(row.amount)}`);
     note(row.to, 'receiver', `Получил ${money(row.amount)}, а для отправителя это необычно много`);
   },
+  mixed({ rows: [row] }, note) {
+    note(row.from, 'odd', `Отправил ${money(row.amount)}, и в этом переводе сразу несколько странностей`);
+    note(row.to, 'receiver', `Получил ${money(row.amount)}, и в этом переводе сразу несколько странностей`);
+  },
 };
 
 /** Цепочка и ромб: первый отправил, посредники передали, последний получил. */
@@ -77,10 +81,11 @@ function noteTrail({ rows }, note) {
   const start = rows[0].from;
   note(start, 'start', `Отсюда начался след: ${money(rows[0].amount)}. Возможно, владельца обманули, его стоит спросить`);
   for (const id of new Set(rows.map(row => row.to))) {
-    const income = rows.filter(row => row.to === id), out = rows.filter(row => row.from === id);
+    const income = rows.filter(row => row.to === id), came = income[0];
+    const out = rows.filter(row => row.from === id && rows.indexOf(row) > rows.indexOf(came)); // след мог вернуться туда, откуда вышел
     if (out.length) {
-      const wait = after(gap(income[0].time, out[0].time)), percent = Math.round(total(out) / total(income) * 100);
-      note(id, 'transit', `Получил ${money(total(income))} и ${wait} отправил дальше ${percent}%`);
+      const wait = after(gap(came.time, out[0].time));
+      note(id, 'transit', `Получил ${money(total(income))} и ${wait} отправил дальше ${share(total(out), total(income))}`);
     } else {
       const cash = income.some(row => row.channel === 'atm');
       note(id, 'end', `Сюда пришёл конец следа: ${money(total(income))}${cash ? ' через банкомат' : ''}`);

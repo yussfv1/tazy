@@ -52,6 +52,9 @@ export const took = (from, to) => duration(Math.max(MINUTE, gap(from, to)));
 /** «через 19 минут» или «меньше чем через минуту» */
 export const after = ms => (ms < MINUTE / 2 ? 'меньше чем через минуту' : `через ${duration(ms)}`);
 
+/** Какая часть денег ушла: «96%» или «всё» */
+export const share = (part, whole) => (part >= whole ? 'всё' : `${Math.round(part / whole * 100)}%`);
+
 export const clock = time => { const d = new Date(time); return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`; };
 export const day = time => { const d = new Date(time); return `${d.getUTCDate()}${NBSP}${MONTHS[d.getUTCMonth()]}`; };
 export const dayAndClock = time => `${day(time)}, ${clock(time)}`;

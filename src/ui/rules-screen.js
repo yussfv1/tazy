@@ -73,8 +73,9 @@ function sums({ id, risk, notes }, title) {
 }
 
 /** Почему оценка меньше, чем получилось на лесенке. */
-function capped({ reasons, score, alibi }, notes) {
+function capped({ reasons, score, alibi, placeOnly }, notes) {
   if (!score || combine(reasons) === score) return null;
   if (alibi) return `Но нашлось обычное объяснение, поэтому оценка ${score}. С объяснением она не бывает выше ${ALIBI_LIMIT}.`;
+  if (placeOnly) return `Но странный здесь только город. Для высокого риска этого мало, поэтому оценка ${score}.`;
   return notes?.length ? `Но этот человек мог сам пострадать или просто получил деньги, поэтому оценка ${score}. Выше ${VICTIM_LIMIT} таким людям не ставим.` : null;
 }

@@ -1,0 +1,103 @@
+// Хитрые случаи: время без секунд, лишние переводы рядом со схемой, одни и те же деньги по двум следам, границы ночи и города.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { explainAccount } from '../src/core/explain.js';
+import { resultsCsv } from '../src/core/results.js';
+import { pay, study, usualLife } from './help.js';
+
+const plain = text => text.replaceAll('\u00A0', ' ');
+const asks = (accounts, id) => explainAccount(accounts.get(id)).questions.map(plain);
+
+test('время без секунд: переводы в одну минуту всё равно складываются в цепочку и в кольцо', () => {
+  const chain = [pay('2026-11-10 10:00', 'A', 'B', 100_000), pay('2026-11-10 10:00', 'B', 'C', 95_000), pay('2026-11-10 10:00', 'C', 'D', 93_000)];
+  const { kinds, cases, accounts } = study(chain);
+  assert.deepEqual(kinds, ['chain']);
+  assert.deepEqual(cases[0].rows, chain);
+  assert.match(plain(accounts.get('B').notes[0].text), /меньше чем через минуту отправил дальше 95%/);
+  const ring = [pay('2026-11-10 10:00', 'A', 'B', 100_000), pay('2026-11-10 10:00', 'B', 'C', 98_000), pay('2026-11-10 10:00', 'C', 'A', 97_000)];
+  assert.deepEqual(study(ring).kinds, ['ring']);
+});
+
+test('после схемы ушёл ещё один перевод: схему это не прячет', () => {
+  const income = Array.from({ length: 6 }, (_, i) => pay(`2026-11-10 10:0${i}`, `K${i}`, 'S', 10_000));
+  const { kinds, cases } = study([...income, pay('2026-11-10 11:00', 'S', 'X', 58_000), pay('2026-11-10 19:00', 'S', 'друг', 15_000)]);
+  assert.deepEqual(kinds, ['collector']);
+  assert.match(plain(cases[0].story), /за 5 минут прислали деньги 6 человек.+ Потом 97% ушло дальше/);
+  const diamond = [pay('2026-11-10 10:00', 'A', 'B', 100_000), pay('2026-11-10 10:10', 'B', 'C', 50_000), pay('2026-11-10 10:12', 'B', 'D', 47_000),
+    pay('2026-11-10 10:30', 'C', 'E', 49_000), pay('2026-11-10 10:33', 'D', 'E', 46_000), pay('2026-11-10 17:00', 'B', 'друг', 12_000)];
+  assert.deepEqual(study(diamond).kinds, ['diamond']);
+});
+
+test('продавец получил от пятерых и потратил намного больше: на него не лаем', () => {
+  const income = Array.from({ length: 5 }, (_, i) => pay(`2026-11-10 10:0${i}`, `K${i}`, 'S', 10_000));
+  assert.deepEqual(study([...income, pay('2026-11-10 12:00', 'S', 'X', 90_000), pay('2026-11-10 13:00', 'S', 'Y', 45_000)]).kinds, []);
+});
+
+test('одни деньги не считаем дважды: из двух следов остаётся тот, что быстрее', () => {
+  const [slow, quick] = [pay('2026-11-10 10:00', 'A1', 'B', 100_000), pay('2026-11-10 11:40', 'A2', 'B', 100_000)];
+  const out = pay('2026-11-10 12:00', 'B', 'C', 95_000);
+  assert.deepEqual(study([slow, quick, out]).kinds, []);
+  assert.ok(out.risk.score < 70 && slow.risk.score < 40 && quick.risk.score >= 40, `вышло ${out.risk.score}`);
+  const { cases } = study([slow, quick, out, pay('2026-11-10 12:10', 'C', 'D', 93_000)]);
+  assert.deepEqual(cases.map(item => item.rows[0].from), ['A2']);
+});
+
+test('каждый признак небольшой, а вместе риск высокий: такой перевод тоже попадает в дела', () => {
+  const life = Array.from({ length: 8 }, (_, i) => pay(`2026-11-0${i + 1} 12:00`, 'B', 'друг', 12_000));
+  const { cases, accounts, kinds } = study([...life, pay('2026-11-10 12:00', 'A', 'B', 70_000), pay('2026-11-10 12:30', 'B', 'C', 68_000)]);
+  assert.deepEqual(kinds, ['mixed']);
+  assert.ok(cases[0].score >= 70 && accounts.get('B').risk.score >= 40);
+  assert.match(asks(accounts, 'B')[0], /^Это вы отправили 68 000 ₸/);
+});
+
+test('три покупки по 49 990 в магазине: это цена, а не дробление', () => {
+  const customers = Array.from({ length: 30 }, (_, i) => pay(`2026-11-${String(2 + i % 10).padStart(2, '0')} 13:${10 + i}`, `K${i}`, 'SHOP', 7000 + i * 100));
+  const bought = ['10:00', '12:00', '15:00'].map(time => pay(`2026-11-10 ${time}`, 'A', 'SHOP', 49_990));
+  assert.ok(!study([...customers, ...bought]).kinds.includes('split'));
+});
+
+test('серия на границе ночи: началась в 05:50, закончилась в 06:05', () => {
+  const rows = ['05:50', '05:55', '06:00', '06:05'].map((time, i) => pay(`2026-11-10 ${time}`, 'A', `N${i}`, 60_000));
+  assert.deepEqual(study(rows).kinds, ['night']);
+});
+
+test('карту видели в трёх местах подряд: странный только город, поэтому риск средний', () => {
+  const visit = (time, city, amount) => pay(`2026-11-10 ${time}`, 'A', `магазин ${city}`, amount, { channel: 'card', city });
+  const rows = [visit('10:00', 'Актобе', 5000), visit('10:30', 'Алматы', 6000), visit('11:00', 'Актобе', 4000)];
+  assert.deepEqual(new Set(study(rows).kinds), new Set(['teleport']));
+  assert.ok(rows.every(row => row.risk.score < 70) && rows[1].risk.placeOnly);
+  const unknown = rows.map(row => ({ ...row, channel: 'online' }));
+  assert.deepEqual(study(unknown).kinds, [], 'про незнакомый канал нельзя сказать, что человек был в этом городе');
+});
+
+test('где деньги: одну часть сняли, остальное ещё на счетах', () => {
+  const night = ['B', 'C', 'D', 'E'].map((to, i) => pay(`2026-11-10 02:0${i}`, 'A', to, 60_000, { channel: i === 3 ? 'atm' : 'mobile' }));
+  const { now } = study(night).cases[0];
+  assert.equal(now.left, 180_000);
+  assert.match(plain(now.text), /^Разошлись по 4 счетам\. Судя по файлу, там ещё 180 000 ₸, а 60 000 ₸ уже ушло/);
+  const parts = ['10:00', '12:00', '15:00'].map(time => pay(`2026-11-11 ${time}`, 'A', 'C', 49_900));
+  const spent = study([...parts, pay('2026-11-11 13:00', 'C', 'друг', 60_000)]).cases.find(item => item.kind === 'split').now;
+  assert.match(plain(spent.text), /89 700 ₸ ещё на счёте C\. Остальное, 60 000 ₸, уже ушло/);
+});
+
+test('владельца спрашиваем про его переводы, а не про чужие', () => {
+  const { accounts } = study([pay('2026-11-10 10:00', 'A', 'B', 100_000), pay('2026-11-10 11:00', 'B', 'C', 98_000), pay('2026-11-10 12:00', 'C', 'A', 97_000)]);
+  assert.match(asks(accounts, 'B')[0], /^Кому и за что вы отправили 98 000 ₸/);
+  const end = study([pay('2026-11-10 10:00', 'A', 'B', 100_000), pay('2026-11-10 10:10', 'B', 'C', 50_000), pay('2026-11-10 10:12', 'B', 'D', 47_000),
+    pay('2026-11-10 10:30', 'C', 'E', 49_000), pay('2026-11-10 10:33', 'D', 'E', 46_000)]).accounts;
+  assert.deepEqual(asks(end, 'E'), ['Вам пришло 2 перевода, вместе 95 000 ₸. От кого и за что?', 'Пользуется ли вашей картой или приложением кто-то ещё?']);
+});
+
+test('второй раз «раньше таких сумм не отправлял» не говорим', () => {
+  const { cases } = study([...usualLife('A'), pay('2026-11-10 12:00', 'A', 'B', 500_000), pay('2026-11-20 12:00', 'A', 'C', 500_000)]);
+  const [first, second] = cases.filter(item => item.kind === 'amount').sort((a, b) => a.start - b.start);
+  assert.match(first.story, /Раньше он таких сумм не отправлял/);
+  assert.match(second.story, /Обычно он отправляет намного меньше/);
+});
+
+test('счёт с номером «constructor» и запятая в номере операции ничего не ломают', () => {
+  const rows = ['10:00', '10:10', '10:20'].map((time, i) => pay(`2026-11-10 ${time}`, ['A', 'constructor', 'C'][i], ['constructor', 'C', 'D'][i], 100_000 - i * 2000));
+  assert.equal(study(rows).cases[0].roles.constructor, 'посредник');
+  rows[0].id = 'T1,"x"';
+  assert.match(resultsCsv(rows), /^"T1,""x""",\d+$/m);
+});

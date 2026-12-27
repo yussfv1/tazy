@@ -3,8 +3,8 @@
 import { HOUR, number, took } from '../words.js';
 import { NOSE } from '../nose.js';
 
-// Для этих каналов приходить никуда не надо, поэтому город ничего не доказывает
-const FROM_ANYWHERE = new Set(['mobile', 'web']);
+// Только здесь человек сам стоит с картой в этом городе. Про сайт, телефон и незнакомый канал такого не скажешь
+const IN_PERSON = new Set(['card', 'atm']);
 
 // Города: названия на русском, казахском и латиницей, широта и долгота
 const CITIES = new Map([
@@ -41,7 +41,7 @@ export default {
   find(book, report) {
     const { flight, airport, weight, firstWeight } = NOSE.teleport;
     for (const account of book.accounts.values()) {
-      const visits = account.out.filter(row => !FROM_ANYWHERE.has(row.channel));
+      const visits = account.out.filter(row => IN_PERSON.has(row.channel));
       for (let i = 1; i < visits.length; i++) {
         const before = visits[i - 1], after = visits[i];
         const km = distance(before.city, after.city), pause = after.time - before.time;

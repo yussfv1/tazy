@@ -12,6 +12,7 @@
     "results": "node tools/results.mjs",
     "pdf": "node tools/pdf.mjs",
     "check": "node tools/check.mjs",
+    "exam": "node tools/exam.mjs",
     "limits": "node tools/limits.mjs",
     "duty": "node tools/duty.mjs",
     "live": "node tools/live.mjs",

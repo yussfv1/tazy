@@ -39,10 +39,11 @@ export function checkRivals({ town: { rows, truth } }) {
   }));
 }
 
-/** Сложить сравнения многих городов: [{ name, recall, extra }]. */
+/** Сложить сравнения многих городов. recall и precision значат то же, что в check.js. */
 export const addRivals = list => RIVALS.map(({ id, name }) => {
   const sum = key => list.reduce((all, town) => all + town[id][key], 0);
-  return { id, name, recall: sum('found') / (sum('hidden') || 1), extra: sum('extra') };
+  const found = sum('found'), extra = sum('extra');
+  return { id, name, recall: found / (sum('hidden') || 1), precision: found / (found + extra || 1), extra };
 });
 
 /** Сколько простых правил сработало у каждого перевода, по порядку строк. */

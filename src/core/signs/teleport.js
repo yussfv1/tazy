@@ -53,7 +53,7 @@ export default {
           report.note(row, 'teleport', weight, `${road}, так быстро не доехать`);
           if (away.length > 1 && total(away) >= seriesTotal)
             report.note(row, 'series', seriesWeight,
-              `Следом прошло ${operations(away.length)} на ${money(total(away))}, и все в чужих городах`);
+              `Следом прошло ${operations(away.length)} на ${money(total(away))}, и все не в том городе, где началось`);
         }
       }
     }

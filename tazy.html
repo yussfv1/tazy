@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Приложение может обращаться только к своим файлам. Таблица с переводами остаётся на компьютере. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-EsuqrEl2OwxkOaHNsVS9WvEcFaQnkr37ZMY1pExQoyE='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-WdzvVoe7TZSWxLJzUXQZkrLGahlXKO62K6W+hX0pzhs='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Тазы</title>
   <meta name="description" content="Находит подозрительные переводы, показывает путь денег и объясняет, почему">
   <meta name="theme-color" content="#f4f5f7">
@@ -2483,7 +2483,7 @@ function age(days) {
 }
 
 const CHANNELS = { mobile: 'телефон', atm: 'банкомат', card: 'карта', web: 'сайт' };
-const channelName = channel => CHANNELS[channel] ?? channel;
+const channelName = channel => (Object.hasOwn(CHANNELS, channel) ? CHANNELS[channel] : channel);
 
 /** Начало списка: «ACC0001, ACC0002 и ещё 7» */
 const few = (list, most) => list.slice(0, most).join(', ')
@@ -2516,8 +2516,8 @@ const NOSE = {
     minAmount: 20_000, wait: 12 * HOUR, share: 0.8, part: 0.1, minSteps: 3, weight: 80, pairWait: 3 * HOUR,
     pairWeight: 45,
   },
-  // Кольцо: деньги прошли по кругу и вернулись к началу
-  ring: { minAmount: 20_000, period: 3 * DAY, share: 0.9, maxSteps: 6, weight: 80 },
+  // Кольцо: деньги прошли по кругу и вернулись к началу. share: сколько осталось после каждого шага, whole: после всех
+  ring: { minAmount: 20_000, period: 3 * DAY, share: 0.9, whole: 0.7, maxSteps: 6, weight: 80 },
   // Сборщик: много разных людей → один счёт → всё ушло дальше. slow: второй проход для тех, кто собирает не спеша
   collector: { payers: 5, period: 2 * DAY, slow: 3 * DAY, drain: DAY, share: 0.7, weight: 75, quietWeight: 15 },
   // Быстрый сборщик: людей меньше, но деньги проходят через счёт насквозь за считаные часы. minTotal: мелочь так
@@ -2533,7 +2533,7 @@ const NOSE = {
   pyramid: { people: 3, period: 14 * DAY, profit: [1.02, 3], fresh: 24, share: 0.8, minAmount: 5_000, weight: 78 },
   // Стая: несколько счетов почти одновременно платят одним и тем же людям. near: на сколько соседних переводов
   // смотрим у одного получателя
-  pack: { accounts: 3, receivers: 3, period: 6 * HOUR, near: 30, minTotal: 50_000, weight: 78 },
+  pack: { accounts: 3, receivers: 3, pause: 6 * HOUR, near: 30, minTotal: 50_000, weight: 78 },
   // Под копирку: разные люди повторяют одни и те же платежи, и суммы растут. ratio: во сколько раз больше следующая,
   // cards, quick, burst: сколько карт, как быстро идёт второе списание и за сколько времени проверили все карты
   copy: { people: 3, ratio: 2, pause: 3 * DAY, near: 15, cards: 4, quick: 30 * MINUTE, burst: 6 * HOUR, weight: 78 },
@@ -2562,14 +2562,14 @@ const NOSE = {
   // Сумма намного выше обычной для счёта. noHistory: во сколько раз выше заметных сумм файла, если у счёта ещё
   // нет своих
   amount: {
-    minAmount: 100_000, ratio: 12, noHistory: 8, weight: 72, someRatio: 5, someMin: 40_000, someWeight: 40,
+    minAmount: 100_000, ratio: 14, noHistory: 8, weight: 72, someRatio: 5, someMin: 40_000, someWeight: 40,
     shopWeight: 35,
     inCaseRatio: 1.5, inCaseWeight: 15,
     // Получателю крупно платят и другие люди, а деньги у него лежат: похоже на аренду, поэтому риск только
     // средний. large: во сколько раз выше заметных сумм файла
     trusted: { payers: 3, large: 3, rest: DAY, apart: 30 * MINUTE, weight: 55 },
     // Вслед за крупным переводом на тот же счёт ушло ещё: всё это одно дело
-    beside: 2 * HOUR,
+    beside: 2 * HOUR, tiny: 0.01,
   },
   // Небольшие странности: сами по себе тревогу не поднимают
   small: { newAccountDays: 30, newAccount: 10, cash: 10, firstTime: 12, bigAmount: 100_000, extraWages: 50 },
@@ -2587,8 +2587,10 @@ const CALM = {
   shop: { payers: 8, days: [3, 7], share: 0.2 },
   // Касса организации: столько отправок за день, что деньги уже не различить
   hub: { transfers: 150 },
+  // Подарок: скидываются почти поровну. spread: во сколько раз самый большой взнос больше самого маленького
   // Зарплата: давний счёт днём платит многим сразу, и деньги пришли на него заранее
   // extra: столько выплат одному человеку за раз уже не зарплата
+  gift: { spread: 3 },
   salary: { workers: 8, period: 2 * HOUR, age: 180, from: 8, to: 20, fresh: 0.2, extra: 3 },
 };
 
@@ -2770,11 +2772,14 @@ function sums(list) {
   return (from, to) => upTo[to] - upTo[from];
 }
 
+/** Все переводы счёта. Перевод самому себе есть и в приходе, и в расходе, но это одна операция. */
+const movesOf = account => [...new Set([...account.in, ...account.out])];
+
 const total = rows => rows.reduce((sum, row) => sum + row.amount, 0);
 const distinct = (rows, key) => new Set(rows.map(row => row[key])).size;
 const highest = (rows, value) => rows.reduce((best, row) => Math.max(best, value(row)), 0);
 const hour = time => new Date(time).getUTCHours();
-return { buildLedger, usualAmount, between, range, lowerBound, eachWindow, fitting, groupBy, countBy, printOf, sums, total, distinct, highest, hour };
+return { buildLedger, usualAmount, between, range, lowerBound, eachWindow, fitting, groupBy, countBy, printOf, sums, movesOf, total, distinct, highest, hour };
 })();
 
 // src/core/alibi.js
@@ -2817,8 +2822,8 @@ function salary({ in: income, out }, book, alibi) {
 }
 
 /**
- * Настоящую зарплату люди тратят каждый по-своему. Если трое и больше сразу передали её одному и тому же человеку,
- * это не зарплата.
+ * Настоящую зарплату люди тратят каждый по-своему. Если трое передали её одному и тому же человеку или хотя бы половина
+ * сразу отправила всё дальше, это не зарплата.
  */
 function handedOver(rows, book) {
   const { wait, share } = NOSE.chain;
@@ -2828,8 +2833,8 @@ function handedOver(rows, book) {
 }
 
 /**
- * На подарок люди скидываются из своих денег. Если трём и больше эти деньги только что прислал один и тот же
- * человек, это не подарок.
+ * На подарок люди скидываются из своих денег. Если трём из них эти деньги только что прислал один и тот же человек или
+ * хотя бы половина их только что от кого-то получила, это не подарок.
  */
 function givenBefore(rows, book) {
   const { wait, share } = NOSE.chain;
@@ -2839,14 +2844,14 @@ function givenBefore(rows, book) {
 }
 
 /**
- * Отвечает, есть ли между двумя строками деньги, которые у трёх и больше людей прошли через одни и те же руки.
- * Считает один раз на весь счёт.
+ * Отвечает, чужие ли деньги между двумя строками: у трёх человек они прошли через одни и те же руки или прошли насквозь
+ * хотя бы у половины. Считает один раз на весь счёт.
  */
 function sameHands(rows, personOf) {
-  const hands = rows.map(row => ({ person: personOf(row) })), times = countBy(hands, 'person'), until = [0];
-  for (const { person } of hands)
-    until.push(until.at(-1) + (person !== undefined && times.get(person) >= NOSE.chain.minSteps ? 1 : 0));
-  return (start, end) => until[end] > until[start];
+  const hands = rows.map(row => ({ person: personOf(row) })), times = countBy(hands, 'person');
+  const count = test => sums(hands.map(({ person }) => ({ amount: Number(person !== undefined && test(person)) })));
+  const passed = count(() => true), shared = count(person => times.get(person) >= NOSE.chain.minSteps);
+  return (start, end) => shared(start, end) > 0 || passed(start, end) * 2 >= end - start;
 }
 
 /** Подарок: много людей прислали одинаковые суммы, и деньги остались у получателя или ушли в магазин. */
@@ -2856,17 +2861,27 @@ function gift(account, book, alibi) {
   if (income.length < payers) return;
   // покупка в магазине это и есть подарок
   const passed = account.out.filter(row => !book.get(row.to).shop), spent = sums(passed);
-  const isPassed = givenBefore(income, book);
+  const isPassed = givenBefore(income, book), other = otherAmount(income);
   let told = 0; // до этого места переводы уже объяснили
   eachWindow(income, period, ['from', 'amount'], (start, end, friends, amounts) => {
     // картой платят в магазине, а не другу
     if (friends < payers || amounts > 2 || income[start].channel === 'card') return;
-    const last = income[end - 1].time;
-    if (spent(...range(passed, last, last + drain)) >= came(start, end) * share) return;
+    // кто-то мог внести за двоих, но миллион рядом с сотней это не общий сбор
+    const pair = [income[start], income[other[start]] ?? income[start]].map(row => row.amount);
+    if (amounts > 1 && Math.max(...pair) > Math.min(...pair) * CALM.gift.spread) return;
+    if (spent(...range(passed, income[start].time - 1, income[end - 1].time + drain)) >= came(start, end) * share) return;
     if (isPassed(start, end)) return;
-    const text = `Похоже на общий сбор: ${people(friends)} прислали одинаковые суммы, и другим людям эти деньги не ушли`;
+    const text = `Похоже на общий сбор: ${people(friends)} прислали `
+      + `${amounts > 1 ? 'похожие' : 'одинаковые'} суммы, и другим людям эти деньги не ушли`;
     for (told = Math.max(told, start); told < end; told++) alibi.set(income[told].id, { kind: 'gift', text });
   });
+}
+
+/** Для каждой строки номер следующей, где сумма другая. */
+function otherAmount(rows) {
+  const next = new Array(rows.length).fill(rows.length);
+  for (let i = rows.length - 2; i >= 0; i--) next[i] = rows[i].amount === rows[i + 1].amount ? next[i + 1] : i + 1;
+  return next;
 }
 return { findAlibis };
 })();
@@ -2909,7 +2924,7 @@ return { Report };
 const src_core_signs_ring_js = (() => {
 // СВОЙ ПРИЗНАК. Кольцо: деньги прошли через несколько счетов и вернулись туда, откуда вышли.
 // Так накручивают обороты и запутывают след. В списке примеров из условия этого признака нет.
-const { money, plural, took } = src_core_words_js;
+const { money, plural, share, took } = src_core_words_js;
 const { between } = src_core_ledger_js;
 const { NOSE } = src_core_nose_js;
 
@@ -2933,7 +2948,7 @@ const standard = {
       for (const row of ring) {
         report.note(
           row, 'ring', weight,
-          `Деньги прошли круг через ${plural(ring.length, 'счёт', 'счёта', 'счетов')} и за ${time} вернулись к началу`,
+          `Деньги прошли круг через ${plural(ring.length, 'счёт', 'счёта', 'счетов')} и за ${time} вернулись к началу: ${share(ring.at(-1).amount, first.amount)}`,
         );
       }
     }
@@ -2942,14 +2957,14 @@ const standard = {
 
 /** Ищем продолжение пути, пока он не вернётся на первый счёт. */
 function closeRing(book, path, free) {
-  const { period, share, maxSteps } = NOSE.ring;
+  const { period, share: least, whole, maxSteps } = NOSE.ring;
   const first = path[0], last = path.at(-1);
-  if (last.to === first.from) return path.length >= 3 ? path : null;
+  if (last.to === first.from) return path.length >= 3 && last.amount >= first.amount * whole ? path : null;
   if (path.length >= maxSteps || book.get(last.to).hub) return null;
 
   const visited = new Set(path.slice(1).map(row => row.from));
   for (const next of between(book.get(last.to).out, last.time - 1, first.time + period)) {
-    if (next.amount > last.amount || next.amount < last.amount * share || visited.has(next.to) || !free(next)) continue;
+    if (next.amount > last.amount || next.amount < last.amount * least || visited.has(next.to) || !free(next)) continue;
     const ring = closeRing(book, [...path, next], free);
     if (ring) return ring;
   }
@@ -2963,7 +2978,7 @@ const src_core_signs_bait_js = (() => {
 // СВОЙ ПРИЗНАК. Наживка: счёт раздаёт людям небольшие суммы, а они вскоре присылают ему в разы больше.
 // Так работают «инвестиции»: сначала человеку показывают лёгкую прибыль, потом он отдаёт всё, что накопил.
 const { money, people, share } = src_core_words_js;
-const { between, distinct, fitting, total } = src_core_ledger_js;
+const { between, distinct, eachWindow, fitting, total } = src_core_ledger_js;
 const { NOSE } = src_core_nose_js;
 
 const standard = {
@@ -2979,13 +2994,11 @@ const standard = {
     for (const account of book.accounts.values()) {
       if (account.shop || account.hub || account.out.length < NOSE.bait.people) continue;
       const bites = findBites(account, free);
-      for (let start = 0, end; start < bites.length; start = end) {
-        end = start + 1;
-        while (end < bites.length && bites[end].given.time - bites[start].given.time <= NOSE.bait.period) end++;
-        const caught = bites.slice(start, end);
-        if (new Set(caught.map(({ given }) => given.to)).size >= NOSE.bait.people)
-          openCase(account, caught, free, report);
-      }
+      eachWindow(bites, NOSE.bait.period, ['to'], (start, end, caught) => {
+        if (caught < NOSE.bait.people) return;
+        openCase(account, bites.slice(start, end), free, report);
+        return end;
+      });
     }
   },
 };
@@ -2998,7 +3011,7 @@ function findBites(account, free) {
       .find(row => row.from === given.to && row.amount >= given.amount * ratio && !used.has(row.id) && free(row));
     if (!back) continue;
     used.add(back.id);
-    bites.push({ given, back });
+    bites.push({ given, back, time: given.time, to: given.to });
   }
   return bites;
 }
@@ -3009,7 +3022,7 @@ function openCase(account, caught, free, report) {
   const later = between(account.out, last - 1, last + NOSE.collector.drain).filter(row =>
     !rows.includes(row) && row.amount >= total(back) * 0.2 && free(row));
   const gone = fitting(later, total(back) * 1.05);
-  report.open('bait', [...rows, ...gone], { hub: account.id });
+  report.open('bait', [...rows, ...gone], { hub: account.id, given });
   const text = `Счёт раздал ${money(total(given))}, а ${people(distinct(back, 'from'))} вернули ему ${money(total(back))}`;
   for (const row of rows) report.note(row, 'bait', NOSE.bait.weight, text);
   for (const row of gone)
@@ -3023,7 +3036,7 @@ const src_core_signs_pack_js = (() => {
 // СВОЙ ПРИЗНАК. Стая: несколько счетов почти одновременно платят одним и тем же людям.
 // Поодиночке такие переводы обычные. Странно, что чужие друг другу счета действуют как один человек.
 const { duration, money, plural, took } = src_core_words_js;
-const { distinct, total } = src_core_ledger_js;
+const { between, distinct, groupBy, total } = src_core_ledger_js;
 const { NOSE } = src_core_nose_js;
 
 const accounts = count => plural(count, 'счёт', 'счёта', 'счетов');
@@ -3032,64 +3045,96 @@ const standard = {
   finds: [
     {
       id: 'pack', name: 'Стая', own: true, weight: NOSE.pack.weight,
-      about: `Три и больше счёта платят одним и тем же трём или больше людям, и каждый раз почти одновременно: разница до ${duration(NOSE.pack.period)}. `
-        + 'Похоже, всеми управляет один человек.',
+      about: 'Три и больше счёта друг за другом заплатили одним и тем же трём или больше людям. '
+        + `Паузы между переводами до ${duration(NOSE.pack.pause)}. Похоже, всеми управляет один человек.`,
     },
   ],
 
   find(book, report, alibi) {
     const free = row => !alibi.has(row.id) && !report.isTaken(row);
     for (const rows of findPacks(book, free)) {
-      const senders = distinct(rows, 'from');
-      if (senders < NOSE.pack.accounts || total(rows) < book.scaled(NOSE.pack.minTotal)) continue;
+      if (total(rows) < book.scaled(NOSE.pack.minTotal)) continue;
       if (isSavingsCircle(rows)) {
-        for (const row of rows)
-          report.note(row, 'circle', 0, 'Похоже на кассу взаимопомощи: люди по очереди скидываются друг другу поровну');
+        const text = 'Похоже на кассу взаимопомощи: люди по очереди скидываются друг другу поровну';
+        for (const row of rows) report.note(row, 'circle', 0, text);
         continue;
       }
       report.open('pack', rows);
-      const text = `${accounts(senders)} за ${took(rows[0].time, rows.at(-1).time)} заплатили одним и тем же людям, вместе ${money(total(rows))}`;
+      const text = `${accounts(distinct(rows, 'from'))} за ${took(rows[0].time, rows.at(-1).time)} `
+        + `заплатили одним и тем же людям, вместе ${money(total(rows))}`;
       for (const row of rows) report.note(row, 'pack', NOSE.pack.weight, text);
     }
   },
 };
 
-/**
- * Касса взаимопомощи: все вносят одинаково, и почти каждый получатель сам тоже платит. У чужих посредников так
- * не бывает.
- */
+/** Касса взаимопомощи: все вносят одинаково, и почти каждый получатель сам тоже платит. Чужие посредники так не делают. */
 function isSavingsCircle(rows) {
   const payers = new Set(rows.map(row => row.from)), receivers = [...new Set(rows.map(row => row.to))];
   return distinct(rows, 'amount') === 1 && receivers.filter(id => payers.has(id)).length > receivers.length / 2;
 }
 
-/** Счета, которые сошлись у трёх и больше общих получателей, и переводы, на которых они сошлись. */
-function findPacks(book, free) {
-  const pairs = new Map(); // «счёт счёт» → их общие получатели и переводы
+/** Стаю ищем вокруг каждого счёта, начиная с тех, у кого больше всего попутчиков. */
+function* findPacks(book, free) {
+  const friends = [...findFriends(book, free)].sort(([, a], [, b]) => b.size - a.size);
+  for (const [leader, own] of friends) {
+    const close = [...own.values()].filter(shared => shared.size >= NOSE.pack.receivers);
+    if (close.length + 1 < NOSE.pack.accounts) continue;
+    const known = new Set(close.flatMap(shared => [...shared]));
+    for (const visit of withoutPauses(book.get(leader).out.filter(row => free(row) && known.has(row.to)))) {
+      const from = visit[0].time - NOSE.pack.pause - 1, until = visit.at(-1).time + NOSE.pack.pause;
+      const pack = onlyShared([...new Set(visit.map(row => row.to))]
+        .flatMap(id => between(book.get(id).in, from, until).filter(free)));
+      if (pack.length) yield pack.sort((a, b) => a.time - b.time);
+    }
+  }
+}
+
+/** Кто с кем почти одновременно платил одним и тем же людям: счёт → другой счёт → общие получатели. */
+function findFriends(book, free) {
+  const friends = new Map();
+  const remember = (from, other, to) => {
+    if (!friends.has(from)) friends.set(from, new Map());
+    const own = friends.get(from);
+    if (!own.has(other)) own.set(other, new Set());
+    own.get(other).add(to);
+  };
   for (const { id, shop, hub, in: all } of book.accounts.values()) {
     if (shop || hub) continue;
     const income = all.filter(free);
     income.forEach((row, i) => {
       for (const other of income.slice(i + 1, i + 1 + NOSE.pack.near)) {
-        if (other.time - row.time > NOSE.pack.period) break;
+        if (other.time - row.time > NOSE.pack.pause) break;
         if (other.from === row.from) continue;
-        const key = [row.from, other.from].sort().join('\n');
-        if (!pairs.has(key)) pairs.set(key, { receivers: new Set(), rows: new Set() });
-        const pair = pairs.get(key);
-        pair.receivers.add(id);
-        pair.rows.add(row).add(other);
+        remember(row.from, other.from, id);
+        remember(other.from, row.from, id);
       }
     });
   }
+  return friends;
+}
 
-  const packOf = new Map(); // счёт → переводы его стаи
-  for (const { receivers, rows } of pairs.values()) {
-    if (receivers.size < NOSE.pack.receivers) continue;
-    const joined = new Set(rows);
-    for (const { from } of rows) for (const row of packOf.get(from) ?? []) joined.add(row);
-    for (const { from } of joined) packOf.set(from, joined);
+/** Режем список там, где между переводами прошло слишком много времени. */
+function withoutPauses(rows) {
+  const parts = [];
+  for (const row of rows) {
+    if (parts.length && row.time - parts.at(-1).at(-1).time <= NOSE.pack.pause) parts.at(-1).push(row);
+    else parts.push([row]);
   }
-  return [...new Set(packOf.values())].map(rows => [...rows].sort((a, b) => a.time - b.time));
+  return parts;
+}
+
+/** Оставляем только общих: каждому получателю платили трое и больше, и каждый платил троим и больше из них. */
+function onlyShared(rows) {
+  const enough = (key, other, least) => {
+    const groups = groupBy(rows, row => row[key]);
+    return row => distinct(groups.get(row[key]), other) >= least;
+  };
+  for (let before = Infinity; rows.length < before;) {
+    before = rows.length;
+    rows = rows.filter(enough('to', 'from', NOSE.pack.accounts));
+    rows = rows.filter(enough('from', 'to', NOSE.pack.receivers));
+  }
+  return rows;
 }
 return { standard };
 })();
@@ -3201,7 +3246,7 @@ const standard = {
   finds: [
     {
       id: 'pyramid', name: 'Пирамида', own: true, weight: NOSE.pyramid.weight,
-      about: 'Трое или больше принесли деньги на счёт и получили обратно с прибылью, а выплатили её из денег следующего человека.',
+      about: 'Трое или больше принесли деньги на счёт и получили обратно с прибылью, и перед каждой выплатой кто-то другой приносил новые.',
     },
   ],
 
@@ -3214,24 +3259,29 @@ const standard = {
       const rows = [...new Set(paid.flatMap(({ stake, fresh, payout }) => [stake, fresh, payout]))];
       const back = paid.map(({ payout }) => payout);
       report.open('pyramid', rows, { hub: account.id });
-      const text = `Счёт вернул с прибылью ${money(total(back))}, их получили ${people(distinct(back, 'to'))}, и каждый раз из денег следующего`;
+      const text = `Счёт вернул с прибылью ${money(total(back))}, их получили ${people(distinct(back, 'to'))}, а перед каждой выплатой кто-то другой приносил новые деньги`;
       for (const row of rows) report.note(row, 'pyramid', NOSE.pyramid.weight, text);
     }
   },
 };
 
-/** Выплаты: stake человек принёс раньше, payout получил обратно, fresh незадолго до этого принёс кто-то другой. */
+/**
+ * Выплаты: stake человек принёс раньше, payout получил обратно, fresh незадолго до этого принёс кто-то другой.
+ * Одни и те же новые деньги дважды не выплатить, поэтому помним, сколько от каждого взноса осталось.
+ */
 function findPayouts(account, free, minAmount) {
-  const { period, profit: [least, most], fresh: wait, share } = NOSE.pyramid, used = new Set(), found = [];
+  const { period, profit: [least, most], fresh: wait, share } = NOSE.pyramid, used = new Set(), spent = new Map();
+  const left = row => row.amount - (spent.get(row) ?? 0), found = [];
   for (const payout of account.out.filter(free)) {
     const isStake = row => row.from === payout.to && row.amount >= minAmount && !used.has(row.id) && free(row)
       && payout.amount >= row.amount * least && payout.amount <= row.amount * most;
     const stake = between(account.in, payout.time - period, payout.time).find(isStake);
     if (!stake) continue;
     const fresh = between(account.in, Math.max(stake.time, payout.time - wait * HOUR), payout.time)
-      .findLast(row => row.from !== payout.to && row.amount >= payout.amount * share && free(row));
+      .findLast(row => row.from !== payout.to && left(row) >= payout.amount * share && free(row));
     if (!fresh) continue;
     used.add(stake.id);
+    spent.set(fresh, (spent.get(fresh) ?? 0) + payout.amount);
     found.push({ stake, payout, fresh });
   }
   return found;
@@ -3243,8 +3293,8 @@ return { standard };
 const src_core_signs_chain_js = (() => {
 // Цепочка посредников: деньги пришли на счёт и скоро ушли дальше, и так несколько раз подряд.
 // СВОЙ ПРИЗНАК внутри: «ромб». По дороге деньги разделили на части, а потом снова собрали на одном счёте.
-const { HOUR, after, gap, money, took, transfers } = src_core_words_js;
-const { between, distinct, fitting, groupBy, total } = src_core_ledger_js;
+const { HOUR, after, gap, money, plural, took, transfers } = src_core_words_js;
+const { between, eachWindow, fitting, groupBy, total } = src_core_ledger_js;
 const { NOSE } = src_core_nose_js;
 
 const standard = {
@@ -3278,19 +3328,20 @@ const standard = {
  * файле не видно.
  */
 function findFans(book, next) {
+  const { wait, minSteps } = NOSE.chain, found = [];
   const passed = book.rows.filter(row => next.has(row.id) && next.get(row.id).every(({ to }) => to !== row.from));
-  const enough = rows => new Set(rows.map(row => row.to)).size >= NOSE.chain.minSteps
-    && rows.at(-1).time - rows[0].time <= NOSE.chain.wait;
-  const fans = (rows, key, kind) => [...groupBy(rows, key).values()]
-    .filter(enough)
-    .map(list => ({ kind, path: follow(list, next) }));
-  return [
-    ...fans(
-      passed.filter(row => next.get(row.id).length === 1),
-      row => `${row.from}\n${next.get(row.id)[0].to}`,
-      'diamond'),
-    ...fans(passed, row => row.from, 'chain'),
-  ];
+  const collect = (rows, key, kind) => {
+    for (const list of groupBy(rows, key).values()) {
+      eachWindow(list, wait, ['to'], (start, end, people) => {
+        if (people < minSteps) return;
+        found.push({ kind, path: follow(list.slice(start, end), next) });
+        return end;
+      });
+    }
+  };
+  collect(passed.filter(row => next.get(row.id).length === 1), row => `${row.from}\n${next.get(row.id)[0].to}`, 'diamond');
+  collect(passed, row => row.from, 'chain');
+  return found;
 }
 
 const lasted = path => path.at(-1).time - path[0].time;
@@ -3313,8 +3364,7 @@ function linkTransfers(book, report, alibi) {
     const account = book.get(income.to);
     if (account.shop || account.hub || !usable(income) || (income.amount < minAmount && !pieces.has(income.id)))
       continue;
-    const left = between(account.out, income.time - 1,
-      income.time + wait)
+    const left = between(account.out, income.time - 1, income.time + wait)
       .filter(row => usable(row) && !book.get(row.to).shop);
     const whole = left.find(row => row.amount <= income.amount && row.amount >= income.amount * share);
     if (whole) { next.set(income.id, [whole]); continue; }
@@ -3347,10 +3397,18 @@ function countSteps(path, next) {
   return Math.max(...steps.values());
 }
 
-/** Деньги разделили, и хотя бы две части потом пришли на один и тот же счёт от разных людей. */
+/** Деньги разделили, и хотя бы две части потом сошлись на одном счёте. Возврат тому, кто делил, не считается. */
 function isGathered(path, next) {
-  if (!path.some(row => onward(row, next).length > 1)) return false;
-  return [...groupBy(path, row => row.to).values()].some(rows => distinct(rows, 'from') > 1);
+  return path.some(row => {
+    const parts = onward(row, next), met = new Set();
+    if (parts.length < 2) return false;
+    return parts.some(part => {
+      const ends = new Set(follow([part], next).map(item => item.to).filter(id => id !== row.to));
+      if ([...ends].some(id => met.has(id))) return true;
+      for (const id of ends) met.add(id);
+      return false;
+    });
+  });
 }
 
 /** Деньги пришли и ушли, но дальше следа нет. Подозрительно, но это ещё не цепочка. */
@@ -3361,18 +3419,23 @@ function notePair(path, report) {
 }
 
 function noteTrail(kind, path, next, report) {
-  const straight = path.every(row => onward(row, next).length < 2);
   report.open(kind, path, {
     next: Object.fromEntries(path.map(row => [row.id, onward(row, next).map(item => item.id)])),
   });
-  report.note(path[0], kind, NOSE.chain.weight,
-    `Отсюда пошёл след: ${transfers(path.length)} друг за другом за ${took(path[0].time, path.at(-1).time)}`);
-  path.slice(1).forEach((row, i) => {
-    const text = kind === 'diamond' ? 'Деньги разделили на части, провели через разные счета и снова собрали'
-      : straight ? `Шаг ${i + 2} из ${path.length}: деньги пришли и ${after(gap(path[i].time, row.time))} ушли дальше`
-        : 'Деньги пришли на счёт, их разделили и частями отправили дальше';
-    report.note(row, kind, NOSE.chain.weight, text);
-  });
+  const before = new Map(path.flatMap(row => onward(row, next).map(item => [item, row]))); // откуда пришли деньги
+  const starts = path.filter(row => !before.has(row)).length, straight = starts === 1 && before.size === path.length - 1
+    && path.every(row => onward(row, next).length < 2);
+  path.forEach((row, i) => report.note(row, kind, NOSE.chain.weight, words(row, i)));
+
+  function words(row, i) {
+    const from = before.get(row), time = from && after(gap(from.time, row.time));
+    if (!from && starts > 1) return `Счёт разослал деньги ${plural(starts, 'человеку', 'людям', 'людям')}, и каждый сразу передал их дальше`;
+    if (!from) return `Отсюда пошёл след: ${transfers(path.length)} друг за другом за ${took(row.time, path.at(-1).time)}`;
+    if (kind === 'diamond') return 'Деньги разделили на части, провели через разные счета и снова собрали';
+    if (straight) return `Шаг ${i + 1} из ${path.length}: деньги пришли и ${time} ушли дальше`;
+    if (onward(from, next).length > 1) return `Деньги пришли на счёт, их разделили и ${time} отправили дальше`;
+    return `Деньги пришли и ${time} ушли дальше`;
+  }
 }
 return { standard };
 })();
@@ -3421,7 +3484,8 @@ function gather(account, period, free, onward, report) {
 /** Деньги от двух и больше людей прошли через счёт насквозь: пришли и тут же ушли, возможно, несколько раз подряд. */
 function rush(account, free, onward, minTotal, report) {
   const { payers, pause, share: least } = NOSE.rush;
-  const moves = [...account.in.filter(free), ...account.out.filter(onward)].sort((a, b) => a.time - b.time);
+  const moves = [...account.in.filter(free), ...account.out.filter(onward)]
+    .sort((a, b) => a.time - b.time || (b.to === account.id) - (a.to === account.id));
   for (let start = 0, end; start < moves.length; start = end) {
     end = start + 1;
     while (end < moves.length && moves[end].time - moves[end - 1].time <= pause) end++;
@@ -3431,9 +3495,15 @@ function rush(account, free, onward, minTotal, report) {
     const income = run.filter(row => row.to === account.id);
     const out = run.filter(row => row.from === account.id);
     const came = total(income), gone = total(out);
-    if (distinct(income, 'from') < payers || came < minTotal || gone < came * least || gone > came) continue;
+    if (distinct(income, 'from') < payers || came < minTotal || gone < came * least || !isCovered(run, account.id)) continue;
     openCase(income, out, report);
   }
+}
+
+/** Уйти может только то, что уже пришло. Иначе это другие деньги. */
+function isCovered(rows, id) {
+  let left = 0;
+  return rows.every(row => { left += row.to === id ? row.amount : -row.amount; return left >= 0; });
 }
 
 /** Залп: несколько человек друг за другом прислали крупные суммы, будто по команде. Деньги могли ещё не уйти. */
@@ -3566,11 +3636,15 @@ function nightSeries(rows, report, minTotal) {
   eachWindow(rows, period, ['to'], (start, end, receivers) => {
     // серия могла начаться ночью, а закончиться утром
     if (receivers < count || nights(start, end) * 2 < end - start) return;
-    // Серия длиннее часа: добираем хвост, пока паузы между переводами короткие
-    while (end < rows.length && rows[end].time - rows[end - 1].time <= pause) end++;
+    // Серия длиннее часа: добираем хвост, пока паузы короткие и ночь кончилась не больше часа назад
+    let dark = rows.slice(start, end).findLast(row => isNight(row.time)).time;
+    while (end < rows.length && rows[end].time - rows[end - 1].time <= pause && rows[end].time - dark <= period) {
+      if (isNight(rows[end].time)) dark = rows[end].time;
+      end++;
+    }
     const batch = rows.slice(start, end), large = total(batch) >= minTotal;
     if (large) report.open('night', batch);
-    const text = `Ночью за ${took(batch[0].time, batch.at(-1).time)} со счёта ушло ${transfers(batch.length)} разным людям`;
+    const text = `${isNight(batch.at(-1).time) ? 'Ночью' : 'Ночью и под утро'} за ${took(batch[0].time, batch.at(-1).time)} со счёта ушло ${transfers(batch.length)} разным людям`;
     for (const row of batch) report.note(row, 'night', large ? weight : NOSE.burst.weight, text);
     return end;
   });
@@ -3645,7 +3719,7 @@ const standard = {
           report.note(row, 'teleport', weight, `${road}, так быстро не доехать`);
           if (away.length > 1 && total(away) >= seriesTotal)
             report.note(row, 'series', seriesWeight,
-              `Там прошло ${operations(away.length)} подряд на ${money(total(away))}`);
+              `Следом прошло ${operations(away.length)} на ${money(total(away))}, и все не в том городе, где началось`);
         }
       }
     }
@@ -3729,7 +3803,7 @@ const standard = {
         report.note(row, 'amount', known ? inCaseWeight : calm ? trusted.weight : weight, text);
         if (calm)
           report.note(row, 'landlord', 0,
-            'Но этому получателю крупно платят и другие, а деньги у него остаются: похоже на аренду');
+            'Но этому получателю крупно платят и другие, и больше половины денег остаётся у него: похоже на аренду');
         else if (!known) openCase(row, book, report, alibi, text);
       } else if (usual && row.amount >= usual * someRatio && row.amount >= someMin && !toShop) {
         report.note(row, 'amount', someWeight, text);
@@ -3742,14 +3816,15 @@ const standard = {
 
 /** Вслед за крупным переводом на тот же счёт часто уходит ещё: вор или обманутый человек отправляет всё, что есть. */
 function openCase(row, book, report, alibi, text) {
-  const { beside, weight } = NOSE.amount;
-  const others = between(book.get(row.from).out, row.time - beside, row.time + beside)
-    .filter(other => other !== row && other.to === row.to && !report.isTaken(other) && !alibi.has(other.id));
+  const { beside, tiny, weight } = NOSE.amount;
+  const others = between(book.get(row.from).out, row.time - beside - 1, row.time + beside)
+    .filter(other => other !== row && other.to === row.to && other.amount >= row.amount * tiny
+      && !report.isTaken(other) && !alibi.has(other.id));
   report.open('amount', [row, ...others]);
   for (const other of others) report.note(other, 'amount', weight, `Рядом с крупным переводом на тот же счёт. ${text}`);
 }
 
-/** Хозяин квартиры: крупно платят разные люди, и за следующие сутки деньги к другим людям не уходят. */
+/** Хозяин квартиры: крупно платят разные люди, и за следующие сутки больше половины этих денег остаётся у него. */
 function isLandlord(book, row) {
   const { payers, large: times, rest, apart } = NOSE.amount.trusted, account = book.get(row.to);
   const large = account.in.filter(row => row.amount >= book.typicalLarge * times);
@@ -3770,7 +3845,7 @@ const src_core_signs_small_js = (() => {
 // Мелкие странности. Одна такая ничего не значит, поэтому веса маленькие:
 // они только добавляют уверенности, когда рядом есть признак посильнее.
 const { money, plural, times } = src_core_words_js;
-const { groupBy, total } = src_core_ledger_js;
+const { between, groupBy, total } = src_core_ledger_js;
 const { CALM, NOSE } = src_core_nose_js;
 
 const standard = {
@@ -3787,7 +3862,7 @@ const standard = {
     extraWages(book, report, alibi);
     const met = new Set();
     for (const row of book.rows) {
-      const pair = `${row.from}>${row.to}`, isFirst = !met.has(pair);
+      const pair = `${row.from}\n${row.to}`, isFirst = !met.has(pair);
       met.add(pair);
       if (alibi.has(row.id)) continue;
       const big = row.amount >= bigAmount;
@@ -3810,14 +3885,24 @@ function extraWages(book, report, alibi) {
   const { period, extra } = CALM.salary;
   for (const { out } of book.accounts.values()) {
     const wages = out.filter(row => alibi.get(row.id)?.kind === 'salary');
-    if (!wages.length) continue;
-    const isNear = row => row.time >= wages[0].time - period && row.time <= wages.at(-1).time + period;
-    for (const rows of groupBy(out.filter(row => !alibi.has(row.id) && isNear(row)), row => row.to).values()) {
-      if (rows.length < extra) continue;
-      const text = `Вместе с зарплатой этому человеку заплатили ${times(rows.length)}, всего ${money(total(rows))}`;
-      for (const row of rows) report.note(row, 'wages', NOSE.small.extraWages, text);
+    for (const [first, last] of paydays(wages, period)) {
+      const near = between(out, first - period - 1, last + period).filter(row => !alibi.has(row.id));
+      for (const rows of groupBy(near, row => row.to).values()) {
+        if (rows.length < extra) continue;
+        const text = `Вместе с зарплатой этому человеку заплатили ${times(rows.length)}, всего ${money(total(rows))}`;
+        for (const row of rows) report.note(row, 'wages', NOSE.small.extraWages, text);
+      }
     }
   }
+}
+
+/** Когда платили зарплату: начало и конец каждой выплаты. */
+function paydays(wages, period) {
+  const days = [];
+  for (const { time } of wages) {
+    if (days.length && time - days.at(-1)[1] <= period) days.at(-1)[1] = time; else days.push([time, time]);
+  }
+  return days;
 }
 return { standard };
 })();
@@ -3944,15 +4029,27 @@ function moneyNow(rows, book) {
   const senders = new Set(rows.map(row => row.from)), last = rows.at(-1);
   const ring = last.to === rows[0].from; // деньги обошли круг и вернулись
   const stopped = id => (ring ? id === last.to : !senders.has(id)) && !book.get(id).shop;
-  const ends = [...new Set(rows.map(row => row.to))].filter(stopped).map(id => {
-    const came = rows.filter(row => row.to === id), cashed = came.filter(row => row.channel === 'atm');
-    const sent = between(book.get(id).out, came[0].time - 1, Infinity).filter(row => !rows.includes(row));
-    return { id, got: total(came), cashed: total(cashed), spent: total(cashed) + total(sent) };
-  });
+  const ends = [...new Set(rows.map(row => row.to))].filter(stopped).map(id => restOn(book.get(id), rows));
   if (!ends.length) return NOTHING;
   if (ends.length === 1 && ends[0].cashed === ends[0].got) return cash({ amount: ends[0].got, time: last.time });
-  const left = ends.reduce((sum, { got, spent }) => sum + Math.max(0, got - spent), 0);
+  const left = total(ends.map(end => ({ amount: end.left })));
   return { ...(ends.length > 1 ? several(ends, left) : single(ends[0])), left, sum: left || null };
+}
+
+/**
+ * Идём по времени: деньги из дела приходят, а всё, что счёт отправил потом, считаем ушедшим из них.
+ * То, что счёт потратил раньше, к этим деньгам не относится.
+ */
+function restOn({ id, out }, rows) {
+  const came = rows.filter(row => row.to === id), cashed = total(came.filter(row => row.channel === 'atm'));
+  const sent = between(out, came[0].time - 1, Infinity).filter(row => !rows.includes(row));
+  let left = 0;
+  // в одну и ту же минуту сначала приход
+  for (const row of [...came, ...sent].sort((a, b) => a.time - b.time || (b.to === id) - (a.to === id))) {
+    if (row.to !== id) left = Math.max(0, left - row.amount);
+    else if (row.channel !== 'atm') left += row.amount;
+  }
+  return { id, got: total(came), cashed, left, spent: total(came) - left, sent: cashed + total(sent) };
 }
 
 function cash({ amount, time }) {
@@ -3965,25 +4062,25 @@ function cash({ amount, time }) {
   };
 }
 
-function single({ id, got, spent }) {
+function single({ id, got, left, spent, sent }) {
   if (!spent)
     return {
       text: `Судя по файлу, ${money(got)} ещё на счёте ${id}: после этого он ничего не отправлял.`,
       note: `ещё на счёте ${id}, судя по файлу`,
     };
-  if (spent < got)
+  if (left)
     return {
-      text: `Судя по файлу, ${money(got - spent)} ещё на счёте ${id}. Остальное, ${money(spent)}, уже ушло.`,
+      text: `Судя по файлу, ${money(left)} ещё на счёте ${id}. Остальное, ${money(spent)}, уже ушло.`,
       note: `ещё на счёте ${id}. Остальное, ${money(spent)}, уже ушло`,
     };
   return {
-    text: `Со счёта ${id} деньги уже могли уйти: потом он отправил ${money(spent)}.`,
+    text: `Со счёта ${id} деньги уже могли уйти: потом он отправил ${money(sent)}.`,
     note: `Со счёта ${id} деньги уже могли уйти`,
   };
 }
 
 function several(ends, left) {
-  const spent = ends.reduce((sum, end) => sum + Math.min(end.got, end.spent), 0);
+  const spent = total(ends.map(end => ({ amount: end.spent })));
   const accounts = `${ends.length}${'\u00A0'}счетам`;
   return {
     text: `Разошлись по ${accounts}. ${left ? `Судя по файлу, там ещё ${money(left)}` : 'Оттуда они уже могли уйти дальше'}${left && spent ? `, а ${money(spent)} уже ушло` : ''}.`,
@@ -4023,7 +4120,8 @@ function scoreAccounts(book, cases) {
     item.suspects = new Set(); // кто двигал чужие деньги: по ним дела связываются в группы
     BY_KIND[item.kind]?.(item, (id, role, text) => {
       if (!notes.has(id)) notes.set(id, []);
-      notes.get(id).push({ role, weight: ROLE_WEIGHT[role], text, item });
+      const say = typeof text === 'function' ? text : () => text; // в тексте есть номер другого счёта
+      notes.get(id).push({ role, weight: ROLE_WEIGHT[role], text: say(hub => hub), say, item });
       item.roles[id] ??= ROLES[role];
       if (!VICTIMS.has(role)) item.suspects.add(id);
     });
@@ -4043,15 +4141,14 @@ function scoreAccounts(book, cases) {
 }
 
 const BY_KIND = {
-  bait({ rows, hub }, note) {
-    const given = rows.filter(row => row.from === hub);
+  bait({ rows, hub, given }, note) {
+    const gone = rows.filter(row => row.from === hub && !given.includes(row));
     const back = rows.filter(row => row.to === hub);
-    const caught = new Set(back.map(row => row.from));
     note(hub, 'bait', `Раздал людям небольшие суммы, а они прислали ему ${money(total(back))}`);
     for (const row of back)
       note(row.from, 'lured', `Получил немного, а потом отправил ${money(row.amount)}. Возможно, человека обманули`);
-    for (const row of given)
-      if (!caught.has(row.to)) note(row.to, 'end', `Сюда ушли деньги, которые собрал ${hub}: ${money(row.amount)}`);
+    for (const row of gone)
+      if (!back.some(({ from }) => from === row.to)) note(row.to, 'end', gathered(hub, row));
   },
   pyramid({ rows, hub }, note) {
     const income = rows.filter(row => row.to === hub), back = rows.filter(row => row.from === hub);
@@ -4098,7 +4195,7 @@ const BY_KIND = {
       `Собрал ${money(total(income))}: прислали ${people(distinct(income, 'from'))}, ${out.length ? 'почти всё сразу ушло дальше' : 'и всё друг за другом'}`);
     for (const row of income)
       note(row.from, 'payer', `Отправил ${money(row.amount)} на счёт-сборщик. Возможно, человека обманули`);
-    for (const row of out) note(row.to, 'end', `Сюда ушли деньги, которые собрал ${hub}: ${money(row.amount)}`);
+    for (const row of out) note(row.to, 'end', gathered(hub, row));
   },
   split({ rows }, note) {
     const text = `${transfers(rows.length)} чуть ниже круглой суммы, вместе ${money(total(rows))}`;
@@ -4127,6 +4224,8 @@ const BY_KIND = {
     note(row.to, 'receiver', `Получил ${money(row.amount)}, и в этом переводе сразу несколько странностей`);
   },
 };
+
+const gathered = (hub, { amount }) => name => `Сюда ушли деньги, которые собрал ${name(hub)}: ${money(amount)}`;
 
 /** Сколько отправил первый счёт следа. Если он сразу разделил сумму, складываем части. */
 const sentFirst = rows => total(rows.filter(row => row.from === rows[0].from));
@@ -4204,7 +4303,7 @@ return { scoreAccounts, sentFirst };
 const src_core_cases_js = (() => {
 // Дела: каждую найденную схему превращаем в понятную карточку с заголовком, историей и советом.
 const { clock, day, duration, gap, money, number, people, plural, share, took, transfers } = src_core_words_js;
-const { distinct, highest, total } = src_core_ledger_js;
+const { distinct, groupBy, highest, total } = src_core_ledger_js;
 const { moneyNow } = src_core_money_now_js;
 const { NOSE } = src_core_nose_js;
 const { sentFirst } = src_core_roles_js;
@@ -4235,8 +4334,8 @@ const span = rows => took(rows[0].time, rows.at(-1).time);
 const middlemen = rows => distinct(rows.filter(row => rows.some(item => item.from === row.to)), 'to');
 
 function longestStop({ next }, rows) {
-  const stuck = rows.find(row => !next[row.id].length && row !== rows.at(-1));
-  if (stuck) return `Часть денег осталась на счёте ${stuck.to}.`;
+  const ends = new Set(rows.filter(row => !next[row.id].length).map(row => row.to));
+  if (ends.size > 1) return `Дальше след теряется сразу на ${plural(ends.size, 'счёте', 'счетах', 'счетах')}.`;
   const times = new Map(rows.map(row => [row.id, row.time]));
   const longest = highest(rows, row => Math.max(0, ...next[row.id].map(id => gap(row.time, times.get(id)))));
   return longest > NOSE.chain.pairWait
@@ -4251,7 +4350,7 @@ const TEXT = {
   chain: (item, rows) => {
     const branches = distinct(rows.filter(row => row.from === rows[0].from), 'to');
     const passed = plural(middlemen(rows), 'счёт', 'счёта', 'счетов');
-    const way = branches > 1 ? `разошлись на ${branches} части и прошли через ${passed}` : `прошли через ${passed}`;
+    const way = branches > 1 ? `разошлись на ${plural(branches, 'часть', 'части', 'частей')} и прошли через ${passed}` : `прошли через ${passed}`;
     return {
       title: `Цепочка: ${transfers(rows.length)}`,
       story: `${money(sentFirst(rows))} за ${span(rows)} ${way}. ${longestStop(item, rows)}${cashOut(rows)}`,
@@ -4268,7 +4367,7 @@ const TEXT = {
   }),
   ring: (item, rows) => ({
     title: `Кольцо: ${plural(rows.length, 'счёт', 'счёта', 'счетов')}`,
-    story: `${money(rows[0].amount)} прошли по кругу и через ${span(rows)} вернулись на счёт ${rows[0].from}. Обычным людям такой круг не нужен.`,
+    story: `${money(rows[0].amount)} прошли по кругу, и через ${span(rows)} на счёт ${rows[0].from} вернулось ${money(rows.at(-1).amount)}. Обычно так деньги не ходят.`,
     ask: `Узнайте у владельца ${rows[0].from}, зачем деньги ходили по кругу`,
   }),
   collector: ({ hub }, rows) => {
@@ -4280,14 +4379,13 @@ const TEXT = {
         + (
           out.length
             ? `Потом ${share(total(out), total(income))} ушло дальше.${cashOut(rows)}`
-            : 'Суммы для них крупные, а шли друг за другом, будто по команде.'),
+            : 'Такие суммы в этом файле редкость, а пришли они друг за другом, будто по команде.'),
       ask: `Спросите тех, кто платил на ${hub}, за что они платили`,
       amount: total(income),
     };
   },
-  bait: ({ hub }, rows) => {
+  bait: ({ hub, given }, rows) => {
     const back = rows.filter(row => row.to === hub);
-    const given = rows.filter(row => row.from === hub && back.some(({ from }) => from === row.to));
     const caught = people(distinct(back, 'from'));
     return {
       title: `Наживка: ${caught}`,
@@ -4349,7 +4447,7 @@ const TEXT = {
   teleport: (item, rows) => ({
     title: `Телепорт: ${rows[0].city} и ${rows[1].city}`,
     story: `С одного счёта заплатили в городе ${rows[0].city}, а через ${took(rows[0].time, rows[1].time)} в городе ${rows[1].city}. `
-      + `Между ними ${number(item.km)} км, так быстро не доехать.${rows.length > 2 ? ` Всего там ушло ${money(total(rows.slice(1)))}.` : ''}`,
+      + `Между ними ${number(item.km)} км, так быстро не доехать.${rows.length > 2 ? ` ${afterwards(rows.slice(1))}` : ''}`,
     ask: `Спросите владельца ${rows[0].from}, где он был ${day(rows[0].time)} и у него ли карта`,
     amount: total(rows.slice(1)),
   }),
@@ -4373,6 +4471,12 @@ const TEXT = {
     odd: 'Здесь сразу несколько странностей.', ask: askOwner(row),
   }),
 };
+
+/** Сколько потратили после прыжка: по каждому городу отдельно. */
+function afterwards(rows) {
+  const cities = [...groupBy(rows, row => row.city)].map(([city, own]) => `${city}, ${money(total(own))}`);
+  return cities.length > 1 ? `Потом платили в разных городах: ${cities.join('; ')}.` : `Всего там ушло ${money(total(rows))}.`;
+}
 return { describeCases, askOwner };
 })();
 
@@ -4474,7 +4578,7 @@ function analyze(rows) {
 
   const met = new Set();
   for (const row of rows) {
-    const pair = `${row.from}>${row.to}`;
+    const pair = `${row.from}\n${row.to}`;
     row.risk = judge(row, book, report.reasons.get(row.id) ?? [], alibi.get(row.id), met.has(pair));
     row.cases = [];
     met.add(pair);
@@ -4535,6 +4639,7 @@ const COLUMNS = [
 
 const DELIMITERS = [',', ';', '\t', '|'];
 const MAX_PROBLEMS = 200;
+const MAX_AMOUNT = 1e12; // триллион тенге: таких переводов не бывает, это сбой в файле
 
 /** Байты файла в текст. Excel в Казахстане часто сохраняет CSV в кодировке Windows-1251. */
 function decodeFile(buffer) {
@@ -4573,6 +4678,8 @@ function readTable(text, columns, read) {
   }
 
   const place = Object.fromEntries(columns.map(column => [column.key, find(column)])), [{ key: first }] = columns;
+  const twice = Object.values(place).find(at => header.lastIndexOf(header[at]) !== at);
+  if (twice !== undefined) return fail(`Колонка ${header[twice]} встречается дважды, и непонятно, какой верить.`);
   const rows = [], problems = [], seen = new Set();
   let problemCount = 0;
 
@@ -4627,9 +4734,11 @@ function readRow(value, seen) {
   const id = value('transaction_id'), from = value('sender_account'), to = value('receiver_account');
   const when = value('timestamp'), sum = value('amount');
   const time = parseTime(when), amount = parseAmount(sum);
-  const age = Number.parseInt(value('sender_account_age_days'), 10);
+  const age = value('sender_account_age_days');
 
   if (!id) return { problem: 'нет номера операции' };
+  // номер попадёт в results.csv как есть, а Excel по знаку «=» запустил бы его как формулу
+  if (/^(=|@|[+-]\D)/.test(id)) return { problem: `номер «${id}» похож на формулу Excel` };
   if (seen.has(id)) return { problem: `номер ${id} уже встречался выше` };
   if (!from || !to) return { problem: `${id}: не указан счёт отправителя или получателя` };
   if (time === null) return { problem: `${id}: ${aboutTime(when)}` };
@@ -4640,7 +4749,7 @@ function readRow(value, seen) {
       id, time, from, to, amount,
       channel: value('channel').toLowerCase(),
       city: value('city'),
-      age: Number.isFinite(age) && age >= 0 ? age : null,
+      age: /^\d+([.,]0+)?$/.test(age) ? Number.parseInt(age, 10) : null, // «365.0» пишет Python
     },
   };
 }
@@ -4652,26 +4761,29 @@ const HOME = 5 * 60; // время Казахстана: UTC+5, в минута�
  * Если пояс указан («Z», «+03:00»), переводим на время Казахстана: иначе дневные переводы попали бы в ночные.
  */
 function parseTime(text) {
-  const clock = '[ T]+(\\d{1,2}):(\\d{2})(?::(\\d{2})(?:\\.\\d+)?)?(Z|[+-]\\d{2}:?\\d{2})?$';
+  const clock = '[ T]+(\\d{1,2}):(\\d{2})(?::(\\d{2})(?:\\.(\\d+))?)?(Z|[+-]\\d{2}:?\\d{2})?$';
   const iso = new RegExp(`^(\\d{4})-(\\d{1,2})-(\\d{1,2})${clock}`).exec(text);
   const local = iso ? null : new RegExp(`^(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})${clock}`).exec(text);
   if (!iso && !local) return null;
 
   const [year, month, day] = iso ? [iso[1], iso[2], iso[3]] : [local[3], local[2], local[1]];
   const [hour, minute, second] = (iso ?? local).slice(4, 7).map(part => Number(part ?? 0));
-  const time = Date.UTC(year, month - 1, day, hour, minute, second), check = new Date(time);
+  const thousandths = Math.floor(Number(`0.${(iso ?? local)[7] ?? 0}`) * 1000);
+  const time = Date.UTC(year, month - 1, day, hour, minute, second, thousandths), check = new Date(time);
   const real = check.getUTCMonth() === month - 1
     && check.getUTCDate() === Number(day)
     && hour < 24
     && minute < 60
     && second < 60;
-  return real ? time + shiftHome((iso ?? local)[7]) : null;
+  const shift = shiftHome((iso ?? local)[8]);
+  return real && shift !== null ? time + shift : null;
 }
 
-/** На сколько сдвинуть время с таким поясом, чтобы получилось местное. */
+/** На сколько сдвинуть время с таким поясом, чтобы получилось местное. null: таких поясов не бывает. */
 function shiftHome(zone) {
   if (!zone) return 0;
   const [, sign, hours, minutes] = /^([+-])(\d{2}):?(\d{2})$/.exec(zone) ?? ['', '+', 0, 0]; // «Z» это нулевой пояс
+  if (hours > 14 || minutes > 59) return null;
   return (HOME - Number(`${sign}1`) * (hours * 60 + Number(minutes))) * MINUTE;
 }
 
@@ -4693,15 +4805,18 @@ function parseAmount(text) {
     if (thousands && extra === undefined && /^\d{0,2}$/.test(rest)) return Number(`${groups.join('')}.${rest || 0}`);
   }
   const plain = digits.replace(',', '.');
-  if (!/^\d+(\.\d+)?$/.test(plain) || Number(plain) <= 0) return null;
-  return Math.round(Number(plain) * 100) / 100;
+  if (!/^\d+(\.\d+)?$/.test(plain)) return null;
+  const amount = Math.round(Number(plain) * 100) / 100;
+  return amount > 0 && amount <= MAX_AMOUNT ? amount : null;
 }
 
 const bareNumber = text => text.replace(/[\s\u00A0\u202F'’]|₸|тг\.?|тенге|kzt/gi, '');
 
 function aboutAmount(text) {
   if (!text) return 'не указана сумма';
-  if (/^(-.*\d.*|0+([.,]0+)?)$/.test(bareNumber(text))) return `сумма «${text}»: нужна сумма больше нуля`;
+  const digits = bareNumber(text);
+  if (/^\d{12,}/.test(digits)) return `сумма «${text}» слишком большая, похоже на ошибку в файле`;
+  if (/^(-.*\d.*|0+([.,]0+\d*)?)$/.test(digits)) return `сумма «${text}»: нужна сумма больше нуля`;
   return `сумма «${text}» не похожа на число`;
 }
 
@@ -4857,10 +4972,13 @@ function findWallets({ rows, accounts }, coins) {
     const lucky = shifts.filter((_, i) => sum(tests, test => test.others[i]) >= now - 1e-9).length;
     if ((1 + lucky) / (1 + shifts.length) > MAX_CHANCE) continue;
 
-    const links = connect(tests.filter(({ rate }) => rate <= RARE));
-    if (links.length) found.push(describe(id, own, links, { lucky, tries: shifts.length }));
+    found.push({ id, own, lucky, weight: now, tests: tests.filter(({ rate }) => rate <= RARE) });
   }
-  return found.sort((a, b) =>
+
+  const used = new Set(), sure = found.sort((a, b) => a.lucky - b.lucky || b.weight - a.weight);
+  const wallets = sure.map(({ id, own, lucky, tests }) =>
+    describe(id, own, connect(tests, used), { lucky, tries: shifts.length }));
+  return wallets.filter(({ links }) => links.length).sort((a, b) =>
     b.cases.length - a.cases.length || b.links.length - a.links.length || b.amount - a.amount);
 }
 
@@ -4877,13 +4995,15 @@ function howRare(delay, tries) {
   return { rate: rate(delay), weight: weigh(delay), others: tries.map(weigh) };
 }
 
-/** Каждому переводу на кошелёк своя банковская операция: на одни и те же деньги дважды не купишь. */
-function connect(tests) {
-  const used = new Set();
+/**
+ * Каждому переводу на кошелёк своя банковская операция: на одни и те же деньги дважды не купишь.
+ * used: что уже занято. Если на одни деньги похожи два кошелька, они достаются тому, где совпадение надёжнее.
+ */
+function connect(tests, used) {
   return tests.flatMap(({ coin, fit }) => {
     // сначала берём перевод из дела, а из них последний
     const free = fit.filter(row => !used.has(row)), row = free.findLast(({ cases }) => cases.length) ?? free.at(-1);
-    used.add(row);
+    if (row) used.add(row);
     return row ? [{ coin, row, delay: gap(row.time, coin.time) }] : [];
   });
 }
@@ -5721,9 +5841,8 @@ const SHORT = {
       out ? `, и ${share(out, amount)} уже ушло дальше.` : ' на один счёт.',
     ];
   },
-  bait: ({ amount, rows, hub }) => {
+  bait: ({ amount, rows, hub, given }) => {
     const back = rows.filter(row => row.to === hub);
-    const given = rows.filter(row => row.from === hub && back.some(({ from }) => from === row.to));
     return [
       `Счёт раздал ${money(total(given))}, а `,
       { strong: `${people(distinct(back, 'from'))} вернули ${money(amount)}` }, '.',
@@ -6769,7 +6888,7 @@ return { steppe };
 // src/dog/views.js
 const src_dog_views_js = (() => {
 // Что показать в окошке: для каждого состояния слова, кнопки и картинка. Как это нарисовать, решает window.js.
-const { total } = src_core_ledger_js;
+const { movesOf, total } = src_core_ledger_js;
 const { clock, dayAndClock, money, plural, transfers } = src_core_words_js;
 const { accountText, alarmText, bills } = src_dog_talk_js;
 
@@ -6861,7 +6980,7 @@ const VIEWS = {
       : {
         fan: hot && rows
           ? fanOf(rows, result.accounts, id)
-          : { ...fanOf([...account.in, ...account.out], result.accounts, id), tone: 'calm' },
+          : { ...fanOf(movesOf(account), result.accounts, id), tone: 'calm' },
       };
     return {
       ...base,
@@ -8169,19 +8288,19 @@ const src_core_explain_js = (() => {
 // и у каждого факта пишем номера операций, чтобы его можно было проверить. Выдумать здесь нечего.
 const { age, day, dayAndClock, few, money, people, transfers } = src_core_words_js;
 const { askOwner } = src_core_cases_js;
-const { distinct, total } = src_core_ledger_js;
+const { distinct, movesOf, total } = src_core_ledger_js;
 
 const MAX_IDS = 6, MAX_FACTS = 5;
 const HACKED = new Set(['burst', 'card']); // картой или телефоном мог пользоваться кто-то чужой
 
 /**
  * @returns {{ who: string, facts: [{ text, rows }], calm: [{ text, rows }], unknown: string, questions: string[] }}
- * rows: операции, на которых держится факт
+ * rows: операции, на которых держится факт, name: как называть счета, если не по номеру
  */
-function explainAccount(account) {
-  const { risk, role } = account, facts = account.notes.slice(0, MAX_FACTS).map(note => fact(account.id, note));
+function explainAccount(account, name = id => id) {
+  const { risk, role } = account, facts = account.notes.slice(0, MAX_FACTS).map(note => fact(account.id, note, name));
   return {
-    who: `Счёт ${account.id}: ${role}. Риск ${risk.score} из 100, ${risk.level.name}.${account.victim ? ' Этот человек мог сам пострадать.' : ''}`,
+    who: `Счёт ${name(account.id)}: ${role}. Риск ${risk.score} из 100, ${risk.level.name}.${account.victim ? ' Этот человек мог сам пострадать.' : ''}`,
     facts: facts.length ? facts : [{ text: 'В подозрительных схемах этот счёт не участвует.', rows: [] }],
     calm: calmFacts(account),
     unknown: facts.length ? 'По переводам не видно, знал ли владелец, откуда эти деньги и куда они идут дальше.' : '',
@@ -8234,14 +8353,14 @@ const idsOf = rows => few(rows.map(row => row.id), MAX_IDS);
 
 const ownRows = (id, item) => item.rows.filter(row => row.from === id || row.to === id);
 
-function fact(id, { text, item }) {
+function fact(id, { say, item }, name) {
   const rows = ownRows(id, item);
-  return { text: `${dayAndClock(rows[0].time)}. ${text}.`, rows };
+  return { text: `${dayAndClock(rows[0].time)}. ${say(name)}.`, rows };
 }
 
 function calmFacts({ in: income, out, cases, age: days }) {
   const inCase = new Set(cases.flatMap(item => item.rows.map(row => row.id))), facts = [];
-  const quiet = [...income, ...out].filter(row => !inCase.has(row.id) && row.risk.score < 40);
+  const quiet = movesOf({ in: income, out }).filter(row => !inCase.has(row.id) && row.risk.score < 40);
   for (const [kind, text] of Object.entries(ALIBIS)) {
     const rows = quiet.filter(row => row.risk.alibi === kind);
     if (rows.length) facts.push({ text: text(rows), rows });
@@ -8348,9 +8467,12 @@ const RULES = [
   'Не больше 120 слов, без заголовков и списков.',
 ];
 
-/** @returns {{ text: string, marks: Map }} marks: метка → { type: 'row' или 'account', id } */
+/**
+ * @returns {{ text: string, data: string, marks: Map }} data: только посчитанное, без правил,
+ * marks: метка → { type: 'row' или 'account', id }
+ */
 function askAbout(account) {
-  const { who, facts, calm, unknown } = explainAccount(account), marks = new Map(), known = new Map();
+  const marks = new Map(), known = new Map();
   const mark = (type, id) => {
     const key = `${type} ${id}`;
     if (!known.has(key)) {
@@ -8360,48 +8482,48 @@ function askAbout(account) {
     }
     return `[${known.get(key)}]`;
   };
-  mark('account', account.id);
-  const near = new Set(account.cases.flatMap(item => item.accounts));
-  const hide = text => hideIds(text, [account.id, ...near], id => mark('account', id));
+  mark('account', account.id); // хозяин счёта всегда [С1]
+  // метки встают вместо номеров сразу, поэтому настоящих номеров в тексте не бывает
+  const { who, facts, calm, unknown } = explainAccount(account, id => mark('account', id));
   const line = ({ text, rows }) =>
-    `- ${hide(text)}${rows.slice(0, MAX_ROWS).map(row => ` ${mark('row', row.id)}`).join('')}`;
-  const text = [
-    'Помоги сотруднику банка разобраться в счёте. Ниже всё, что посчитала программа.',
-    'Объясни простыми словами, что здесь странно, что говорит в пользу владельца и с чего начать проверку.', '',
-    'Правила:', ...RULES.map(rule => `- ${rule}`), '',
-    hide(who), ...facts.map(line),
+    `- ${text}${rows.slice(0, MAX_ROWS).map(row => ` ${mark('row', row.id)}`).join('')}`;
+  const data = tidy([
+    who, ...facts.map(line),
     ...(calm.length ? ['', 'В пользу владельца:', ...calm.map(line)] : []),
     ...(unknown ? ['', unknown] : []),
-  ].join('\n').replace(/[\u00A0\u202F]/g, ' ').trim();
-  return { text, marks };
+  ]);
+  const text = tidy([
+    'Помоги сотруднику банка разобраться в счёте. Ниже всё, что посчитала программа.',
+    'Объясни простыми словами, что здесь странно, что говорит в пользу владельца и с чего начать проверку.', '',
+    'Правила:', ...RULES.map(rule => `- ${rule}`), '', data,
+  ]);
+  return { text, data, marks };
 }
 
-/** Номер из одной-двух цифр не меняем: его не отличить от обычного числа, и человека по нему не узнать. */
-function hideIds(text, ids, toMark) {
-  const list = [...new Set(ids)]
-    .filter(id => /\p{L}|\d{5}/u.test(id) && text.includes(id))
-    .sort((a, b) => b.length - a.length);
-  if (!list.length) return text;
-  const pattern = list.map(id => id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
-  return text.replace(new RegExp(`(?<![\\p{L}\\d])(${pattern})(?![\\p{L}\\d])`, 'gu'), toMark);
-}
+const tidy = lines => lines.join('\n').replace(/[\u00A0\u202F]/g, ' ').trim();
 
 // нейросеть может написать метку латиницей или с маленькой буквы
 const LOOKALIKE = { C: 'С', c: 'С', с: 'С', P: 'П', п: 'П' };
-const BLAME = /(?:винов(?:ен|на|ат|ны)|мошенни|преступн|заблокир|арест)\p{L}*/giu;
+// обвинения и решения за банк: этого пёс не говорит никогда
+const BLAME = [
+  '(?:винов(?:ен|на|ат|ны)|мошенни|преступн|обманщи|укра[лд]|блокир|заморо[зж]|арест)\\p{L}*',
+  '(?<!\\p{L})вор(?:а|у|ом|ы|ов|ам|ами)?(?!\\p{L})',
+].join('|');
 const PIECES = new RegExp([
-  '(?<mark>\\[[СCсcПPп]\\d+\\]|(?<![\\p{L}\\d])[СCсcПPп]\\d+(?![\\p{L}\\d]))', `(?<blame>${BLAME.source})`,
-  '(?<number>\\d+(?:[\\s\\u00A0\\u202F]\\d{3})*(?:[.,:]\\d+)?)',
+  '(?<mark>\\[[СCсcПPп]\\d+\\]|(?<![\\p{L}\\d])[СCсcПPп]\\d+(?![\\p{L}\\d]))', `(?<blame>\\p{L}*(?:${BLAME}))`,
+  '(?<number>\\d+(?:[\\s\\u00A0\\u202F]\\d{3})*(?:[.,:]\\d+)?)(?<unit>\\s*(?:₸|тенге|тг(?!\\p{L})|%))?',
 ].join('|'), 'giu');
 
 /**
  * Сверить ответ с вопросом: каждая метка и каждое число должны быть в том, что посчитал пёс.
+ * Верно ли число стоит на своём месте, программа не понимает, это решает человек.
  * @returns {{ parts: object[], wrong: string[], right: number }} parts: текст кусками, { text, type, id } ссылка,
  * { text, wrong: true } не сошлось
  */
-function checkAnswer(answer, { text: question, marks }) {
-  const numbers = new Set([...question.matchAll(PIECES)].filter(({ groups }) => groups.number).map(([found]) => plain(
-    found)));
+function checkAnswer(answer, { data, marks }) {
+  const known = new Set();
+  for (const { groups } of data.matchAll(PIECES))
+    if (groups.number) known.add(plain(groups.number)).add(measured(groups));
   const text = answer.trim(), parts = [], wrong = new Set();
   let done = 0, right = 0;
   const put = (from, to, piece) => {
@@ -8416,18 +8538,21 @@ function checkAnswer(answer, { text: question, marks }) {
       const name = found.replace(/[[\]]/g, ''), target = marks.get((LOOKALIKE[name[0]] ?? name[0]) + name.slice(1));
       if (target) right++; else wrong.add(name);
       put(index, end, target ? { text: target.id, ...target } : { text: name, wrong: true });
-    } else if (groups.blame || !isKnown(found, numbers)) {
+    } else if (groups.blame || !(known.has(measured(groups)) || isSmall(groups))) {
       wrong.add(found);
       put(index, end, { text: found, wrong: true });
-    } else if (plain(found).length > 1) right++;
+    } else if (!isSmall(groups)) right++;
   }
   if (done < text.length) parts.push({ text: text.slice(done) });
   return { parts, wrong: [...wrong], right };
 }
 
 const plain = number => number.replace(/[\s\u00A0\u202F]/g, '').replace('.', ',');
+/** Число вместе с тем, что оно меряет: 95% и 95 ₸ это разные факты. */
+const measured = ({ number, unit = '' }) =>
+  plain(number) + (unit.trim() && (unit.includes('%') ? '%' : '₸'));
 /** Число до десяти нейросеть могла посчитать сама: «два перевода». Всё остальное должно быть в вопросе. */
-const isKnown = (found, numbers) => numbers.has(plain(found)) || /^\d$|^10$/.test(plain(found));
+const isSmall = ({ number, unit }) => !unit && /^\d$|^10$/.test(plain(number));
 return { askAbout, checkAnswer };
 })();
 
@@ -8476,9 +8601,9 @@ function answerView({ parts, wrong, right }) {
           ? el('mark', null, part.text)
           : part.text))),
     el(wrong.length ? 'p.trouble' : 'p', null,
-      wrong.length ? `Осторожно: ${wrong.map(text => `«${text}»`).join(', ')}. Этого пёс не считал.`
+      wrong.length ? `Осторожно: ${wrong.map(text => `«${text}»`).join(', ')}. В разборе пса этого нет.`
       : right
-        ? `Сверено с разбором: ${facts}, лишнего нет.`
+        ? `Есть в разборе: ${facts}. Правильно ли они поняты, проверьте сами.`
         : 'В ответе нет ни номеров, ни чисел, поэтому сверить его не с чем.'),
     el('p.hint', null, 'Это черновик нейросети. Решает человек.'),
   ];
@@ -8714,13 +8839,13 @@ class Picture {
   finish(shape, own = false, route = this.cases[0]?.rows ?? []) {
     const { nodes } = this, links = new Map();
     const put = (from, to, rows, hot, both = false) => {
-      const key = `${from} ${to}`, alarm = rows.some(row => row.risk.score >= SUSPICIOUS);
+      const key = arrow(from, to), alarm = rows.some(row => row.risk.score >= SUSPICIOUS);
       links.set(key, { key, from, to, rows, hot, both, alarm });
       return links.get(key);
     };
     /** Подозрительный перевод ложится на стрелку, а если её ещё нет, появляется новая. */
     const addHot = row => {
-      const link = links.get(`${row.from} ${row.to}`);
+      const link = links.get(arrow(row.from, row.to));
       if (!link) return put(row.from, row.to, [row], [row]);
       link.rows.push(row);
       link.hot.push(row);
@@ -8735,7 +8860,7 @@ class Picture {
     for (const coin of this.coins.filter(near)) addHot(coin).guess = true;
     // Остальные: по одной линии между соседом и его счётом, даже если они платили друг другу
     for (const node of nodes.values()) {
-      if (!node.parent || links.has(`${node.id} ${node.parent}`) || links.has(`${node.parent} ${node.id}`)) continue;
+      if (!node.parent || links.has(arrow(node.id, node.parent)) || links.has(arrow(node.parent, node.id))) continue;
       const [from, to] = node.side < 0 ? [node.id, node.parent] : [node.parent, node.id];
       if (node.more) { put(from, to, [], []); continue; }
       const there = this.accounts.get(from).out.filter(row => row.to === to);
@@ -8759,6 +8884,9 @@ function caseLayers(rows) {
   }
   return layers;
 }
+
+/** Имя стрелки. В номере счёта может быть пробел, поэтому через пробел склеивать нельзя. */
+const arrow = (from, to) => JSON.stringify([from, to]);
 return { caseGraph, groupGraph, walletGraph, accountGraph, caseLayers };
 })();
 
@@ -9953,7 +10081,7 @@ return { TOP, MAX_ROWS, ENDING, buildReport, aboutFile, inShort, describeTrace, 
 const src_report_account_js = (() => {
 // Отчёт по одному счёту: всё, что нужно сотруднику перед звонком владельцу. Только тексты и числа, без страницы.
 const { explainAccount, idsOf } = src_core_explain_js;
-const { total } = src_core_ledger_js;
+const { movesOf, total } = src_core_ledger_js;
 const { levelOf } = src_core_score_js;
 const { money } = src_core_words_js;
 const { accountGraph } = src_graph_picture_js;
@@ -9964,10 +10092,10 @@ const { MAX_ROWS, aboutFile, describeRow, describeTrace, fact, inShort, roleAndA
 const NEAR = 2; // на листе А4 места мало, поэтому спокойных соседей показываем по двое, а остальных числом
 
 function buildAccountReport({ result, id, file, crypto = null, now = new Date() }) {
-  const account = result.accounts.get(id), { risk } = account, rows = [...account.in, ...account.out];
+  const account = result.accounts.get(id), { risk } = account, rows = movesOf(account);
   const { who, facts, calm, unknown, questions } = explainAccount(account);
   const about = aboutFile(result, file, crypto, now), wallets = walletsFrom(crypto?.wallets ?? [], account.in);
-  const partners = new Set([...account.in.map(row => row.from), ...account.out.map(row => row.to)]);
+  const partners = new Set(rows.flatMap(row => [row.from, row.to]).filter(other => other !== id));
   const withIds = list => list.map(item => ({ text: item.text, ids: idsOf(item.rows) }));
   return {
     ...about,
@@ -10232,6 +10360,7 @@ return { reasonsCsv };
 const src_report_open_js = (() => {
 // Показывает отчёт вместо экрана и сразу зовёт печать.
 // Закрыть можно кнопкой, клавишей Esc или кнопкой «Назад» в браузере.
+const { movesOf } = src_core_ledger_js;
 const { app } = src_ui_state_js;
 const { download, fileName } = src_ui_dom_js;
 const { buildAccountReport } = src_report_account_js;
@@ -10255,7 +10384,7 @@ function openAccountReport(id) {
   const table = {
     title: 'Скачать таблицу',
     onclick: () => download(`tazy-${fileName(id)}.csv`,
-      reasonsCsv([...account.in, ...account.out], app.crypto?.wallets))
+      reasonsCsv(movesOf(account), app.crypto?.wallets))
   };
   return show(report.pdfName, handlers => accountPage(report, handlers), [PRINT, table]);
 }
@@ -10372,7 +10501,7 @@ return { saveTable, saveScores, saveMenu };
 const src_ui_strip_js = (() => {
 // Объяснение под графом в три столбца: почему такая оценка, где деньги и что сделать.
 const { adviceFor, adviceForRow } = src_core_explain_js;
-const { total } = src_core_ledger_js;
+const { movesOf, total } = src_core_ledger_js;
 const { ALIBI_LIMIT, NOSE, VICTIM_LIMIT } = src_core_nose_js;
 const { after, age, channelName, dayAndClock, money, number, plural, took, transfers } = src_core_words_js;
 const { aboutWallet, boughtBy, trace } = src_crypto_words_js;
@@ -10448,7 +10577,7 @@ const STRIPS = {
     const { risk } = account;
     const advice = adviceFor(account);
     const here = app.focus.type === 'account' && app.focus.id === account.id;
-    const partners = new Set([...account.in.map(row => row.from), ...account.out.map(row => row.to)]);
+    const partners = new Set(movesOf(account).flatMap(row => [row.from, row.to]).filter(id => id !== account.id));
     return [
       [
         `Почему ${risk.score}`, 'why', reasons(risk),
@@ -10580,6 +10709,7 @@ return { PARTS, titleOf };
 // src/ui/detail.js
 const src_ui_detail_js = (() => {
 // Дело, группа, кошелёк или счёт целиком: заголовок, путь денег, объяснение и под ними таблица переводов.
+const { movesOf } = src_core_ledger_js;
 const { transfers } = src_core_words_js;
 const { aboutWallet } = src_crypto_words_js;
 const { go, goBack, select } = src_ui_app_js;
@@ -10640,7 +10770,7 @@ const ABOUT = {
   account: account => ({
     score: account.risk.score, title: account.id, note: roleAndAge(account),
     story: 'Слева те, кто платил этому счёту. Справа те, кому платил он.',
-    rows: [...account.in, ...account.out].sort((a, b) => b.risk.score - a.risk.score || b.time - a.time),
+    rows: movesOf(account).sort((a, b) => b.risk.score - a.risk.score || b.time - a.time),
   }),
 };
 
@@ -10837,22 +10967,24 @@ function readAnswers(text) {
   const table = lines.map(line => splitLine(line, delimiter).cells.map(cell => cell.trim()));
   const header = table[0].map(name => name.toLowerCase()), id = header.indexOf('transaction_id');
   if (id < 0) return fail('В файле с ответами нужна колонка transaction_id.');
-  const named = header.findIndex(name => /label|fraud|suspicious|scheme|answer|risk|ответ|схема/.test(name));
+  const named = header.findIndex(name => /label|fraud|suspicious|scheme|answer|risk|score|ответ|схема|оценка/.test(name));
   const mark = named >= 0 ? named : header.length - 1;
   if (mark === id)
     return fail('В файле с ответами нужна вторая колонка: 1, если операция подозрительная, и 0, если нет.');
 
-  const values = table.slice(1).map(cells => (cells[mark] ?? '').toLowerCase());
-  // оценки 0–100
-  const scores = values.every(value => /^\d+([.,]\d+)?$/.test(value)) && values.some(value => Number(value) > 1);
+  // что в колонке: оценки от 0 до 100, названия схем или просто да и нет
+  const scores = /score|risk|оценка/.test(header[mark]), schemes = /scheme|схема/.test(header[mark]);
   const truth = new Map(), known = new Set();
-  table.slice(1).forEach((cells, i) => {
+  for (const [i, cells] of table.slice(1).entries()) {
+    const value = (cells[mark] ?? '').toLowerCase(), score = Number(value.replace(',', '.'));
+    const bad = scores ? !(value && score >= 0 && score <= 100) : !schemes && !YES.has(value) && !NO.has(value);
+    if (!value && !schemes) continue; // про эту операцию ответа нет
+    if (bad) return fail(`Строка ${i + 2}: непонятный ответ «${value}». ${scores ? 'Нужна оценка от 0 до 100.' : 'Нужны 1 и 0.'}`);
     known.add(cells[id]);
-    const value = values[i];
-    if (scores ? Number(value) >= SUSPICIOUS : !NO.has(value))
-      truth.set(cells[id], scores || YES.has(value) ? 'подозрительный перевод' : value);
-  });
-  return { truth, known, error: null };
+    if (scores ? score >= SUSPICIOUS : !NO.has(value))
+      truth.set(cells[id], schemes && !YES.has(value) ? value : 'подозрительный перевод');
+  }
+  return { truth, known, error: known.size ? null : 'В колонке с ответами пусто.' };
 }
 return { readAnswers };
 })();
@@ -11630,7 +11762,7 @@ function ownAnswers(refresh) {
     const rows = app.result.rows.filter(row => known.has(row.id));
     const problem = error
       ?? (rows.length ? null : 'Номера операций в ответах не совпали ни с одним переводом из открытого файла.');
-    view.answers = problem ? { problem } : compare(rows, truth);
+    view.answers = problem ? { problem } : { ...compare(rows, truth), unknown: known.size - rows.length };
     refresh();
   } });
   const { answers: show } = view;
@@ -11647,6 +11779,9 @@ function ownAnswers(refresh) {
       el('dl.facts', null,
         fact(`${number(show.found)} из ${number(show.hidden)}`, 'нашёл'),
         fact(number(show.extra.length), 'ложных тревог')),
+      (show.unknown > 0 || show.count < app.result.rows.length)
+        && el('p.hint', null, `Сверили ${number(show.count)} из ${number(app.result.rows.length)} переводов файла.`
+          + `${show.unknown ? ` Ещё ${number(show.unknown)} из ответов в этом файле нет.` : ''}`),
       el('div.halves', null, mistakes('Пропустил', show.missed, openRow),
         mistakes('Ложные тревоги', show.extra, openRow))]));
 }

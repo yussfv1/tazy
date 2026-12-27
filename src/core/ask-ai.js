@@ -12,9 +12,12 @@ const RULES = [
   'Не больше 120 слов, без заголовков и списков.',
 ];
 
-/** @returns {{ text: string, marks: Map }} marks: метка → { type: 'row' или 'account', id } */
+/**
+ * @returns {{ text: string, data: string, marks: Map }} data: только посчитанное, без правил,
+ * marks: метка → { type: 'row' или 'account', id }
+ */
 export function askAbout(account) {
-  const { who, facts, calm, unknown } = explainAccount(account), marks = new Map(), known = new Map();
+  const marks = new Map(), known = new Map();
   const mark = (type, id) => {
     const key = `${type} ${id}`;
     if (!known.has(key)) {
@@ -24,48 +27,48 @@ export function askAbout(account) {
     }
     return `[${known.get(key)}]`;
   };
-  mark('account', account.id);
-  const near = new Set(account.cases.flatMap(item => item.accounts));
-  const hide = text => hideIds(text, [account.id, ...near], id => mark('account', id));
+  mark('account', account.id); // хозяин счёта всегда [С1]
+  // метки встают вместо номеров сразу, поэтому настоящих номеров в тексте не бывает
+  const { who, facts, calm, unknown } = explainAccount(account, id => mark('account', id));
   const line = ({ text, rows }) =>
-    `- ${hide(text)}${rows.slice(0, MAX_ROWS).map(row => ` ${mark('row', row.id)}`).join('')}`;
-  const text = [
-    'Помоги сотруднику банка разобраться в счёте. Ниже всё, что посчитала программа.',
-    'Объясни простыми словами, что здесь странно, что говорит в пользу владельца и с чего начать проверку.', '',
-    'Правила:', ...RULES.map(rule => `- ${rule}`), '',
-    hide(who), ...facts.map(line),
+    `- ${text}${rows.slice(0, MAX_ROWS).map(row => ` ${mark('row', row.id)}`).join('')}`;
+  const data = tidy([
+    who, ...facts.map(line),
     ...(calm.length ? ['', 'В пользу владельца:', ...calm.map(line)] : []),
     ...(unknown ? ['', unknown] : []),
-  ].join('\n').replace(/[\u00A0\u202F]/g, ' ').trim();
-  return { text, marks };
+  ]);
+  const text = tidy([
+    'Помоги сотруднику банка разобраться в счёте. Ниже всё, что посчитала программа.',
+    'Объясни простыми словами, что здесь странно, что говорит в пользу владельца и с чего начать проверку.', '',
+    'Правила:', ...RULES.map(rule => `- ${rule}`), '', data,
+  ]);
+  return { text, data, marks };
 }
 
-/** Номер из одной-двух цифр не меняем: его не отличить от обычного числа, и человека по нему не узнать. */
-function hideIds(text, ids, toMark) {
-  const list = [...new Set(ids)]
-    .filter(id => /\p{L}|\d{5}/u.test(id) && text.includes(id))
-    .sort((a, b) => b.length - a.length);
-  if (!list.length) return text;
-  const pattern = list.map(id => id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
-  return text.replace(new RegExp(`(?<![\\p{L}\\d])(${pattern})(?![\\p{L}\\d])`, 'gu'), toMark);
-}
+const tidy = lines => lines.join('\n').replace(/[\u00A0\u202F]/g, ' ').trim();
 
 // нейросеть может написать метку латиницей или с маленькой буквы
 const LOOKALIKE = { C: 'С', c: 'С', с: 'С', P: 'П', п: 'П' };
-const BLAME = /(?:винов(?:ен|на|ат|ны)|мошенни|преступн|заблокир|арест)\p{L}*/giu;
+// обвинения и решения за банк: этого пёс не говорит никогда
+const BLAME = [
+  '(?:винов(?:ен|на|ат|ны)|мошенни|преступн|обманщи|укра[лд]|блокир|заморо[зж]|арест)\\p{L}*',
+  '(?<!\\p{L})вор(?:а|у|ом|ы|ов|ам|ами)?(?!\\p{L})',
+].join('|');
 const PIECES = new RegExp([
-  '(?<mark>\\[[СCсcПPп]\\d+\\]|(?<![\\p{L}\\d])[СCсcПPп]\\d+(?![\\p{L}\\d]))', `(?<blame>${BLAME.source})`,
-  '(?<number>\\d+(?:[\\s\\u00A0\\u202F]\\d{3})*(?:[.,:]\\d+)?)',
+  '(?<mark>\\[[СCсcПPп]\\d+\\]|(?<![\\p{L}\\d])[СCсcПPп]\\d+(?![\\p{L}\\d]))', `(?<blame>\\p{L}*(?:${BLAME}))`,
+  '(?<number>\\d+(?:[\\s\\u00A0\\u202F]\\d{3})*(?:[.,:]\\d+)?)(?<unit>\\s*(?:₸|тенге|тг(?!\\p{L})|%))?',
 ].join('|'), 'giu');
 
 /**
  * Сверить ответ с вопросом: каждая метка и каждое число должны быть в том, что посчитал пёс.
+ * Верно ли число стоит на своём месте, программа не понимает, это решает человек.
  * @returns {{ parts: object[], wrong: string[], right: number }} parts: текст кусками, { text, type, id } ссылка,
  * { text, wrong: true } не сошлось
  */
-export function checkAnswer(answer, { text: question, marks }) {
-  const numbers = new Set([...question.matchAll(PIECES)].filter(({ groups }) => groups.number).map(([found]) => plain(
-    found)));
+export function checkAnswer(answer, { data, marks }) {
+  const known = new Set();
+  for (const { groups } of data.matchAll(PIECES))
+    if (groups.number) known.add(plain(groups.number)).add(measured(groups));
   const text = answer.trim(), parts = [], wrong = new Set();
   let done = 0, right = 0;
   const put = (from, to, piece) => {
@@ -80,15 +83,18 @@ export function checkAnswer(answer, { text: question, marks }) {
       const name = found.replace(/[[\]]/g, ''), target = marks.get((LOOKALIKE[name[0]] ?? name[0]) + name.slice(1));
       if (target) right++; else wrong.add(name);
       put(index, end, target ? { text: target.id, ...target } : { text: name, wrong: true });
-    } else if (groups.blame || !isKnown(found, numbers)) {
+    } else if (groups.blame || !(known.has(measured(groups)) || isSmall(groups))) {
       wrong.add(found);
       put(index, end, { text: found, wrong: true });
-    } else if (plain(found).length > 1) right++;
+    } else if (!isSmall(groups)) right++;
   }
   if (done < text.length) parts.push({ text: text.slice(done) });
   return { parts, wrong: [...wrong], right };
 }
 
 const plain = number => number.replace(/[\s\u00A0\u202F]/g, '').replace('.', ',');
+/** Число вместе с тем, что оно меряет: 95% и 95 ₸ это разные факты. */
+const measured = ({ number, unit = '' }) =>
+  plain(number) + (unit.trim() && (unit.includes('%') ? '%' : '₸'));
 /** Число до десяти нейросеть могла посчитать сама: «два перевода». Всё остальное должно быть в вопросе. */
-const isKnown = (found, numbers) => numbers.has(plain(found)) || /^\d$|^10$/.test(plain(found));
+const isSmall = ({ number, unit }) => !unit && /^\d$|^10$/.test(plain(number));

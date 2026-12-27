@@ -1,5 +1,5 @@
 // Что показать в окошке: для каждого состояния слова, кнопки и картинка. Как это нарисовать, решает window.js.
-import { total } from '../core/ledger.js';
+import { movesOf, total } from '../core/ledger.js';
 import { clock, dayAndClock, money, plural, transfers } from '../core/words.js';
 import { accountText, alarmText, bills } from './talk.js';
 
@@ -91,7 +91,7 @@ export const VIEWS = {
       : {
         fan: hot && rows
           ? fanOf(rows, result.accounts, id)
-          : { ...fanOf([...account.in, ...account.out], result.accounts, id), tone: 'calm' },
+          : { ...fanOf(movesOf(account), result.accounts, id), tone: 'calm' },
       };
     return {
       ...base,

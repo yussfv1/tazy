@@ -31,8 +31,8 @@ const span = rows => took(rows[0].time, rows.at(-1).time);
 const middlemen = rows => distinct(rows.filter(row => rows.some(item => item.from === row.to)), 'to');
 
 function longestStop({ next }, rows) {
-  const stuck = rows.find(row => !next[row.id].length && row !== rows.at(-1));
-  if (stuck) return `Часть денег осталась на счёте ${stuck.to}.`;
+  const ends = new Set(rows.filter(row => !next[row.id].length).map(row => row.to));
+  if (ends.size > 1) return `Дальше след теряется сразу на ${plural(ends.size, 'счёте', 'счетах', 'счетах')}.`;
   const times = new Map(rows.map(row => [row.id, row.time]));
   const longest = highest(rows, row => Math.max(0, ...next[row.id].map(id => gap(row.time, times.get(id)))));
   return longest > NOSE.chain.pairWait
@@ -47,7 +47,7 @@ const TEXT = {
   chain: (item, rows) => {
     const branches = distinct(rows.filter(row => row.from === rows[0].from), 'to');
     const passed = plural(middlemen(rows), 'счёт', 'счёта', 'счетов');
-    const way = branches > 1 ? `разошлись на ${branches} части и прошли через ${passed}` : `прошли через ${passed}`;
+    const way = branches > 1 ? `разошлись на ${plural(branches, 'часть', 'части', 'частей')} и прошли через ${passed}` : `прошли через ${passed}`;
     return {
       title: `Цепочка: ${transfers(rows.length)}`,
       story: `${money(sentFirst(rows))} за ${span(rows)} ${way}. ${longestStop(item, rows)}${cashOut(rows)}`,

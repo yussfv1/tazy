@@ -91,7 +91,7 @@ export function age(days) {
 }
 
 const CHANNELS = { mobile: 'телефон', atm: 'банкомат', card: 'карта', web: 'сайт' };
-export const channelName = channel => CHANNELS[channel] ?? channel;
+export const channelName = channel => (Object.hasOwn(CHANNELS, channel) ? CHANNELS[channel] : channel);
 
 /** Начало списка: «ACC0001, ACC0002 и ещё 7» */
 export const few = (list, most) => list.slice(0, most).join(', ')

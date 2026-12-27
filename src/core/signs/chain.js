@@ -1,6 +1,6 @@
 // Цепочка посредников: деньги пришли на счёт и скоро ушли дальше, и так несколько раз подряд.
 // СВОЙ ПРИЗНАК внутри: «ромб». По дороге деньги разделили на части, а потом снова собрали на одном счёте.
-import { HOUR, after, gap, money, people, took, transfers } from '../words.js';
+import { HOUR, after, gap, money, plural, took, transfers } from '../words.js';
 import { between, eachWindow, fitting, groupBy, total } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
@@ -136,7 +136,7 @@ function noteTrail(kind, path, next, report) {
 
   function words(row, i) {
     const from = before.get(row), time = from && after(gap(from.time, row.time));
-    if (!from && starts > 1) return `Счёт отправил деньги ${people(starts)}, и каждый сразу передал их дальше`;
+    if (!from && starts > 1) return `Счёт разослал деньги ${plural(starts, 'человеку', 'людям', 'людям')}, и каждый сразу передал их дальше`;
     if (!from) return `Отсюда пошёл след: ${transfers(path.length)} друг за другом за ${took(row.time, path.at(-1).time)}`;
     if (kind === 'diamond') return 'Деньги разделили на части, провели через разные счета и снова собрали';
     if (straight) return `Шаг ${i + 1} из ${path.length}: деньги пришли и ${time} ушли дальше`;

@@ -177,7 +177,7 @@ function ownAnswers(refresh) {
     const rows = app.result.rows.filter(row => known.has(row.id));
     const problem = error
       ?? (rows.length ? null : 'Номера операций в ответах не совпали ни с одним переводом из открытого файла.');
-    view.answers = problem ? { problem } : compare(rows, truth);
+    view.answers = problem ? { problem } : { ...compare(rows, truth), unknown: known.size - rows.length };
     refresh();
   } });
   const { answers: show } = view;
@@ -194,6 +194,9 @@ function ownAnswers(refresh) {
       el('dl.facts', null,
         fact(`${number(show.found)} из ${number(show.hidden)}`, 'нашёл'),
         fact(number(show.extra.length), 'ложных тревог')),
+      (show.unknown > 0 || show.count < app.result.rows.length)
+        && el('p.hint', null, `Сверили ${number(show.count)} из ${number(app.result.rows.length)} переводов файла.`
+          + `${show.unknown ? ` Ещё ${number(show.unknown)} из ответов в этом файле нет.` : ''}`),
       el('div.halves', null, mistakes('Пропустил', show.missed, openRow),
         mistakes('Ложные тревоги', show.extra, openRow))]));
 }

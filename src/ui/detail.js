@@ -1,4 +1,5 @@
 // Дело, группа, кошелёк или счёт целиком: заголовок, путь денег, объяснение и под ними таблица переводов.
+import { movesOf } from '../core/ledger.js';
 import { transfers } from '../core/words.js';
 import { aboutWallet } from '../crypto/words.js';
 import { go, goBack, select } from './app.js';
@@ -59,7 +60,7 @@ const ABOUT = {
   account: account => ({
     score: account.risk.score, title: account.id, note: roleAndAge(account),
     story: 'Слева те, кто платил этому счёту. Справа те, кому платил он.',
-    rows: [...account.in, ...account.out].sort((a, b) => b.risk.score - a.risk.score || b.time - a.time),
+    rows: movesOf(account).sort((a, b) => b.risk.score - a.risk.score || b.time - a.time),
   }),
 };
 

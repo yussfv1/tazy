@@ -41,9 +41,9 @@ function answerView({ parts, wrong, right }) {
           ? el('mark', null, part.text)
           : part.text))),
     el(wrong.length ? 'p.trouble' : 'p', null,
-      wrong.length ? `Осторожно: ${wrong.map(text => `«${text}»`).join(', ')}. Этого пёс не считал.`
+      wrong.length ? `Осторожно: ${wrong.map(text => `«${text}»`).join(', ')}. В разборе пса этого нет.`
       : right
-        ? `Сверено с разбором: ${facts}, лишнего нет.`
+        ? `Есть в разборе: ${facts}. Правильно ли они поняты, проверьте сами.`
         : 'В ответе нет ни номеров, ни чисел, поэтому сверить его не с чем.'),
     el('p.hint', null, 'Это черновик нейросети. Решает человек.'),
   ];

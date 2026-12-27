@@ -19,6 +19,11 @@ export default {
     const free = row => !alibi.has(row.id) && !report.isTaken(row);
     for (const rows of findPacks(book, free)) {
       if (total(rows) < book.scaled(NOSE.pack.minTotal)) continue;
+      if (isSavingsCircle(rows)) {
+        const text = 'Похоже на кассу взаимопомощи: люди по очереди скидываются друг другу поровну';
+        for (const row of rows) report.note(row, 'circle', 0, text);
+        continue;
+      }
       report.open('pack', rows);
       const text = `${accounts(distinct(rows, 'from'))} за ${took(rows[0].time, rows.at(-1).time)} `
         + `заплатили одним и тем же людям, вместе ${money(total(rows))}`;
@@ -26,6 +31,12 @@ export default {
     }
   },
 };
+
+/** Касса взаимопомощи: все вносят одинаково, и почти каждый получатель сам тоже платит. Чужие посредники так не делают. */
+function isSavingsCircle(rows) {
+  const payers = new Set(rows.map(row => row.from)), receivers = [...new Set(rows.map(row => row.to))];
+  return distinct(rows, 'amount') === 1 && receivers.filter(id => payers.has(id)).length > receivers.length / 2;
+}
 
 /** Стаю ищем вокруг каждого счёта, начиная с тех, у кого больше всего попутчиков. */
 function* findPacks(book, free) {

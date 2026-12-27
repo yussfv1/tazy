@@ -156,6 +156,9 @@ export function sums(list) {
   return (from, to) => upTo[to] - upTo[from];
 }
 
+/** Все переводы счёта. Перевод самому себе есть и в приходе, и в расходе, но это одна операция. */
+export const movesOf = account => [...new Set([...account.in, ...account.out])];
+
 export const total = rows => rows.reduce((sum, row) => sum + row.amount, 0);
 export const distinct = (rows, key) => new Set(rows.map(row => row[key])).size;
 export const highest = (rows, value) => rows.reduce((best, row) => Math.max(best, value(row)), 0);

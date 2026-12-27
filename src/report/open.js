@@ -1,5 +1,6 @@
 // Показывает отчёт вместо экрана и сразу зовёт печать.
 // Закрыть можно кнопкой, клавишей Esc или кнопкой «Назад» в браузере.
+import { movesOf } from '../core/ledger.js';
 import { app } from '../ui/state.js';
 import { download, fileName } from '../ui/dom.js';
 import { buildAccountReport } from './account.js';
@@ -23,7 +24,7 @@ export function openAccountReport(id) {
   const table = {
     title: 'Скачать таблицу',
     onclick: () => download(`tazy-${fileName(id)}.csv`,
-      reasonsCsv([...account.in, ...account.out], app.crypto?.wallets))
+      reasonsCsv(movesOf(account), app.crypto?.wallets))
   };
   return show(report.pdfName, handlers => accountPage(report, handlers), [PRINT, table]);
 }

@@ -37,7 +37,7 @@ export default {
         report.note(row, 'amount', known ? inCaseWeight : calm ? trusted.weight : weight, text);
         if (calm)
           report.note(row, 'landlord', 0,
-            'Но этому получателю крупно платят и другие, а сам он за сутки почти ничего не отправил: похоже на аренду');
+            'Но этому получателю крупно платят и другие, и больше половины денег остаётся у него: похоже на аренду');
         else if (!known) openCase(row, book, report, alibi, text);
       } else if (usual && row.amount >= usual * someRatio && row.amount >= someMin && !toShop) {
         report.note(row, 'amount', someWeight, text);
@@ -50,14 +50,15 @@ export default {
 
 /** Вслед за крупным переводом на тот же счёт часто уходит ещё: вор или обманутый человек отправляет всё, что есть. */
 function openCase(row, book, report, alibi, text) {
-  const { beside, weight } = NOSE.amount;
+  const { beside, tiny, weight } = NOSE.amount;
   const others = between(book.get(row.from).out, row.time - beside - 1, row.time + beside)
-    .filter(other => other !== row && other.to === row.to && !report.isTaken(other) && !alibi.has(other.id));
+    .filter(other => other !== row && other.to === row.to && other.amount >= row.amount * tiny
+      && !report.isTaken(other) && !alibi.has(other.id));
   report.open('amount', [row, ...others]);
   for (const other of others) report.note(other, 'amount', weight, `Рядом с крупным переводом на тот же счёт. ${text}`);
 }
 
-/** Хозяин квартиры: крупно платят разные люди, и за следующие сутки деньги к другим людям не уходят. */
+/** Хозяин квартиры: крупно платят разные люди, и за следующие сутки больше половины этих денег остаётся у него. */
 function isLandlord(book, row) {
   const { payers, large: times, rest, apart } = NOSE.amount.trusted, account = book.get(row.to);
   const large = account.in.filter(row => row.amount >= book.typicalLarge * times);
@@ -67,6 +68,6 @@ function isLandlord(book, row) {
     return false;
   return large.every(row => {
     const passed = between(account.out, row.time - 1, row.time + rest).filter(next => !book.get(next.to).shop);
-    return total(passed) < row.amount * NOSE.amount.trusted.passed;
+    return total(passed) < row.amount * 0.5;
   });
 }

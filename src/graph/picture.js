@@ -181,13 +181,13 @@ class Picture {
   finish(shape, own = false, route = this.cases[0]?.rows ?? []) {
     const { nodes } = this, links = new Map();
     const put = (from, to, rows, hot, both = false) => {
-      const key = `${from} ${to}`, alarm = rows.some(row => row.risk.score >= SUSPICIOUS);
+      const key = arrow(from, to), alarm = rows.some(row => row.risk.score >= SUSPICIOUS);
       links.set(key, { key, from, to, rows, hot, both, alarm });
       return links.get(key);
     };
     /** Подозрительный перевод ложится на стрелку, а если её ещё нет, появляется новая. */
     const addHot = row => {
-      const link = links.get(`${row.from} ${row.to}`);
+      const link = links.get(arrow(row.from, row.to));
       if (!link) return put(row.from, row.to, [row], [row]);
       link.rows.push(row);
       link.hot.push(row);
@@ -202,7 +202,7 @@ class Picture {
     for (const coin of this.coins.filter(near)) addHot(coin).guess = true;
     // Остальные: по одной линии между соседом и его счётом, даже если они платили друг другу
     for (const node of nodes.values()) {
-      if (!node.parent || links.has(`${node.id} ${node.parent}`) || links.has(`${node.parent} ${node.id}`)) continue;
+      if (!node.parent || links.has(arrow(node.id, node.parent)) || links.has(arrow(node.parent, node.id))) continue;
       const [from, to] = node.side < 0 ? [node.id, node.parent] : [node.parent, node.id];
       if (node.more) { put(from, to, [], []); continue; }
       const there = this.accounts.get(from).out.filter(row => row.to === to);
@@ -226,3 +226,6 @@ export function caseLayers(rows) {
   }
   return layers;
 }
+
+/** Имя стрелки. В номере счёта может быть пробел, поэтому через пробел склеивать нельзя. */
+const arrow = (from, to) => JSON.stringify([from, to]);

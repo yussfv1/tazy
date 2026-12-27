@@ -2,19 +2,19 @@
 // и у каждого факта пишем номера операций, чтобы его можно было проверить. Выдумать здесь нечего.
 import { age, day, dayAndClock, few, money, people, transfers } from './words.js';
 import { askOwner } from './cases.js';
-import { distinct, total } from './ledger.js';
+import { distinct, movesOf, total } from './ledger.js';
 
 const MAX_IDS = 6, MAX_FACTS = 5;
 const HACKED = new Set(['burst', 'card']); // картой или телефоном мог пользоваться кто-то чужой
 
 /**
  * @returns {{ who: string, facts: [{ text, rows }], calm: [{ text, rows }], unknown: string, questions: string[] }}
- * rows: операции, на которых держится факт
+ * rows: операции, на которых держится факт, name: как называть счета, если не по номеру
  */
-export function explainAccount(account) {
-  const { risk, role } = account, facts = account.notes.slice(0, MAX_FACTS).map(note => fact(account.id, note));
+export function explainAccount(account, name = id => id) {
+  const { risk, role } = account, facts = account.notes.slice(0, MAX_FACTS).map(note => fact(account.id, note, name));
   return {
-    who: `Счёт ${account.id}: ${role}. Риск ${risk.score} из 100, ${risk.level.name}.${account.victim ? ' Этот человек мог сам пострадать.' : ''}`,
+    who: `Счёт ${name(account.id)}: ${role}. Риск ${risk.score} из 100, ${risk.level.name}.${account.victim ? ' Этот человек мог сам пострадать.' : ''}`,
     facts: facts.length ? facts : [{ text: 'В подозрительных схемах этот счёт не участвует.', rows: [] }],
     calm: calmFacts(account),
     unknown: facts.length ? 'По переводам не видно, знал ли владелец, откуда эти деньги и куда они идут дальше.' : '',
@@ -67,14 +67,14 @@ export const idsOf = rows => few(rows.map(row => row.id), MAX_IDS);
 
 const ownRows = (id, item) => item.rows.filter(row => row.from === id || row.to === id);
 
-function fact(id, { text, item }) {
+function fact(id, { say, item }, name) {
   const rows = ownRows(id, item);
-  return { text: `${dayAndClock(rows[0].time)}. ${text}.`, rows };
+  return { text: `${dayAndClock(rows[0].time)}. ${say(name)}.`, rows };
 }
 
 function calmFacts({ in: income, out, cases, age: days }) {
   const inCase = new Set(cases.flatMap(item => item.rows.map(row => row.id))), facts = [];
-  const quiet = [...income, ...out].filter(row => !inCase.has(row.id) && row.risk.score < 40);
+  const quiet = movesOf({ in: income, out }).filter(row => !inCase.has(row.id) && row.risk.score < 40);
   for (const [kind, text] of Object.entries(ALIBIS)) {
     const rows = quiet.filter(row => row.risk.alibi === kind);
     if (rows.length) facts.push({ text: text(rows), rows });

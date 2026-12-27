@@ -183,10 +183,11 @@ test('стая: четыре счёта почти одновременно пл
 
 test('касса взаимопомощи: друзья по очереди скидываются друг другу, это не стая', () => {
   const people = ['F1', 'F2', 'F3', 'F4', 'F5'];
-  const rounds = name => people.slice(0, 4).flatMap((lucky, round) => people.filter(friend => friend !== lucky)
-    .map((friend, i) => pay(`2026-11-${10 + round * 5} 19:${10 + i * 9}`, friend, name(lucky), 40_000)));
-  assert.deepEqual(study(rounds(lucky => lucky)).kinds, []);
-  assert.deepEqual(study(rounds(lucky => `чужой ${lucky}`)).kinds, ['pack'], 'те же люди платят чужим');
+  const rounds = (name, time) => people.slice(0, 4).flatMap((lucky, round) => people.filter(friend => friend !== lucky)
+    .map((friend, i) => pay(`2026-11-${time(round)}:${10 + i * 9}`, friend, name(lucky), 40_000)));
+  const weekly = round => `${10 + round * 5} 19`, evening = round => `10 ${16 + round}`;
+  assert.deepEqual(study(rounds(lucky => lucky, weekly)).kinds, []);
+  assert.deepEqual(study(rounds(lucky => `чужой ${lucky}`, evening)).kinds, ['pack'], 'те же люди платят чужим');
 });
 
 test('под копирку: на пяти картах подряд проверили, проходят ли платежи', () => {
@@ -308,7 +309,7 @@ test('залп: четверо друг за другом прислали кр�
   const shots = [1, 2, 3, 4].map(i => pay(`2026-11-10 10:0${i * 2}`, `P${i}`, 'H', 200_000 + i * 15_000));
   const { cases } = study([...life, ...shots]), item = cases.find(({ kind }) => kind === 'collector');
   assert.equal(item.rows.length, 4);
-  assert.match(plain(item.story), /прислали деньги 4 человека, всего 950 000 ₸\. Суммы для них крупные/);
+  assert.match(plain(item.story), /прислали деньги 4 человека, всего 950 000 ₸\. Такие суммы в этом файле редкость/);
 });
 
 test('вслед за крупным переводом туда же ушло ещё: это одно дело', () => {

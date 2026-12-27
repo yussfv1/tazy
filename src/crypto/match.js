@@ -48,10 +48,13 @@ export function findWallets({ rows, accounts }, coins) {
     const lucky = shifts.filter((_, i) => sum(tests, test => test.others[i]) >= now - 1e-9).length;
     if ((1 + lucky) / (1 + shifts.length) > MAX_CHANCE) continue;
 
-    const links = connect(tests.filter(({ rate }) => rate <= RARE));
-    if (links.length) found.push(describe(id, own, links, { lucky, tries: shifts.length }));
+    found.push({ id, own, lucky, weight: now, tests: tests.filter(({ rate }) => rate <= RARE) });
   }
-  return found.sort((a, b) =>
+
+  const used = new Set(), sure = found.sort((a, b) => a.lucky - b.lucky || b.weight - a.weight);
+  const wallets = sure.map(({ id, own, lucky, tests }) =>
+    describe(id, own, connect(tests, used), { lucky, tries: shifts.length }));
+  return wallets.filter(({ links }) => links.length).sort((a, b) =>
     b.cases.length - a.cases.length || b.links.length - a.links.length || b.amount - a.amount);
 }
 
@@ -68,13 +71,15 @@ function howRare(delay, tries) {
   return { rate: rate(delay), weight: weigh(delay), others: tries.map(weigh) };
 }
 
-/** Каждому переводу на кошелёк своя банковская операция: на одни и те же деньги дважды не купишь. */
-function connect(tests) {
-  const used = new Set();
+/**
+ * Каждому переводу на кошелёк своя банковская операция: на одни и те же деньги дважды не купишь.
+ * used: что уже занято. Если на одни деньги похожи два кошелька, они достаются тому, где совпадение надёжнее.
+ */
+function connect(tests, used) {
   return tests.flatMap(({ coin, fit }) => {
     // сначала берём перевод из дела, а из них последний
     const free = fit.filter(row => !used.has(row)), row = free.findLast(({ cases }) => cases.length) ?? free.at(-1);
-    used.add(row);
+    if (row) used.add(row);
     return row ? [{ coin, row, delay: gap(row.time, coin.time) }] : [];
   });
 }

@@ -1,6 +1,6 @@
 // Объяснение под графом в три столбца: почему такая оценка, где деньги и что сделать.
 import { adviceFor, adviceForRow } from '../core/explain.js';
-import { total } from '../core/ledger.js';
+import { movesOf, total } from '../core/ledger.js';
 import { ALIBI_LIMIT, NOSE, VICTIM_LIMIT } from '../core/nose.js';
 import { after, age, channelName, dayAndClock, money, number, plural, took, transfers } from '../core/words.js';
 import { aboutWallet, boughtBy, trace } from '../crypto/words.js';
@@ -76,7 +76,7 @@ const STRIPS = {
     const { risk } = account;
     const advice = adviceFor(account);
     const here = app.focus.type === 'account' && app.focus.id === account.id;
-    const partners = new Set([...account.in.map(row => row.from), ...account.out.map(row => row.to)]);
+    const partners = new Set(movesOf(account).flatMap(row => [row.from, row.to]).filter(id => id !== account.id));
     return [
       [
         `Почему ${risk.score}`, 'why', reasons(risk),

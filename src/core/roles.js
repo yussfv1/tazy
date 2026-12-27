@@ -24,7 +24,8 @@ export function scoreAccounts(book, cases) {
     item.suspects = new Set(); // кто двигал чужие деньги: по ним дела связываются в группы
     BY_KIND[item.kind]?.(item, (id, role, text) => {
       if (!notes.has(id)) notes.set(id, []);
-      notes.get(id).push({ role, weight: ROLE_WEIGHT[role], text, item });
+      const say = typeof text === 'function' ? text : () => text; // в тексте есть номер другого счёта
+      notes.get(id).push({ role, weight: ROLE_WEIGHT[role], text: say(hub => hub), say, item });
       item.roles[id] ??= ROLES[role];
       if (!VICTIMS.has(role)) item.suspects.add(id);
     });
@@ -51,7 +52,7 @@ const BY_KIND = {
     for (const row of back)
       note(row.from, 'lured', `Получил немного, а потом отправил ${money(row.amount)}. Возможно, человека обманули`);
     for (const row of gone)
-      if (!back.some(({ from }) => from === row.to)) note(row.to, 'end', `Сюда ушли деньги, которые собрал ${hub}: ${money(row.amount)}`);
+      if (!back.some(({ from }) => from === row.to)) note(row.to, 'end', gathered(hub, row));
   },
   pyramid({ rows, hub }, note) {
     const income = rows.filter(row => row.to === hub), back = rows.filter(row => row.from === hub);
@@ -98,7 +99,7 @@ const BY_KIND = {
       `Собрал ${money(total(income))}: прислали ${people(distinct(income, 'from'))}, ${out.length ? 'почти всё сразу ушло дальше' : 'и всё друг за другом'}`);
     for (const row of income)
       note(row.from, 'payer', `Отправил ${money(row.amount)} на счёт-сборщик. Возможно, человека обманули`);
-    for (const row of out) note(row.to, 'end', `Сюда ушли деньги, которые собрал ${hub}: ${money(row.amount)}`);
+    for (const row of out) note(row.to, 'end', gathered(hub, row));
   },
   split({ rows }, note) {
     const text = `${transfers(rows.length)} чуть ниже круглой суммы, вместе ${money(total(rows))}`;
@@ -127,6 +128,8 @@ const BY_KIND = {
     note(row.to, 'receiver', `Получил ${money(row.amount)}, и в этом переводе сразу несколько странностей`);
   },
 };
+
+const gathered = (hub, { amount }) => name => `Сюда ушли деньги, которые собрал ${name(hub)}: ${money(amount)}`;
 
 /** Сколько отправил первый счёт следа. Если он сразу разделил сумму, складываем части. */
 export const sentFirst = rows => total(rows.filter(row => row.from === rows[0].from));

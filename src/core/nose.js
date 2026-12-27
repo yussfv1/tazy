@@ -62,14 +62,14 @@ export const NOSE = {
   // Сумма намного выше обычной для счёта. noHistory: во сколько раз выше заметных сумм файла, если у счёта ещё
   // нет своих
   amount: {
-    minAmount: 100_000, ratio: 12, noHistory: 8, weight: 72, someRatio: 5, someMin: 40_000, someWeight: 40,
+    minAmount: 100_000, ratio: 14, noHistory: 8, weight: 72, someRatio: 5, someMin: 40_000, someWeight: 40,
     shopWeight: 35,
     inCaseRatio: 1.5, inCaseWeight: 15,
     // Получателю крупно платят и другие люди, а деньги у него лежат: похоже на аренду, поэтому риск только
     // средний. large: во сколько раз выше заметных сумм файла
-    trusted: { payers: 3, large: 3, rest: DAY, passed: 0.2, apart: 30 * MINUTE, weight: 55 },
+    trusted: { payers: 3, large: 3, rest: DAY, apart: 30 * MINUTE, weight: 55 },
     // Вслед за крупным переводом на тот же счёт ушло ещё: всё это одно дело
-    beside: 2 * HOUR,
+    beside: 2 * HOUR, tiny: 0.01,
   },
   // Небольшие странности: сами по себе тревогу не поднимают
   small: { newAccountDays: 30, newAccount: 10, cash: 10, firstTime: 12, bigAmount: 100_000, extraWages: 50 },

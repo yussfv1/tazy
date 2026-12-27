@@ -18,16 +18,12 @@ export function findCardTests(book, free) {
   return found;
 }
 
-/**
- * Растущая предоплата: трое прошли одинаковые три шага, и каждый раз сумма хотя бы вдвое больше.
- * Если шагов два, нужны пять человек и два разных счёта: иначе это может быть обычный прейскурант.
- */
+/** Растущая предоплата: трое прошли одинаковые три шага, и каждый раз сумма хотя бы вдвое больше. */
 export function findPrepayments(book, free) {
   const pairs = growing(book, free).filter(({ first, second }) =>
     [first, second].every(({ to }) => !book.get(to).shop));
   const after = groupBy(pairs, ({ first }) => stepOf(first)), found = [];
-  for (const { first, second, payers } of pairs) {
-    if (first.to !== second.to && payers.size >= NOSE.copy.crowd) found.push([...payers.values()].flat());
+  for (const { second, payers } of pairs) {
     for (const { payers: others } of after.get(stepOf(second)) ?? []) {
       const caught = [...payers.keys()].filter(id => others.has(id));
       if (caught.length < NOSE.copy.people) continue;

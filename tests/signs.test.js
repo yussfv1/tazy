@@ -318,3 +318,26 @@ test('кольцо туда и обратно: четверо вернули д�
   assert.match(cases[0].story, /каждый оставил себе 1,3%/);
   assert.deepEqual(study(loops(i => i / 100)).kinds, [], 'вернули по-разному: просто долги');
 });
+
+test('тропа: троих по очереди провели по одним и тем же счетам, хотя суммы и дни у всех разные', () => {
+  const walk = (who, day, small, big) => [
+    pay(`2026-11-${day} 10:00`, who, 'ПРОБА', small), pay(`2026-11-${day + 1} 15:00`, who, 'ФОНД', big),
+    pay(`2026-11-${day + 3} 12:00`, who, 'НАЛОГ', Math.round(big / 7))];
+  const rows = [...walk('A', 10, 7000, 310_000), ...walk('B', 13, 22_000, 540_000), ...walk('C', 17, 12_500, 195_000)];
+  const { cases, accounts } = study(rows);
+  assert.deepEqual(cases.map(item => item.kind), ['path']);
+  assert.equal(cases[0].rows.length, 9, 'и третий общий счёт');
+  assert.ok(alarm(rows));
+  assert.ok(['ПРОБА', 'ФОНД', 'НАЛОГ'].every(id => accounts.get(id).risk.score >= 70));
+  assert.ok(['A', 'B', 'C'].every(id => accounts.get(id).victim));
+  assert.ok(study(rows.slice(0, 6)).kinds.every(kind => kind !== 'path'), 'двое могли совпасть случайно');
+});
+
+test('телепорт: если свой город стоит в конце, чужими считаем оплаты до него', () => {
+  const home = [2, 3, 5, 6].map(day => pay(`2026-11-0${day} 13:00`, 'A', 'кафе', 3000, { channel: 'card' }));
+  const thief = [0, 4, 9].map(minute => pay(`2026-11-20 11:0${minute}`, 'A', 'лавка', 21_000, { channel: 'card', city: 'Алматы' }));
+  const own = pay('2026-11-20 11:40', 'A', 'аптека', 2500, { channel: 'card' });
+  const { cases } = study([...home, ...thief, own]);
+  assert.equal(cases[0].amount, 63_000);
+  assert.ok(alarm(thief) && medium([own]));
+});

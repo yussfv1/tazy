@@ -140,6 +140,7 @@ const QUESTIONS = {
     'Сходятся ли эти суммы с вашей ведомостью и чеками?',
   ],
   double: RECEIVED,
+  guide: RECEIVED,
   ring: (rows, { sent: [row] }) => [
     `Кому и за что вы отправили ${money(row.amount)} ${when(row)}?`,
     'Знаете ли вы, что эти деньги прошли по кругу и вернулись?',

@@ -44,6 +44,10 @@ const SHORT = {
     { strong: `${bills(distinct(rows, 'from'))} отправили ${money(amount)}` },
     ' одним и тем же людям', { wide: `, и всё за ${span(rows)}. Похоже, ими управляет один человек` }, '.',
   ],
+  path: ({ amount, walkers }) => [
+    { strong: `${people(walkers.length)} прошли по одним и тем же счетам` }, `, вместе ${money(amount)}`,
+    { wide: '. Похоже, их вёл один мошенник' }, '.',
+  ],
   double: ({ amount, rows }) => [
     { strong: `${money(amount)} заплатили второй раз` },
     ', и всё на один счёт', { wide: '. Те же суммы перед этим ушли другим людям' }, '.',
@@ -65,8 +69,8 @@ const SHORT = {
     { strong: `В ${clock(rows[0].time)} ушли ${money(amount)}` },
     `: ${transfers(rows.length)} разным людям за ${span(rows)}.`,
   ],
-  teleport: ({ rows, km }) => [
-    { strong: `${rows[0].city}, а через ${span(rows.slice(0, 2))} ${rows[1].city}` },
+  teleport: ({ edge, km }) => [
+    { strong: `${edge[0].city}, а через ${span(edge)} ${edge[1].city}` },
     '. Один счёт в двух городах.',
     { wide: ` Между ними ${number(km)} км, так быстро не доехать.` },
   ],

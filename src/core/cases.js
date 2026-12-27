@@ -132,6 +132,16 @@ const TEXT = {
     }[way];
     return { title: `Под копирку: ${who}`, story, ask, amount: total(paid) };
   },
+  path: ({ first, last, walkers }, rows) => {
+    const own = rows.filter(row => walkers.includes(row.from)), onto = id => total(own.filter(row => row.to === id));
+    return {
+      title: `Тропа: ${people(walkers.length)}`,
+      story: `${people(walkers.length)} прошли по одним и тем же счетам: сначала на ${first}, всего ${money(onto(first))}, потом на ${last}, всего ${money(onto(last))}. `
+        + 'Чужие друг другу люди так не совпадают. Похоже, их вёл один и тот же мошенник.',
+      ask: `Спросите владельца ${walkers[0]}, кто дал ему номер счёта ${last}`,
+      amount: total(own),
+    };
+  },
   double: (item, rows) => {
     const [{ from, to }] = rows;
     return {
@@ -159,12 +169,12 @@ const TEXT = {
     ask: `Свяжитесь с владельцем ${rows[0].from}: возможно, счётом управляет кто-то другой`,
     amount: total(rows),
   }),
-  teleport: (item, rows) => ({
-    title: `Телепорт: ${rows[0].city} и ${rows[1].city}`,
-    story: `С одного счёта заплатили в городе ${rows[0].city}, а через ${took(rows[0].time, rows[1].time)} в городе ${rows[1].city}. `
-      + `Между ними ${number(item.km)} км, так быстро не доехать.${rows.length > 2 ? ` ${afterwards(rows.slice(1))}` : ''}`,
-    ask: `Спросите владельца ${rows[0].from}, где он был ${day(rows[0].time)} и у него ли карта`,
-    amount: total(rows.slice(1)),
+  teleport: ({ km, away, edge: [first, next] }) => ({
+    title: `Телепорт: ${first.city} и ${next.city}`,
+    story: `С одного счёта заплатили в городе ${first.city}, а через ${took(first.time, next.time)} в городе ${next.city}. `
+      + `Между ними ${number(km)} км, так быстро не доехать.${away.length > 1 ? ` ${elsewhere(away)}` : ''}`,
+    ask: `Спросите владельца ${first.from}, где он был ${day(first.time)} и у него ли карта`,
+    amount: total(away),
   }),
   amount: (item, rows, book) => {
     const row = rows.reduce((best, other) => (other.amount > best.amount ? other : best));
@@ -191,8 +201,8 @@ const TEXT = {
   }),
 };
 
-/** Сколько потратили после прыжка: по каждому городу отдельно. */
-function afterwards(rows) {
+/** Сколько потратили не в своём городе: по каждому городу отдельно. */
+function elsewhere(rows) {
   const cities = [...groupBy(rows, row => row.city)].map(([city, own]) => `${city}, ${money(total(own))}`);
-  return cities.length > 1 ? `Потом платили в разных городах: ${cities.join('; ')}.` : `Всего там ушло ${money(total(rows))}.`;
+  return cities.length > 1 ? `Платили в разных городах: ${cities.join('; ')}.` : `Всего не в своём городе ушло ${money(total(rows))}.`;
 }

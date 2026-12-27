@@ -9,7 +9,7 @@ import { combine, levelOf, mainReason, topReasons } from './score.js';
 const ROLES = {
   start: 'начало следа', transit: 'посредник', end: 'конец следа', collector: 'сборщик', payer: 'платил сборщику',
   bait: 'раздаёт наживку', pyramid: 'собирает на пирамиду', pack: 'счёт из стаи', lured: 'возможно, обманут',
-  tested: 'карту могли украсть', doubled: 'платит дважды', double: 'получает дубли',
+  tested: 'карту могли украсть', guide: 'счёт на тропе', doubled: 'платит дважды', double: 'получает дубли',
   ring: 'участник кольца', splitter: 'дробит сумму', target: 'получатель', burst: 'ночная серия',
   receiver: 'получатель', card: 'карта в двух городах', spike: 'крупный перевод', odd: 'странный перевод',
   shop: 'магазин', plain: 'обычный счёт',
@@ -74,6 +74,17 @@ const BY_KIND = {
       note(id, 'receiver',
         `Почти одновременно получил деньги от ${plural(own.length, 'счёта', 'счетов', 'счетов')}, вместе ${money(total(own))}`);
   },
+  path({ rows, walkers }, note) {
+    const own = rows.filter(row => walkers.includes(row.from)), others = plural(walkers.length - 1, 'человек', 'человека', 'человек');
+    for (const [id, sent] of groupBy(own, row => row.from))
+      note(id, 'lured', `Отправил ${money(total(sent))} по тем же счетам, что и ещё ${others}. Возможно, человека обманули`);
+    for (const [id, came] of groupBy(own, row => row.to))
+      note(id, 'guide', `Сюда по очереди заплатили ${people(distinct(came, 'from'))}, которых вели по одним и тем же счетам: ${money(total(came))}`);
+    for (const row of rows) if (!walkers.includes(row.from)) {
+      if (walkers.includes(row.to)) note(row.from, 'guide', 'Отправлял небольшие суммы людям, которых потом вели по одним и тем же счетам');
+      else note(row.to, 'end', gathered(row.from, row));
+    }
+  },
   double({ rows }, note) {
     const [{ from, to }] = rows, sum = money(total(rows));
     note(from, 'doubled', `Уже заплаченные суммы ушли отсюда ещё раз: ${transfers(rows.length)}, вместе ${sum}`);
@@ -130,9 +141,9 @@ const BY_KIND = {
     for (const row of rows)
       note(row.to, 'receiver', `Получил ${money(row.amount)} во время ночной серии в ${clock(row.time)}`);
   },
-  teleport({ rows }, note) {
-    const cities = `${rows[0].city} и ${rows[1].city}`, pause = took(rows[0].time, rows[1].time);
-    note(rows[0].from, 'card',
+  teleport({ edge: [first, next] }, note) {
+    const cities = `${first.city} и ${next.city}`, pause = took(first.time, next.time);
+    note(first.from, 'card',
       `Оплата в городах ${cities} с разницей в ${pause}. Возможно, картой пользуется кто-то ещё`);
   },
   amount({ rows, pieces }, note) {

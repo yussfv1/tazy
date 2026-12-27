@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Приложение может обращаться только к своим файлам. Таблица с переводами остаётся на компьютере. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BqRCiqh87E/6TKuQlBnB3PB8IlQd+WCOy1F2RLCFPpw='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NP1d27EP1M1jIeZyhPbz2LxvQn/DApCoTs5Ka7cEyOw='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Тазы</title>
   <meta name="description" content="Находит подозрительные переводы, показывает путь денег и объясняет, почему">
   <meta name="theme-color" content="#f4f5f7">
@@ -2545,12 +2545,14 @@ const NOSE = {
   pack: { accounts: 3, receivers: 3, pause: 6 * HOUR, near: 30, minTotal: 50_000, weight: 78 },
   // Под копирку: разные люди повторяют одни и те же платежи, и суммы растут. ratio: во сколько раз больше следующая,
   // cards, quick, burst: сколько карт, как быстро идёт второе списание и за сколько времени проверили все карты
-  // crowd: сколько людей нужно, если шагов только два, bills: сколько одинаковых счетов они оплатили
+  // bills: сколько одинаковых счетов они оплатили
   // probe: сначала мелочь, потом сумма в ratio раз больше
   copy: {
-    people: 3, ratio: 2, pause: 3 * DAY, near: 15, cards: 4, quick: 30 * MINUTE, burst: 6 * HOUR, crowd: 5, bills: 3,
+    people: 3, ratio: 2, pause: 3 * DAY, near: 15, cards: 4, quick: 30 * MINUTE, burst: 6 * HOUR, bills: 3,
     probe: { small: 1000, ratio: 100, wait: 6 * HOUR, period: 7 * DAY }, weight: 78,
   },
+  // Тропа: люди заплатили на один счёт, а потом в ratio раз больше на другой. before: за сколько до этого их нашли
+  path: { people: 3, wait: 5 * DAY, near: 15, ratio: 2, minAmount: 30_000, before: 2 * DAY, weight: 76 },
   // Дубль: ту же сумму тут же заплатили второй раз, и всегда одному и тому же. count: сколько разных сумм
   double: { count: 3, wait: 6 * HOUR, period: 7 * DAY, minTotal: 50_000, weight: 78 },
   // Дробление: несколько переводов чуть ниже круглой суммы. rounds: какие суммы считаем круглыми
@@ -2618,7 +2620,7 @@ const ALIBI_LIMIT = 35;
 /** Вес роли в деле, по нему считаем риск счёта. Город сам по себе счёт опасным не делает, поэтому у card меньше 70. */
 const ROLE_WEIGHT = {
   transit: 85, collector: 85, bait: 85, pyramid: 85, pack: 82, ring: 80, splitter: 78, target: 78, end: 75, burst: 74,
-  double: 82, card: 66,
+  double: 82, guide: 80, card: 66,
   start: 55, spike: 55, odd: 55, payer: 45, lured: 45, tested: 45, doubled: 55, receiver: 45,
 };
 
@@ -3259,16 +3261,12 @@ function findCardTests(book, free) {
   return found;
 }
 
-/**
- * Растущая предоплата: трое прошли одинаковые три шага, и каждый раз сумма хотя бы вдвое больше.
- * Если шагов два, нужны пять человек и два разных счёта: иначе это может быть обычный прейскурант.
- */
+/** Растущая предоплата: трое прошли одинаковые три шага, и каждый раз сумма хотя бы вдвое больше. */
 function findPrepayments(book, free) {
   const pairs = growing(book, free).filter(({ first, second }) =>
     [first, second].every(({ to }) => !book.get(to).shop));
   const after = groupBy(pairs, ({ first }) => stepOf(first)), found = [];
-  for (const { first, second, payers } of pairs) {
-    if (first.to !== second.to && payers.size >= NOSE.copy.crowd) found.push([...payers.values()].flat());
+  for (const { second, payers } of pairs) {
     for (const { payers: others } of after.get(stepOf(second)) ?? []) {
       const caught = [...payers.keys()].filter(id => others.has(id));
       if (caught.length < NOSE.copy.people) continue;
@@ -3510,6 +3508,79 @@ function findCopies(account, rows) {
     if (first) used.add(first.id);
     return first;
   });
+}
+return { standard };
+})();
+
+// src/core/signs/path.js
+const src_core_signs_path_js = (() => {
+// СВОЙ ПРИЗНАК. Тропа: чужие друг другу люди прошли по одним и тем же счетам. Сначала немного на один,
+// потом намного больше на другой. Суммы и дни у всех свои, поэтому поодиночке ничего не видно.
+// Так устроены «задания» в мессенджерах, лжеброкеры и «страховые взносы»: людей по одной дороге ведёт один мошенник.
+const { duration, money, people } = src_core_words_js;
+const { groupBy, total } = src_core_ledger_js;
+const { NOSE } = src_core_nose_js;
+const { goneAfter } = src_core_signs_gone_js;
+
+const standard = {
+  finds: [
+    {
+      id: 'path', name: 'Тропа', own: true, weight: NOSE.path.weight,
+      about: 'Трое и больше чужих друг другу людей заплатили на один и тот же счёт, а потом хотя бы вдвое больше на другой, '
+        + `тоже общий для всех. Между двумя платежами не больше ${duration(NOSE.path.wait)}.`,
+    },
+  ],
+
+  find(book, report, alibi) {
+    const free = row => !alibi.has(row.id) && !report.isTaken(row);
+    const paths = findPaths(book, free).sort((a, b) => b.length - a.length);
+    for (const all of paths) {
+      const steps = all.filter(({ small, big }) => free(small) && free(big));
+      if (steps.length < NOSE.path.people) continue;
+      const [{ small: { to: first }, big: { to: last } }] = steps, given = steps.map(({ big }) => big);
+      const rows = new Set([...steps.flatMap(({ small, big }) => [small, big]), ...alongside(steps, book, free)]);
+      const gone = goneAfter(book.get(last), given, row => free(row) && !rows.has(row));
+      report.open('path', [...rows, ...gone], { first, last, walkers: steps.map(({ small }) => small.from) });
+      const text = `${people(steps.length)} прошли по одним и тем же счетам: сначала немного на ${first}, `
+        + `потом на ${last}, вместе ${money(total(given))}`;
+      for (const row of [...rows, ...gone]) report.note(row, 'path', NOSE.path.weight, text);
+    }
+  },
+};
+
+/** Кто прошёл по одной и той же паре счетов: списки из { small, big }, по одному на человека. */
+function findPaths(book, free) {
+  const { wait, near, ratio } = NOSE.path, least = book.scaled(NOSE.path.minAmount), paths = new Map();
+  const isPerson = id => !book.get(id).shop && !book.get(id).hub;
+  for (const { id, out } of book.accounts.values()) {
+    if (!isPerson(id)) continue;
+    const own = out.filter(row => free(row) && isPerson(row.to) && row.to !== id);
+    own.forEach((small, i) => {
+      for (const big of own.slice(i + 1, i + 1 + near)) {
+        if (big.time - small.time > wait) break;
+        if (big.to === small.to || big.amount < least || big.amount < small.amount * ratio) continue;
+        const key = `${small.to}\n${big.to}`;
+        if (!paths.has(key)) paths.set(key, new Map());
+        if (!paths.get(key).has(id)) paths.get(key).set(id, { small, big });
+      }
+    });
+  }
+  return [...paths.values()].filter(walkers => walkers.size >= NOSE.path.people).map(walkers =>
+    [...walkers.values()].sort((a, b) => a.big.time - b.big.time));
+}
+
+/** Что ещё на этой тропе: другие счета, с которыми в те же дни имели дело трое из этих людей. */
+function alongside(steps, book, free) {
+  const { wait, before, people: enough } = NOSE.path;
+  const near = steps.flatMap(({ small, big }) => {
+    const { in: income, out } = book.get(small.from);
+    return [...income, ...out].filter(row =>
+      row.time >= small.time - before && row.time <= big.time + wait && row !== small && row !== big && free(row))
+      .map(row => ({ row, walker: small.from, other: row.from === small.from ? row.to : row.from }));
+  }).filter(({ other }) => !book.get(other).shop && !book.get(other).hub);
+  return [...groupBy(near, ({ other }) => other).values()]
+    .filter(list => new Set(list.map(({ walker }) => walker)).size >= enough)
+    .flatMap(list => list.map(({ row }) => row));
 }
 return { standard };
 })();
@@ -3891,8 +3962,8 @@ return { isNight, standard };
 const src_core_signs_teleport_js = (() => {
 // СВОЙ ПРИЗНАК. Телепорт: картой одного счёта заплатили в двух городах так быстро, что доехать туда нельзя.
 // Значит, картой пользуется кто-то ещё. Дело не в самом городе, а в том, что на дорогу не было времени.
-const { HOUR, money, number, plural, took } = src_core_words_js;
-const { total } = src_core_ledger_js;
+const { DAY, HOUR, money, number, plural, took } = src_core_words_js;
+const { groupBy, total } = src_core_ledger_js;
 const { NOSE } = src_core_nose_js;
 
 // Только здесь человек сам стоит с картой в этом городе. Про сайт, телефон и незнакомый канал такого не скажешь
@@ -3933,18 +4004,20 @@ const standard = {
   find(book, report) {
     const { weight, firstWeight, seriesWeight } = NOSE.teleport, seriesTotal = book.scaled(NOSE.teleport.seriesTotal);
     for (const account of book.accounts.values()) {
-      for (const { home, away } of findJumps(account.out.filter(row =>
-        IN_PERSON.has(row.channel) && place(row.city)))) {
-        const [after] = away, km = distance(home.city, after.city);
-        report.open('teleport', [home, ...away], { km });
-        report.note(home, 'teleport', firstWeight,
-          `Через ${took(home.time, after.time)} с этого же счёта заплатили в городе ${after.city}`);
+      const visits = account.out.filter(row => IN_PERSON.has(row.channel) && place(row.city));
+      for (const { home, away, edge: [before, after] } of findJumps(visits, account.out)) {
+        report.open('teleport', [home, ...away], { km: distance(before.city, after.city), edge: [before, after], away });
+        const gap = took(before.time, after.time), other = away[0].city;
+        report.note(home, 'teleport', firstWeight, home === before
+          ? `Через ${gap} с этого же счёта заплатили в городе ${other}`
+          : `За ${gap} до этого с этого же счёта платили в городе ${other}`);
         for (const row of away) {
-          const road = `${home.city} → ${row.city}: ${number(distance(home.city, row.city))} км за ${took(home.time, row.time)}`;
+          const [from, to] = home === before ? [home, row] : [row, home];
+          const road = `${from.city} → ${to.city}: ${number(distance(from.city, to.city))} км за ${took(from.time, to.time)}`;
           report.note(row, 'teleport', weight, `${road}, так быстро не доехать`);
           if (away.length > 1 && total(away) >= seriesTotal)
             report.note(row, 'series', seriesWeight,
-              `Следом прошло ${operations(away.length)} на ${money(total(away))}, и все не в том городе, где началось`);
+              `Не в своём городе прошло ${operations(away.length)} подряд на ${money(total(away))}`);
         }
       }
     }
@@ -3959,20 +4032,35 @@ function tooFast(from, to) {
   return km >= 100 && to.time - from.time < airport + km / flight * HOUR;
 }
 
+/** Город, где этим счётом платят в другие дни. null, если это непонятно. */
+function usualCity(rows, from, until) {
+  const others = rows.filter(row => row.time < from - DAY || row.time > until + DAY);
+  const cities = [...groupBy(others, row => row.city).values()].sort((a, b) => b.length - a.length);
+  return cities.length && cities[0].length > (cities[1]?.length ?? 0) ? cities[0][0].city : null;
+}
+
 /**
- * home: последняя оплата, в которой не сомневаемся. away: всё, что после неё прошло там, куда хозяин не мог успеть.
- * Если вор заплатил в чужом городе три раза, это один прыжок, а не один перевод.
+ * home: оплата, в которой не сомневаемся, away: всё, что прошло там, куда хозяин не мог успеть. Если вор заплатил
+ * в чужом городе три раза, это один прыжок, а не один перевод. edge: две соседние оплаты, между которыми прыжок.
  */
-function findJumps(visits) {
+function findJumps(visits, all) {
   const jumps = [];
   let home = visits[0], away = [];
-  for (const row of [...visits.slice(1), null]) {
+  for (const [i, row] of [...visits.slice(1), null].entries()) {
     if (row && tooFast(home, row)) { away.push(row); continue; }
-    if (away.length) jumps.push({ home, away });
+    if (away.length) jumps.push(turn({ home, away, edge: [home, away[0]] }, visits.slice(0, i + 1), all));
     home = row;
     away = [];
   }
   return jumps;
+}
+
+/** Если прыжок закончился в своём городе, значит, чужими были оплаты до него, а не после. */
+function turn(jump, visits, all) {
+  const [first] = jump.away, usual = usualCity(all, jump.home.time, jump.away.at(-1).time);
+  if (jump.home.city === usual || first.city !== usual) return jump;
+  const before = visits.slice(0, visits.indexOf(first)).filter(row => row.city !== usual && tooFast(row, first));
+  return { home: first, away: before, edge: [before.at(-1), first] };
 }
 
 /** Расстояние между городами в километрах. 0, если города нет в списке. */
@@ -4169,6 +4257,7 @@ const { standard: pack } = src_core_signs_pack_js;
 const { standard: copy } = src_core_signs_copy_js;
 const { standard: pyramid } = src_core_signs_pyramid_js;
 const { standard: double } = src_core_signs_double_js;
+const { standard: path } = src_core_signs_path_js;
 const { standard: chain } = src_core_signs_chain_js;
 const { standard: collector } = src_core_signs_collector_js;
 const { standard: split } = src_core_signs_split_js;
@@ -4177,7 +4266,7 @@ const { standard: teleport } = src_core_signs_teleport_js;
 const { standard: amount } = src_core_signs_amount_js;
 const { standard: small } = src_core_signs_small_js;
 
-const SIGNS = [ring, bait, pyramid, copy, double, pack, chain, collector, night, split, teleport, amount, small];
+const SIGNS = [ring, bait, pyramid, copy, double, pack, path, chain, collector, night, split, teleport, amount, small];
 
 /** Всё, что умеют находить признаки: название, вес, описание и наш ли это признак. */
 const FINDS = SIGNS.flatMap(sign => sign.finds);
@@ -4358,7 +4447,7 @@ const { combine, levelOf, mainReason, topReasons } = src_core_score_js;
 const ROLES = {
   start: 'начало следа', transit: 'посредник', end: 'конец следа', collector: 'сборщик', payer: 'платил сборщику',
   bait: 'раздаёт наживку', pyramid: 'собирает на пирамиду', pack: 'счёт из стаи', lured: 'возможно, обманут',
-  tested: 'карту могли украсть', doubled: 'платит дважды', double: 'получает дубли',
+  tested: 'карту могли украсть', guide: 'счёт на тропе', doubled: 'платит дважды', double: 'получает дубли',
   ring: 'участник кольца', splitter: 'дробит сумму', target: 'получатель', burst: 'ночная серия',
   receiver: 'получатель', card: 'карта в двух городах', spike: 'крупный перевод', odd: 'странный перевод',
   shop: 'магазин', plain: 'обычный счёт',
@@ -4423,6 +4512,17 @@ const BY_KIND = {
       note(id, 'receiver',
         `Почти одновременно получил деньги от ${plural(own.length, 'счёта', 'счетов', 'счетов')}, вместе ${money(total(own))}`);
   },
+  path({ rows, walkers }, note) {
+    const own = rows.filter(row => walkers.includes(row.from)), others = plural(walkers.length - 1, 'человек', 'человека', 'человек');
+    for (const [id, sent] of groupBy(own, row => row.from))
+      note(id, 'lured', `Отправил ${money(total(sent))} по тем же счетам, что и ещё ${others}. Возможно, человека обманули`);
+    for (const [id, came] of groupBy(own, row => row.to))
+      note(id, 'guide', `Сюда по очереди заплатили ${people(distinct(came, 'from'))}, которых вели по одним и тем же счетам: ${money(total(came))}`);
+    for (const row of rows) if (!walkers.includes(row.from)) {
+      if (walkers.includes(row.to)) note(row.from, 'guide', 'Отправлял небольшие суммы людям, которых потом вели по одним и тем же счетам');
+      else note(row.to, 'end', gathered(row.from, row));
+    }
+  },
   double({ rows }, note) {
     const [{ from, to }] = rows, sum = money(total(rows));
     note(from, 'doubled', `Уже заплаченные суммы ушли отсюда ещё раз: ${transfers(rows.length)}, вместе ${sum}`);
@@ -4479,9 +4579,9 @@ const BY_KIND = {
     for (const row of rows)
       note(row.to, 'receiver', `Получил ${money(row.amount)} во время ночной серии в ${clock(row.time)}`);
   },
-  teleport({ rows }, note) {
-    const cities = `${rows[0].city} и ${rows[1].city}`, pause = took(rows[0].time, rows[1].time);
-    note(rows[0].from, 'card',
+  teleport({ edge: [first, next] }, note) {
+    const cities = `${first.city} и ${next.city}`, pause = took(first.time, next.time);
+    note(first.from, 'card',
       `Оплата в городах ${cities} с разницей в ${pause}. Возможно, картой пользуется кто-то ещё`);
   },
   amount({ rows, pieces }, note) {
@@ -4705,6 +4805,16 @@ const TEXT = {
     }[way];
     return { title: `Под копирку: ${who}`, story, ask, amount: total(paid) };
   },
+  path: ({ first, last, walkers }, rows) => {
+    const own = rows.filter(row => walkers.includes(row.from)), onto = id => total(own.filter(row => row.to === id));
+    return {
+      title: `Тропа: ${people(walkers.length)}`,
+      story: `${people(walkers.length)} прошли по одним и тем же счетам: сначала на ${first}, всего ${money(onto(first))}, потом на ${last}, всего ${money(onto(last))}. `
+        + 'Чужие друг другу люди так не совпадают. Похоже, их вёл один и тот же мошенник.',
+      ask: `Спросите владельца ${walkers[0]}, кто дал ему номер счёта ${last}`,
+      amount: total(own),
+    };
+  },
   double: (item, rows) => {
     const [{ from, to }] = rows;
     return {
@@ -4732,12 +4842,12 @@ const TEXT = {
     ask: `Свяжитесь с владельцем ${rows[0].from}: возможно, счётом управляет кто-то другой`,
     amount: total(rows),
   }),
-  teleport: (item, rows) => ({
-    title: `Телепорт: ${rows[0].city} и ${rows[1].city}`,
-    story: `С одного счёта заплатили в городе ${rows[0].city}, а через ${took(rows[0].time, rows[1].time)} в городе ${rows[1].city}. `
-      + `Между ними ${number(item.km)} км, так быстро не доехать.${rows.length > 2 ? ` ${afterwards(rows.slice(1))}` : ''}`,
-    ask: `Спросите владельца ${rows[0].from}, где он был ${day(rows[0].time)} и у него ли карта`,
-    amount: total(rows.slice(1)),
+  teleport: ({ km, away, edge: [first, next] }) => ({
+    title: `Телепорт: ${first.city} и ${next.city}`,
+    story: `С одного счёта заплатили в городе ${first.city}, а через ${took(first.time, next.time)} в городе ${next.city}. `
+      + `Между ними ${number(km)} км, так быстро не доехать.${away.length > 1 ? ` ${elsewhere(away)}` : ''}`,
+    ask: `Спросите владельца ${first.from}, где он был ${day(first.time)} и у него ли карта`,
+    amount: total(away),
   }),
   amount: (item, rows, book) => {
     const row = rows.reduce((best, other) => (other.amount > best.amount ? other : best));
@@ -4764,10 +4874,10 @@ const TEXT = {
   }),
 };
 
-/** Сколько потратили после прыжка: по каждому городу отдельно. */
-function afterwards(rows) {
+/** Сколько потратили не в своём городе: по каждому городу отдельно. */
+function elsewhere(rows) {
   const cities = [...groupBy(rows, row => row.city)].map(([city, own]) => `${city}, ${money(total(own))}`);
-  return cities.length > 1 ? `Потом платили в разных городах: ${cities.join('; ')}.` : `Всего там ушло ${money(total(rows))}.`;
+  return cities.length > 1 ? `Платили в разных городах: ${cities.join('; ')}.` : `Всего не в своём городе ушло ${money(total(rows))}.`;
 }
 return { describeCases, askOwner };
 })();
@@ -6668,6 +6778,7 @@ const QUESTIONS = {
     'Сходятся ли эти суммы с вашей ведомостью и чеками?',
   ],
   double: RECEIVED,
+  guide: RECEIVED,
   ring: (rows, { sent: [row] }) => [
     `Кому и за что вы отправили ${money(row.amount)} ${when(row)}?`,
     'Знаете ли вы, что эти деньги прошли по кругу и вернулись?',
@@ -10684,6 +10795,10 @@ const SHORT = {
     { strong: `${bills(distinct(rows, 'from'))} отправили ${money(amount)}` },
     ' одним и тем же людям', { wide: `, и всё за ${span(rows)}. Похоже, ими управляет один человек` }, '.',
   ],
+  path: ({ amount, walkers }) => [
+    { strong: `${people(walkers.length)} прошли по одним и тем же счетам` }, `, вместе ${money(amount)}`,
+    { wide: '. Похоже, их вёл один мошенник' }, '.',
+  ],
   double: ({ amount, rows }) => [
     { strong: `${money(amount)} заплатили второй раз` },
     ', и всё на один счёт', { wide: '. Те же суммы перед этим ушли другим людям' }, '.',
@@ -10705,8 +10820,8 @@ const SHORT = {
     { strong: `В ${clock(rows[0].time)} ушли ${money(amount)}` },
     `: ${transfers(rows.length)} разным людям за ${span(rows)}.`,
   ],
-  teleport: ({ rows, km }) => [
-    { strong: `${rows[0].city}, а через ${span(rows.slice(0, 2))} ${rows[1].city}` },
+  teleport: ({ edge, km }) => [
+    { strong: `${edge[0].city}, а через ${span(edge)} ${edge[1].city}` },
     '. Один счёт в двух городах.',
     { wide: ` Между ними ${number(km)} км, так быстро не доехать.` },
   ],

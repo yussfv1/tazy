@@ -42,12 +42,14 @@ export const NOSE = {
   pack: { accounts: 3, receivers: 3, pause: 6 * HOUR, near: 30, minTotal: 50_000, weight: 78 },
   // Под копирку: разные люди повторяют одни и те же платежи, и суммы растут. ratio: во сколько раз больше следующая,
   // cards, quick, burst: сколько карт, как быстро идёт второе списание и за сколько времени проверили все карты
-  // crowd: сколько людей нужно, если шагов только два, bills: сколько одинаковых счетов они оплатили
+  // bills: сколько одинаковых счетов они оплатили
   // probe: сначала мелочь, потом сумма в ratio раз больше
   copy: {
-    people: 3, ratio: 2, pause: 3 * DAY, near: 15, cards: 4, quick: 30 * MINUTE, burst: 6 * HOUR, crowd: 5, bills: 3,
+    people: 3, ratio: 2, pause: 3 * DAY, near: 15, cards: 4, quick: 30 * MINUTE, burst: 6 * HOUR, bills: 3,
     probe: { small: 1000, ratio: 100, wait: 6 * HOUR, period: 7 * DAY }, weight: 78,
   },
+  // Тропа: люди заплатили на один счёт, а потом в ratio раз больше на другой. before: за сколько до этого их нашли
+  path: { people: 3, wait: 5 * DAY, near: 15, ratio: 2, minAmount: 30_000, before: 2 * DAY, weight: 76 },
   // Дубль: ту же сумму тут же заплатили второй раз, и всегда одному и тому же. count: сколько разных сумм
   double: { count: 3, wait: 6 * HOUR, period: 7 * DAY, minTotal: 50_000, weight: 78 },
   // Дробление: несколько переводов чуть ниже круглой суммы. rounds: какие суммы считаем круглыми
@@ -115,7 +117,7 @@ export const ALIBI_LIMIT = 35;
 /** Вес роли в деле, по нему считаем риск счёта. Город сам по себе счёт опасным не делает, поэтому у card меньше 70. */
 export const ROLE_WEIGHT = {
   transit: 85, collector: 85, bait: 85, pyramid: 85, pack: 82, ring: 80, splitter: 78, target: 78, end: 75, burst: 74,
-  double: 82, card: 66,
+  double: 82, guide: 80, card: 66,
   start: 55, spike: 55, odd: 55, payer: 45, lured: 45, tested: 45, doubled: 55, receiver: 45,
 };
 

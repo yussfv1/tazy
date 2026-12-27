@@ -39,6 +39,15 @@ test('сеть обучена на нынешних фразах', () => {
   assert.equal(NET.lessons, printOf(readQuestions('teach')), 'Фразы поменялись. Запустите: npm run teach');
 });
 
+test('приветствие не мешает вопросу, который идёт за ним', () => {
+  const asks = {
+    'как дела? есть что проверить?': 'today', 'Привет, Тазы! Сегодня есть какие-то транзакции, которые мне нужно проверить?': 'today',
+    'здравствуйте, у меня украли деньги': 'scammed', 'добрый день, сколько всего переводов': 'count', 'привет, как дела у счёта 162': 'about',
+    'привет': 'hello', 'Привет, Тазы!': 'hello', 'как дела, Тазы?': 'mood', 'добрый день': 'hello',
+  };
+  for (const [question, topic] of Object.entries(asks)) assert.equal(reply(question, WORLD).topic, topic, question);
+});
+
 test('у каждой темы есть ответ: с файлом, без файла, когда псу всё можно и когда ничего нельзя', () => {
   const nothing = Object.fromEntries(Object.keys(can).map(name => [name, false])), topics = new Set(readQuestions('teach').map(({ topic }) => topic));
   const subjects = [null, { type: 'case', id: 1 }, { type: 'group', id: 1 }, { type: 'account', id: 'ACC0162' }, { type: 'row', id: 'T000755' }];

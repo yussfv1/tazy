@@ -13,6 +13,8 @@ import { NET } from './weights.js';
 
 const SURE = 0.3;    // уверена меньше: сначала смотрим, назвали ли счёт, день или город
 const HINT = 0.12;   // такую тему ещё предложим кнопкой, если не поняли
+const HELLO = new RegExp('^(?:(?:приветик|привет|здравствуйте|здравствуй|здрасьте|салем|сәлем|салам|добрый день|добрый вечер|доброе утро'
+  + '|как дела|как жизнь)(?!\\p{L})[\\s,.!?]*(?:тазы(?!\\p{L})[\\s,.!?]*)?)+', 'iu');
 const ANSWERS = { ...ABOUT_FILE, ...ABOUT_ROWS, ...ABOUT_ONE, ...ABOUT_APP, ...ABOUT_BANK };
 const NEED_FILE = new Set([...Object.keys(ABOUT_FILE), ...Object.keys(ABOUT_ROWS), ...Object.keys(ABOUT_ONE)]);
 const ONE = new Set(Object.keys(ABOUT_ONE)), LISTS = new Set(['danger', 'biggest', 'night', 'cash', 'city', 'date']);
@@ -55,7 +57,7 @@ let net = null; // сеть распаковываем при первом во�
 export function reply(question, world) {
   net ??= unpack(NET);
   const text = digits(question); // «сто шестьдесят два» → «162»
-  const asked = world.result ? askedAbout(text, world.result) : NOTHING, guesses = guess(text, net);
+  const asked = world.result ? askedAbout(text, world.result) : NOTHING, guesses = understand(text);
   const topic = choose(guesses, asked, world), subject = asked.one ?? world.subject ?? null;
   const answer = answerFor(topic, { ...world, asked, subject, text, guesses });
   return {
@@ -65,13 +67,21 @@ export function reply(question, world) {
 }
 const list = value => (value ?? []).filter(Boolean);
 
+/** «Привет, как дела, есть что проверить?» Слушаем вопрос целиком и без приветствия, а верим тому, что понятнее. */
+function understand(text) {
+  const whole = guess(text, net), rest = text.replace(HELLO, '');
+  if (!rest || rest === text) return whole;
+  const main = guess(rest, net);
+  return main[0].share > whole[0].share ? main : whole;
+}
+
 /** Тема вопроса. Нейросеть видит слова, но не знает, есть ли такой счёт в файле, поэтому последнее слово за найденным номером. */
 function choose([best, ...rest], asked, { result }) {
   const named = asked.one || asked.accounts.length || asked.cases.length;
   if (asked.strangers.length && !named && (best.share < 0.6 || ONE.has(best.topic))) return 'missing';
   if (asked.bare && named) return 'about';
-  // назвали номер, а тема про всё сразу
-  const loose = ['summary', 'parts', 'other', 'count', 'more', ...(asked.one?.type === 'row' ? ['biggest'] : [])];
+  // назвали номер из файла, а тема про всё сразу или совсем про другое
+  const loose = ['summary', 'parts', 'other', 'count', 'more', 'iban', 'hello', 'mood', ...(asked.one?.type === 'row' ? ['biggest'] : [])];
   if (named && best.topic === 'risk') return 'why';
   if (best.share >= SURE) return result && named && loose.includes(best.topic) ? 'about' : best.topic;
   if (named) return [best, ...rest.slice(0, 2)].find(({ topic }) => ONE.has(topic))?.topic ?? 'about';

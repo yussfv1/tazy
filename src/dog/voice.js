@@ -22,7 +22,9 @@ export function woof(context, start, pitch = 1) {
   voice.frequency.exponentialRampToValueAtTime(430 * pitch, start + 0.045);
   voice.frequency.exponentialRampToValueAtTime(140 * pitch, end);
 
-  const breath = context.createBufferSource(), noise = context.createBuffer(1, Math.ceil(context.sampleRate * 0.2), context.sampleRate), quiet = context.createGain();
+  const breath = context.createBufferSource();
+  const noise = context.createBuffer(1, Math.ceil(context.sampleRate * 0.2), context.sampleRate);
+  const quiet = context.createGain();
   noise.getChannelData(0).forEach((_, i, data) => { data[i] = Math.random() * 2 - 1; });
   breath.buffer = noise;
   quiet.gain.value = 0.28;

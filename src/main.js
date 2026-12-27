@@ -33,7 +33,9 @@ function drawTabs() {
   fill(tabs, Object.entries(SCREENS).map(([id, { title, needsFile }]) => {
     if (needsFile && !app.result) return el('span', { title: 'Сначала откройте файл' }, title);
     const alarms = id === 'dog' && waitingAlarms();
-    return el('a', { href: `#${id}`, 'aria-current': app.tab === id ? 'page' : null, onclick: open(id) }, title, alarms > 0 && el('span.alarms', { title: 'Тревоги ждут решения' }, String(alarms)));
+    return el('a', { href: `#${id}`, 'aria-current': app.tab === id ? 'page' : null, onclick: open(id) },
+      title,
+      alarms > 0 && el('span.alarms', { title: 'Тревоги ждут решения' }, String(alarms)));
   }));
 }
 

@@ -14,7 +14,10 @@ export function coinsFor(rows, truth, seed) {
   let last = 0;
   const wallet = () => `W${String(++last).padStart(4, '0')}`;
   const put = (id, time, amount, from) => {
-    const coin = { id: `C${coins.length + 1}`, wallet: id, time: Math.round(time / 1000) * 1000, amount: Math.max(500, Math.round(amount / 100) * 100) };
+    const coin = {
+      id: `C${coins.length + 1}`, wallet: id,
+      time: Math.round(time / 1000) * 1000, amount: Math.max(500, Math.round(amount / 100) * 100),
+    };
     coins.push(coin);
     if (from) answers.set(coin, from);
   };
@@ -45,7 +48,8 @@ export function coinsFor(rows, truth, seed) {
 export function checkCoins({ seed, town, result }) {
   const { coins, answers } = coinsFor(town.rows, town.truth, seed + 1);
   const wallets = findWallets(result, coins), pair = (item, id) => `${item.number} ${id}`;
-  const real = new Set([...answers].filter(([, row]) => town.truth.has(row.id)).flatMap(([coin, row]) => row.cases.map(item => pair(item, coin.wallet))));
+  const real = new Set([...answers].filter(([, row]) => town.truth.has(row.id))
+    .flatMap(([coin, row]) => row.cases.map(item => pair(item, coin.wallet))));
   const said = new Set(wallets.flatMap(({ id, cases }) => cases.map(item => pair(item, id))));
   return { real: real.size, said: said.size, right: [...said].filter(key => real.has(key)).length };
 }

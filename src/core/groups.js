@@ -30,7 +30,7 @@ export function findGroups(cases) {
 function moneyPassed(cases) {
   const { period: wait, share } = NOSE.link, sent = new Map(), found = [];
   const rows = [...new Set(cases.flatMap(item => item.rows))].sort((a, b) => a.time - b.time);
-  for (const row of rows) { if (!sent.has(row.from)) sent.set(row.from, []); sent.get(row.from).push(row); }
+  for (const row of rows) sent.set(row.from, [...(sent.get(row.from) ?? []), row]);
   for (const income of rows) {
     const next = between(sent.get(income.to) ?? [], income.time, income.time + wait)
       .find(row => row.amount <= income.amount && row.amount >= income.amount * share && row.cases[0] !== income.cases[0]);
@@ -47,17 +47,20 @@ function describe(cases, casesOf, passed) {
   const accounts = new Set(cases.flatMap(item => item.accounts));
   const names = few(shared.map(({ id }) => id), MAX_NAMES);
   const flow = passed.find(({ from }) => cases.includes(from));
-  const amount = cases.reduce((sum, item) => sum + item.amount, 0), start = cases[0].start, end = Math.max(...cases.map(item => item.end));
+  const amount = cases.reduce((sum, item) => sum + item.amount, 0);
+  const start = cases[0].start, end = Math.max(...cases.map(item => item.end)), many = shared.length > 1;
   return {
     cases, shared, amount, start, end,
     rows: cases.flatMap(item => item.rows).sort((a, b) => a.time - b.time),
     score: Math.max(...cases.map(item => item.score)),
-    title: `${countCases(cases.length)} вокруг ${shared.length > 1 ? 'счетов' : 'счёта'} ${names}`,
+    title: `${countCases(cases.length)} вокруг ${many ? 'счетов' : 'счёта'} ${names}`,
     when: period(start, end),
-    story: `${shared.length > 1 ? `Счета ${names} встречаются` : `Счёт ${names} встречается`} сразу в нескольких делах. Всего в них ${plural(accounts.size, 'счёт', 'счёта', 'счетов')}${flow ? `.${aboutFlow(flow)}` : ` и ${money(amount)}.`}`,
-    ask: `Проверьте эти дела вместе: возможно, за ними стоят одни и те же люди`,
+    story: `${many ? `Счета ${names} встречаются` : `Счёт ${names} встречается`} сразу в нескольких делах. `
+      + `Всего в них ${plural(accounts.size, 'счёт', 'счёта', 'счетов')}${flow ? `. ${aboutFlow(flow)}` : ` и ${money(amount)}.`}`,
+    ask: 'Проверьте эти дела вместе: возможно, за ними стоят одни и те же люди',
   };
 }
 
 const aboutFlow = ({ id, income, next }) =>
-  ` Похоже, это одни и те же деньги: ${day(income.time)} ${id} получил ${money(income.amount)}, а ${after(next.time - income.time)} отправил дальше ${money(next.amount)}.`;
+  `Похоже, это одни и те же деньги: ${day(income.time)} ${id} получил ${money(income.amount)}, `
+    + `а ${after(next.time - income.time)} отправил дальше ${money(next.amount)}.`;

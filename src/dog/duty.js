@@ -31,7 +31,11 @@ export class Duty {
     const spare = waits.length ? waits.reduce((sum, wait) => sum + wait) / waits.length : null;
 
     return cases
-      .filter(item => item.score >= this.threshold && item.rows.some(row => isNew.has(row.id)) && !item.rows.some(row => this.trusted.has(row.from)) && !mayBePayday(item, accounts))
+      .filter(item =>
+        item.score >= this.threshold
+          && item.rows.some(row => isNew.has(row.id))
+          && !item.rows.some(row => this.trusted.has(row.from))
+          && !mayBePayday(item, accounts))
       .map(item => {
         const row = item.rows.filter(({ id }) => isNew.has(id)).at(-1);
         const trail = MOVING.has(item.kind) ? trailTo(row, this.rows) : item.rows;

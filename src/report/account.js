@@ -12,7 +12,8 @@ const NEAR = 2; // на листе А4 места мало, поэтому сп�
 
 export function buildAccountReport({ result, id, file, crypto = null, now = new Date() }) {
   const account = result.accounts.get(id), { risk } = account, rows = [...account.in, ...account.out];
-  const { who, facts, calm, unknown, questions } = explainAccount(account), about = aboutFile(result, file, crypto, now), wallets = walletsFrom(crypto?.wallets ?? [], account.in);
+  const { who, facts, calm, unknown, questions } = explainAccount(account);
+  const about = aboutFile(result, file, crypto, now), wallets = walletsFrom(crypto?.wallets ?? [], account.in);
   const partners = new Set([...account.in.map(row => row.from), ...account.out.map(row => row.to)]);
   const withIds = list => list.map(item => ({ text: item.text, ids: idsOf(item.rows) }));
   return {

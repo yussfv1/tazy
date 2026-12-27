@@ -76,7 +76,10 @@ export const VIEWS = {
     return {
       title: `${id}, ${money(row.amount)}`, score, level: `${capital(level.name)} риск.`, text: [`${reasons[0].text}.`], close: true,
       ...(hot && { actions: [PATH, MARK], short: PATH }),
-      picture: { mood: 'calm', pose: 'stand', spot: 0.68, gap: 0.42, route: { ...routeOf([row], result.accounts), here: 1, whole: true, tone: hot ? 'hot' : 'calm' } },
+      picture: {
+        mood: 'calm', pose: 'stand', spot: 0.68, gap: 0.42,
+        route: { ...routeOf([row], result.accounts), here: 1, whole: true, tone: hot ? 'hot' : 'calm' },
+      },
     };
   },
 
@@ -89,16 +92,23 @@ export const VIEWS = {
 
   /** Пёс смотрит на показанное окно или прочитал вставленный текст с несколькими номерами. */
   seen: ({ ids, pasted }, { result }) => ({
-    title: pasted ? `В этом тексте ${bills(ids.length)} из файла` : ids.length ? `Вижу на экране ${bills(ids.length)} из файла` : 'Смотрю на ваше окно', close: pasted,
+    title: ids.length ? `${pasted ? 'В этом тексте' : 'Вижу на экране'} ${bills(ids.length)} из файла` : 'Смотрю на ваше окно',
+    close: pasted,
     ...(ids.length ? { note: 'Остальное прочитать не могу.' } : { text: ['Номеров из файла пока не вижу, а остальное прочитать не могу.'] }),
     seen: ids.map(id => result.accounts.get(id)).sort((a, b) => b.risk.score - a.risk.score),
-    picture: ids.length ? { mood: 'calm', pose: 'stand', spot: 0.128, stopAt: 0.29, size: 0.9, tags: false, hideSmall: true } : { ...ALONE, sun: false, size: 1, pose: 'stand', look: 'around' },
+    picture: ids.length
+      ? { mood: 'calm', pose: 'stand', spot: 0.128, stopAt: 0.29, size: 0.9, tags: false, hideSmall: true }
+      : { ...ALONE, sun: false, size: 1, pose: 'stand', look: 'around' },
   }),
 
   /** Ответ на вопрос «Что ты видишь?» прямо в окошке. */
   eyes: (view, { eyes, result }) => ({
-    title: 'Что я вижу', text: [`Сейчас пёс ${eyes}. Остальное на экране закрыто.`], close: true, actions: [{ id: 'settings', title: 'Изменить в приложении' }],
-    picture: { mood: 'calm', pose: 'stand', spot: 0.4, tags: false, size: 0.8, look: -1, sheets: [{ at: 0.15, open: Boolean(result), title: 'файл' }, { at: 0.63, title: 'почта' }, { at: 0.86, title: 'чаты' }] },
+    title: 'Что я вижу', text: [`Сейчас пёс ${eyes}. Остальное на экране закрыто.`], close: true,
+    actions: [{ id: 'settings', title: 'Изменить в приложении' }],
+    picture: {
+      mood: 'calm', pose: 'stand', spot: 0.4, tags: false, size: 0.8, look: -1,
+      sheets: [{ at: 0.15, open: Boolean(result), title: 'файл' }, { at: 0.63, title: 'почта' }, { at: 0.86, title: 'чаты' }],
+    },
   }),
 };
 
@@ -122,7 +132,11 @@ function routeOf(rows, accounts) {
 /** Много людей и один счёт: слева те, кто платил, справа те, кому платил он. */
 function fanOf(rows, accounts, id = busiest(rows)) {
   const unique = (list, field) => [...new Set(list.map(row => row[field]))].slice(0, 12).map(other => person(other, accounts));
-  return { me: person(id, accounts), before: unique(rows.filter(row => row.to === id), 'from'), after: unique(rows.filter(row => row.from === id), 'to'), tone: 'hot' };
+  return {
+    me: person(id, accounts), tone: 'hot',
+    before: unique(rows.filter(row => row.to === id), 'from'),
+    after: unique(rows.filter(row => row.from === id), 'to'),
+  };
 }
 
 function busiest(rows) {

@@ -71,7 +71,10 @@ export function readTable(text, columns, read) {
     rows.push(result.row);
   }
 
-  if (!rows.length) return { ...fail(problemCount ? 'Ни одну строку не получилось прочитать.' : 'В файле только названия колонок, а переводов нет.'), problems, problemCount };
+  if (!rows.length) {
+    const why = problemCount ? 'Ни одну строку не получилось прочитать.' : 'В файле только названия колонок, а переводов нет.';
+    return { ...fail(why), problems, problemCount };
+  }
   rows.sort((a, b) => a.time - b.time || (a.id < b.id ? -1 : 1));
   return { rows, problems, problemCount, error: null };
 }

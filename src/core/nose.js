@@ -18,7 +18,10 @@ export const NOSE = {
   // Телепорт: один счёт платит в двух городах быстрее самолёта
   teleport: { speed: 1000, weight: 66, firstWeight: 35 },
   // Сумма намного выше обычной для счёта. noHistory: во сколько раз выше заметных сумм файла, если у счёта ещё нет своих
-  amount: { minAmount: 100_000, ratio: 12, noHistory: 8, weight: 72, someRatio: 5, someMin: 40_000, someWeight: 40, shopWeight: 35, inCaseRatio: 1.5, inCaseWeight: 15 },
+  amount: {
+    minAmount: 100_000, ratio: 12, noHistory: 8, weight: 72, someRatio: 5, someMin: 40_000, someWeight: 40, shopWeight: 35,
+    inCaseRatio: 1.5, inCaseWeight: 15,
+  },
   // Небольшие странности: сами по себе тревогу не поднимают
   small: { newAccountDays: 30, newAccount: 10, cash: 10, firstTime: 12, bigAmount: 100_000 },
   // Группы: счёт получил деньги в одном деле и за эти дни отправил почти столько же в другом

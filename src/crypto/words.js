@@ -3,11 +3,11 @@ import { distinct, total } from '../core/ledger.js';
 import { DAY, after, clock, day, money, period, plural, times, transfers } from '../core/words.js';
 import { daysIn } from './match.js';
 
-const HINT = 'и узнайте у биржи, чей это кошелёк';
 const countWallets = count => plural(count, 'кошелёк', 'кошелька', 'кошельков');
 
 export function aboutWallet({ id, links, cases, amount, tries, lucky }) {
   const [{ coin, row, delay }] = links, one = links.length === 1;
+  const check = cases.length > 1 ? 'Проверьте эти дела вместе' : one ? 'Совпадение только одно, поэтому перепроверьте его' : 'Проверьте это дело';
   const same = one
     ? `После банковского перевода на ${money(row.amount)} сюда ${after(delay)} пришло почти столько же: ${money(coin.amount)}.`
     : `Сюда ${times(links.length)} приходило почти столько же, сколько незадолго до этого ушло из банка. Всего ${money(amount)}.`;
@@ -15,15 +15,19 @@ export function aboutWallet({ id, links, cases, amount, tries, lucky }) {
     title: `Кошелёк ${id}`,
     when: period(links[0].coin.time, links.at(-1).coin.time),
     story: `${same}${cases.length > 1 ? ` Деньги ведут сюда из ${plural(cases.length, 'дела', 'дел', 'дел')}.` : ''}`,
-    luck: `Чтобы не принять совпадение за след, пёс ${times(tries)} сдвинул эти переводы на другие дни и часы. Так же хорошо они ${lucky ? `совпали ${times(lucky)}` : 'не совпали ни разу'}.`,
-    ask: !cases.length ? 'Ничего: дел за этими переводами нет. Похоже, человек просто покупает криптовалюту'
-      : `${cases.length > 1 ? 'Проверьте эти дела вместе' : one ? 'Совпадение только одно, поэтому перепроверьте его' : 'Проверьте это дело'} ${HINT}`,
+    luck: `Чтобы не принять совпадение за след, пёс ${times(tries)} сдвинул эти переводы на другие дни и часы. `
+      + `Так же хорошо они ${lucky ? `совпали ${times(lucky)}` : 'не совпали ни разу'}.`,
+    ask: cases.length
+      ? `${check} и узнайте у биржи, чей это кошелёк`
+      : 'Ничего: дел за этими переводами нет. Похоже, человек просто покупает криптовалюту',
   };
 }
 
 /** Одно совпадение: «15 ноября в 15:30 сняли в банкомате, счёт ACC0060. В 16:04 пришли на кошелёк» */
-export const aboutMatch = ({ coin, row }) =>
-  `${day(row.time)} в ${clock(row.time)} ${row.channel === 'atm' ? 'сняли в банкомате, счёт' : 'ушли на счёт'} ${row.to}. В ${clock(coin.time)} пришли на кошелёк`;
+export function aboutMatch({ coin, row }) {
+  const how = row.channel === 'atm' ? 'сняли в банкомате, счёт' : 'ушли на счёт';
+  return `${day(row.time)} в ${clock(row.time)} ${how} ${row.to}. В ${clock(coin.time)} пришли на кошелёк`;
+}
 
 /**
  * Продолжение следа для карточки и отчёта: текст до номера кошелька и после него.
@@ -31,13 +35,15 @@ export const aboutMatch = ({ coin, row }) =>
  */
 export function trace(links, bought = 'эти деньги') {
   const [{ coin, delay }] = links;
-  return links.length === 1
-    ? [`Похоже, на ${bought} купили криптовалюту: ${after(delay)} на кошелёк `, ` пришло почти столько же, ${money(coin.amount)}.`]
-    : [`Похоже, на ${bought} купили криптовалюту: на кошелёк `, ` пришло ${transfers(links.length)}, вместе ${money(total(links.map(link => link.coin)))}.`];
+  const start = `Похоже, на ${bought} купили криптовалюту: `;
+  if (links.length === 1) return [`${start}${after(delay)} на кошелёк `, ` пришло почти столько же, ${money(coin.amount)}.`];
+  const sum = money(total(links.map(link => link.coin)));
+  return [`${start}на кошелёк `, ` пришло ${transfers(links.length)}, вместе ${sum}.`];
 }
 
 /** То же для карточки счёта: там надо сказать, про какие деньги речь. */
-export const boughtBy = ([{ row }, ...rest]) => (rest.length ? 'часть полученных денег' : `${money(row.amount)}, которые пришли ${day(row.time)},`);
+export const boughtBy = ([{ row }, ...rest]) =>
+  (rest.length ? 'часть полученных денег' : `${money(row.amount)}, которые пришли ${day(row.time)},`);
 
 /** Строка про второй файл: сколько там всего и что нашлось. */
 export function aboutCoins({ coins, wallets }, rows) {
@@ -49,14 +55,18 @@ export function aboutCoins({ coins, wallets }, rows) {
 
 function whatFound(wallets) {
   const hot = wallets.filter(({ cases }) => cases.length), calm = wallets.length - hot.length;
-  const cases = new Set(hot.flatMap(wallet => wallet.cases)).size, one = cases % 10 === 1 && cases % 100 !== 11;
-  const trail = hot.length ? `Пёс взял след: ${plural(cases, 'дело', 'дела', 'дел')} ${one ? 'ведёт' : 'ведут'} на ${countWallets(hot.length)}.` : 'Ни одно дело на эти кошельки не ведёт.';
+  const cases = new Set(hot.flatMap(wallet => wallet.cases)).size;
+  const trail = hot.length
+    ? `Пёс взял след: ${plural(cases, 'дело ведёт', 'дела ведут', 'дел ведут')} на ${countWallets(hot.length)}.`
+    : 'Ни одно дело на эти кошельки не ведёт.';
   return `${trail}${calm ? ` Ещё на ${countWallets(calm)} деньги приходят после обычных переводов.` : ''}`;
 }
 
 /** Бывает, что сравнивать нечего. Об этом надо сказать прямо, а не писать «ничего не нашлось». */
 function whyNothing(coins, rows) {
   const here = [coins[0].time, coins.at(-1).time], bank = [rows[0].time, rows.at(-1).time];
-  if (here[1] < bank[0] || here[0] > bank[1] + DAY) return `Сравнить не с чем: здесь переводы за ${period(...here)}, а в банковском файле за ${period(...bank)}.`;
+  if (here[1] < bank[0] || here[0] > bank[1] + DAY) {
+    return `Сравнить не с чем: здесь переводы за ${period(...here)}, а в банковском файле за ${period(...bank)}.`;
+  }
   return daysIn(rows) < 2 ? 'В банковском файле только один день, поэтому отличить след от совпадения нельзя.' : null;
 }

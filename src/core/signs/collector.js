@@ -5,7 +5,10 @@ import { NOSE } from '../nose.js';
 
 export default {
   finds: [
-    { id: 'collector', name: 'Сборщик', own: false, weight: NOSE.collector.weight, about: 'За двое суток деньги прислали пять и больше разных людей, и почти всё ушло дальше.' },
+    {
+      id: 'collector', name: 'Сборщик', own: false, weight: NOSE.collector.weight,
+      about: 'За двое суток деньги прислали пять и больше разных людей, и почти всё ушло дальше.',
+    },
   ],
 
   find(book, report, alibi) {
@@ -43,8 +46,8 @@ function whereItWent({ out }, last, sum, free) {
 }
 
 function openCase(batch, out, report) {
-  const percent = Math.round(total(out) / total(batch) * 100);
-  const text = `Деньги прислали ${people(distinct(batch, 'from'))} за ${duration(Math.max(HOUR, batch.at(-1).time - batch[0].time))}, потом ${percent}% ушло дальше`;
+  const percent = Math.round(total(out) / total(batch) * 100), time = Math.max(HOUR, batch.at(-1).time - batch[0].time);
+  const text = `Деньги прислали ${people(distinct(batch, 'from'))} за ${duration(time)}, потом ${percent}% ушло дальше`;
   report.open('collector', [...batch, ...out]);
   for (const row of [...batch, ...out]) report.note(row, 'collector', NOSE.collector.weight, text);
 }

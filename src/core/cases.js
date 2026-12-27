@@ -28,12 +28,14 @@ export const askOwner = row => `Спросите владельца ${row.from},
 const TEXT = {
   chain: (item, rows) => ({
     title: `Цепочка: ${transfers(rows.length)}`,
-    story: `${money(rows[0].amount)} за ${span(rows)} прошли через ${plural(rows.length - 1, 'счёт', 'счёта', 'счетов')}. Нигде деньги не задержались.${cashOut(rows)}`,
+    story: `${money(rows[0].amount)} за ${span(rows)} прошли через ${plural(rows.length - 1, 'счёт', 'счёта', 'счетов')}. `
+      + `Нигде деньги не задержались.${cashOut(rows)}`,
     ask: askOwner(rows[0]),
   }),
   diamond: (item, rows) => ({
     title: `Ромб: ${transfers(rows.length)}`,
-    story: `${money(rows[0].amount)} разделили на части, провели через разные счета и за ${span(rows)} снова собрали вместе. Так прячут, что это одни и те же деньги.`,
+    story: `${money(rows[0].amount)} разделили на части, провели через разные счета и за ${span(rows)} снова собрали вместе. `
+      + 'Так прячут, что это одни и те же деньги.',
     ask: askOwner(rows[0]),
   }),
   ring: (item, rows) => ({
@@ -46,9 +48,11 @@ const TEXT = {
     for (const row of rows) counts.set(row.to, (counts.get(row.to) ?? 0) + 1);
     const hub = [...counts].sort((a, b) => b[1] - a[1])[0][0];
     const income = rows.filter(row => row.to === hub), out = rows.filter(row => row.from === hub);
+    const payers = people(distinct(income, 'from')), share = Math.round(total(out) / total(income) * 100);
     return {
-      title: `Сборщик: ${people(distinct(income, 'from'))}`,
-      story: `На счёт ${hub} за ${span(income)} прислали деньги ${people(distinct(income, 'from'))}, всего ${money(total(income))}. Потом ${Math.round(total(out) / total(income) * 100)}% ушло дальше.${cashOut(rows)}`,
+      title: `Сборщик: ${payers}`,
+      story: `На счёт ${hub} за ${span(income)} прислали деньги ${payers}, всего ${money(total(income))}. `
+        + `Потом ${share}% ушло дальше.${cashOut(rows)}`,
       ask: `Спросите тех, кто платил на ${hub}, за что они платили`,
       amount: total(income), hub,
     };
@@ -61,13 +65,15 @@ const TEXT = {
   }),
   night: (item, rows) => ({
     title: `Ночная серия: ${transfers(rows.length)}`,
-    story: `В ${clock(rows[0].time)} со счёта ${rows[0].from} начали уходить деньги: ${transfers(rows.length)} разным людям за ${span(rows)}, всего ${money(total(rows))}.`,
+    story: `В ${clock(rows[0].time)} со счёта ${rows[0].from} начали уходить деньги: `
+      + `${transfers(rows.length)} разным людям за ${span(rows)}, всего ${money(total(rows))}.`,
     ask: `Свяжитесь с владельцем ${rows[0].from}: возможно, счётом управляет кто-то другой`,
     amount: total(rows),
   }),
   teleport: (item, rows) => ({
     title: `Телепорт: ${rows[0].city} и ${rows[1].city}`,
-    story: `С одного счёта заплатили в городе ${rows[0].city}, а через ${span(rows)} в городе ${rows[1].city}. Между ними ${number(item.km)} км, так быстро не доехать.`,
+    story: `С одного счёта заплатили в городе ${rows[0].city}, а через ${span(rows)} в городе ${rows[1].city}. `
+      + `Между ними ${number(item.km)} км, так быстро не доехать.`,
     ask: `Спросите владельца ${rows[0].from}, где он был ${day(rows[0].time)} и у него ли карта`,
     amount: rows[1].amount,
   }),

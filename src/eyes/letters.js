@@ -1,7 +1,11 @@
 // Образцы знаков для глаз пса: рисуем нужные буквы и цифры обычными шрифтами и запоминаем, как они выглядят.
 import { findShapes, toGray, toGrid } from './shapes.js';
 
-const FONTS = ['Segoe UI', 'Calibri', 'Arial', 'Tahoma', 'Verdana', 'Consolas', 'Times New Roman', 'Courier New', 'Cambria', 'Trebuchet MS', 'Microsoft Sans Serif', 'Bahnschrift', 'Roboto', 'Aptos Narrow'];
+const FONTS = [
+  'Segoe UI', 'Calibri', 'Arial', 'Tahoma', 'Verdana', 'Consolas',
+  'Times New Roman', 'Courier New', 'Cambria', 'Trebuchet MS',
+  'Microsoft Sans Serif', 'Bahnschrift', 'Roboto', 'Aptos Narrow',
+];
 const SIZES = [11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 25, 28, 32, 37, 43, 50]; // в пикселях
 const SHIFTS = [0, 0.25, 0.5, 0.75]; // знак редко стоит ровно по точкам экрана, и от сдвига меняется его вид
 const CELL = 60;
@@ -35,7 +39,9 @@ export function drawLetters(letters) {
   };
 
   const all = [];
-  for (const font of FONTS.filter(name => installed(pen, name))) for (const weight of [400, 700]) for (const size of SIZES) all.push(draw(font, weight, size, [0]));
+  for (const font of FONTS.filter(name => installed(pen, name))) {
+    for (const weight of [400, 700]) for (const size of SIZES) all.push(draw(font, weight, size, [0]));
+  }
 
   return {
     all: all.filter(Boolean),

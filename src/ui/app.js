@@ -4,26 +4,30 @@ import { analyze } from '../core/analyze.js';
 import { decodeFile, readTransactions } from '../core/csv.js';
 import { findWallets, walletsFrom } from '../crypto/match.js';
 import { looksLikeCoins, readCoins } from '../crypto/read.js';
+import { sameTarget } from './same.js';
 
 export const TABS = ['data', 'risks', 'graph', 'dog', 'check', 'rules'];
 const FREE = ['data', 'dog', 'check', 'rules']; // эти экраны работают и без файла
 const MAX_PATH = 9;
 
-export const app = {
-  tab: 'data',
-  file: null,          // имя открытого файла
-  handle: null,        // ручка файла на диске: по ней пёс замечает новые строки (есть не во всех браузерах)
-  result: null,        // всё, что нашёл пёс: rows, accounts, cases, summary
-  problems: [],        // строки файла, которые не удалось прочитать
+const NOTHING = {
+  file: null,       // имя открытого файла
+  handle: null,     // ручка файла на диске: по ней пёс замечает новые строки (есть не во всех браузерах)
+  result: null,     // всё, что нашёл пёс: rows, accounts, cases, summary
+  problems: [],     // строки файла, которые не удалось прочитать
   problemCount: 0,
-  error: null,         // почему файл не открылся
-  crypto: null,        // второй файл с кошельками: { file, coins, wallets, problemCount } или { file, error }
+  error: null,      // почему файл не открылся
+  crypto: null,     // второй файл с кошельками: { file, coins, wallets, problemCount } или { file, error }
+  saved: true,      // попали ли отметки в отчёт: если нет, перед закрытием вкладки спросим
+};
+export const app = {
+  ...NOTHING,
+  tab: 'data',
   busy: false,
-  selected: null,      // что показано в карточке: { type: 'case' | 'group' | 'row' | 'account' | 'wallet', id }
-  path: [],            // через какие карточки сюда пришли, чтобы по ним вернуться
-  focus: null,         // вокруг чего построен граф: { type: 'case' | 'group' | 'account' | 'wallet', id }
-  marked: new Set(),   // что человек отметил для проверки: «case:3», «row:T000743», «account:ACC0162»
-  saved: true,         // попали ли эти отметки в отчёт: если нет, перед закрытием вкладки спросим
+  marked: new Set(), // что человек отметил для проверки: «case:3», «row:T000743», «account:ACC0162»
+  selected: null,    // что показано в карточке: { type: 'case' | 'group' | 'row' | 'account' | 'wallet', id }
+  path: [],          // через какие карточки сюда пришли, чтобы по ним вернуться
+  focus: null,       // вокруг чего построен граф: { type: 'case' | 'group' | 'account' | 'wallet', id }
 };
 
 let draw = () => {};
@@ -48,7 +52,10 @@ export function go(tab, changes = {}) {
 export const select = (type, id) => go(app.tab, { selected: { type, id } });
 
 /** Открыть карточку из другой карточки. Запоминаем дорогу: список слева не меняется, а сверху есть «назад». */
-export const dive = (type, id) => go(app.tab, { selected: { type, id }, path: [...app.path, app.selected ?? app.focus].filter(Boolean).slice(-MAX_PATH) });
+export function dive(type, id) {
+  const path = [...app.path, app.selected ?? app.focus].filter(Boolean);
+  go(app.tab, { selected: { type, id }, path: path.slice(-MAX_PATH) });
+}
 
 /** Вернуться к предыдущей карточке. */
 export const goBack = () => go(app.tab, { selected: app.path.at(-1), path: app.path.slice(0, -1) });
@@ -75,7 +82,8 @@ export async function openExample() {
 
 export async function openText(text, name, handle = null, tab = 'data') {
   if (looksLikeCoins(text)) {
-    return app.result ? openCoins(text, name) : showError('Это файл с кошельками. Сначала откройте банковские переводы, а его добавьте вторым.', name);
+    if (app.result) return openCoins(text, name);
+    return showError('Это файл с кошельками. Сначала откройте банковские переводы, а его добавьте вторым.', name);
   }
   app.busy = true;
   draw();
@@ -93,7 +101,9 @@ export async function openText(text, name, handle = null, tab = 'data') {
 /** Второй файл: переводы на кошельки. Оценки он не меняет, только показывает, куда деньги ушли из банка. */
 export function openCoins(text, name, example = false) {
   const { rows: coins, error, problemCount, problems } = readCoins(text);
-  app.crypto = error ? { file: name, error, problems: problems.slice(0, 5) } : { file: name, coins, wallets: findWallets(app.result, coins), problemCount, example };
+  app.crypto = error
+    ? { file: name, error, problems: problems.slice(0, 5) }
+    : { file: name, coins, wallets: findWallets(app.result, coins), problemCount, example };
   go('data');
 }
 
@@ -115,7 +125,7 @@ export const walletsOf = rows => walletsFrom(app.crypto?.wallets ?? [], rows);
 
 export function openRows(rows, name, { problems = [], problemCount = 0, handle = null, tab = 'data' } = {}) {
   fresh = null;
-  Object.assign(app, { file: name, handle, result: analyze(rows), problems, problemCount, error: null, busy: false, crypto: null, marked: new Set(), saved: true });
+  Object.assign(app, NOTHING, { file: name, handle, result: analyze(rows), problems, problemCount, busy: false, marked: new Set() });
   opened();
   go(tab, { selected: null, focus: null });
 }
@@ -123,7 +133,7 @@ export function openRows(rows, name, { problems = [], problemCount = 0, handle =
 /** «Пёс, забудь всё»: как будто файл не открывали. */
 export function forgetFile() {
   fresh = null;
-  Object.assign(app, { file: null, handle: null, result: null, problems: [], problemCount: 0, error: null, crypto: null, marked: new Set(), saved: true });
+  Object.assign(app, NOTHING, { marked: new Set() });
   opened();
   go(app.tab, { selected: null, focus: null });
 }
@@ -142,24 +152,13 @@ export function applyRows() {
   const old = app.result, now = analyze(fresh);
   const wallets = app.crypto?.coins ? findWallets(now, app.crypto.coins) : [];
   fresh = null;
-  const has = ({ rows }, { id }) => rows.some(row => row.id === id);
-  const move = target => {
-    if (target?.type === 'case') {
-      const { kind, rows: [first] } = old.cases.find(item => item.number === target.id);
-      const same = now.cases.find(item => item.kind === kind && has(item, first)) ?? now.cases.find(item => has(item, first));
-      return same ? { type: 'case', id: same.number } : null;
-    }
-    if (target?.type === 'group') {
-      const { shared } = old.groups.find(group => group.number === target.id);
-      const same = now.groups.find(group => group.shared.some(({ id }) => id === shared[0].id));
-      return same ? { type: 'group', id: same.number } : null;
-    }
-    if (target?.type === 'wallet') return wallets.some(({ id }) => id === target.id) ? target : null;
-    return target;
-  };
+  const move = target => sameTarget(target, old, now, wallets);
   const marks = [...app.marked].map(key => move(fromKey(key)));
   Object.assign(app, {
-    result: now, crypto: app.crypto?.coins ? { ...app.crypto, wallets } : app.crypto, selected: app.selected?.id ? move(app.selected) : app.selected, focus: move(app.focus),
+    result: now,
+    crypto: app.crypto?.coins ? { ...app.crypto, wallets } : app.crypto,
+    selected: app.selected?.id ? move(app.selected) : app.selected,
+    focus: move(app.focus),
     path: app.path.map(move).filter(Boolean),
     marked: new Set(marks.filter(Boolean).map(({ type, id }) => `${type}:${id}`)),
   });
@@ -183,6 +182,13 @@ export function find({ type, id }) {
   if (type === 'row') return app.result.rows.find(row => row.id === id);
   if (type === 'wallet') return app.crypto?.wallets?.find(wallet => wallet.id === id);
   return app.result.accounts.get(id);
+}
+
+/** Вокруг чего строить граф. Для перевода показываем его дело, а если дела нет, то счёт отправителя. */
+export function graphTarget({ type, id }) {
+  if (type !== 'row') return { type, id };
+  const row = find({ type, id });
+  return row.cases.length ? { type: 'case', id: row.cases[0].number } : { type: 'account', id: row.from };
 }
 
 export const isMarked = (type, id) => app.marked.has(`${type}:${id}`);

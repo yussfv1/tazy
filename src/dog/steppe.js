@@ -100,14 +100,17 @@ export function steppe() {
   }
 
   function asleep(now, sleep) {
-    const letters = sleep ? '<g class="zzz"><text x="96" y="-27" font-size="12">z</text><text x="105" y="-40" font-size="16">z</text><text x="116" y="-57" font-size="21">z</text></g>' : '';
+    const letters = sleep
+      ? '<g class="zzz"><text x="96" y="-27" font-size="12">z</text><text x="105" y="-40" font-size="16">z</text><text x="116" y="-57" font-size="21">z</text></g>'
+      : '';
     return `<ellipse class="shade" cx="16" cy="1" rx="74" ry="7"/>${lying(Math.sin(now / 1300))}${letters}`;
   }
 
   /** Раз в несколько секунд пёс поводит ухом. */
   function listening(now) {
     const twitch = now % 5200;
-    return `<ellipse class="shade" cx="14" cy="1" rx="72" ry="7"/>${resting(Math.sin(now / 1300), twitch < 360 ? Math.sin(twitch / 360 * Math.PI) * 16 : 0)}`;
+    const ear = twitch < 360 ? Math.sin(twitch / 360 * Math.PI) * 16 : 0;
+    return `<ellipse class="shade" cx="14" cy="1" rx="72" ry="7"/>${resting(Math.sin(now / 1300), ear)}`;
   }
 
   function onFeet(now, still) {

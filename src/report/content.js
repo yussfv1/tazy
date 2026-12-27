@@ -3,7 +3,10 @@
 import { adviceFor } from '../core/explain.js';
 import { total } from '../core/ledger.js';
 import { levelOf } from '../core/score.js';
-import { MINUTE, after, age, channelName, clock, day, dayAndClock, fullPeriod, money, number, plural, transfers as countTransfers, year } from '../core/words.js';
+import {
+  MINUTE, after, age, channelName, clock, day, dayAndClock, fullPeriod, money, number, plural, year,
+  transfers as countTransfers,
+} from '../core/words.js';
 import { walletsFrom } from '../crypto/match.js';
 import { aboutWallet, trace } from '../crypto/words.js';
 import { caseGraph, walletGraph } from '../graph/picture.js';

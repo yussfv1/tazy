@@ -3,8 +3,14 @@
 
 const COAT = 'var(--coat)', DARK = 'var(--coat-dark)', TAN = 'var(--tan)';
 
-const FRONT = { thigh: 'M-7-8C-7 8-4.500 26-2.600 46L2.400 46C4 30 8 12 9-8Z', knee: '0 45', shin: 'M-2.500-1L-2 11C-1.500 16 4 17 10 16.500C10 13 6 11.500 2.900 11L2.400-1Z' };
-const BACK = { thigh: 'M-11-9C-15 7-5 17 1 25C-3 32-10 36-13 42L-7.500 46C0 41 9 34 12 24C15 11 16-3 12-12Z', knee: '-10 43', shin: 'M-3-1C-2.500 8-1.600 15-1.200 20C1 23.500 6 23.500 11 22.500C11 18.500 6.500 17.500 3.700 17C3.200 10 3 4 2.700-1Z' };
+const FRONT = {
+  thigh: 'M-7-8C-7 8-4.500 26-2.600 46L2.400 46C4 30 8 12 9-8Z', knee: '0 45',
+  shin: 'M-2.500-1L-2 11C-1.500 16 4 17 10 16.500C10 13 6 11.500 2.900 11L2.400-1Z',
+};
+const BACK = {
+  thigh: 'M-11-9C-15 7-5 17 1 25C-3 32-10 36-13 42L-7.500 46C0 41 9 34 12 24C15 11 16-3 12-12Z', knee: '-10 43',
+  shin: 'M-3-1C-2.500 8-1.600 15-1.200 20C1 23.500 6 23.500 11 22.500C11 18.500 6.500 17.500 3.700 17C3.200 10 3 4 2.700-1Z',
+};
 
 const leg = (shape, x, y, hip, knee, far) => `<g transform="translate(${x} ${y}) rotate(${hip.toFixed(1)})"><path d="${shape.thigh}" fill="${far ? DARK : COAT}"/><g transform="translate(${shape.knee}) rotate(${knee.toFixed(1)})"><path d="${shape.shin}" fill="${far ? DARK : TAN}"/></g></g>`;
 
@@ -15,8 +21,14 @@ const leg = (shape, x, y, hip, knee, far) => `<g transform="translate(${x} ${y})
  */
 export function standing(phase = 0, speed = 0, tail = 0, ear = 0) {
   const sin = Math.sin(phase), cos = Math.cos(phase);
-  const front = far => { const p = phase + (far ? 0.6 : 0); return leg(FRONT, 24, -62, -speed * 50 * Math.sin(p), speed * 62 * Math.max(0, -Math.cos(p)), far); };
-  const back = far => { const p = phase + (far ? 0.6 : 0); return leg(BACK, -27, -66, speed * 46 * Math.sin(p + 0.35), -speed * 34 * Math.max(0, Math.cos(p)), far); };
+  const front = far => {
+    const p = phase + (far ? 0.6 : 0);
+    return leg(FRONT, 24, -62, -speed * 50 * Math.sin(p), speed * 62 * Math.max(0, -Math.cos(p)), far);
+  };
+  const back = far => {
+    const p = phase + (far ? 0.6 : 0);
+    return leg(BACK, -27, -66, speed * 46 * Math.sin(p + 0.35), -speed * 34 * Math.max(0, Math.cos(p)), far);
+  };
   return `<g transform="translate(0 ${(-speed * 9 * Math.abs(cos)).toFixed(1)}) rotate(${(speed * 5 * cos).toFixed(1)} 0 -64)">
     ${front(true)}${back(true)}
     <g transform="translate(-37 -70) rotate(${(speed * 58 + speed * 8 * sin + tail).toFixed(1)})">

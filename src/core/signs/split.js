@@ -5,7 +5,10 @@ import { NOSE } from '../nose.js';
 
 export default {
   finds: [
-    { id: 'split', name: 'Дробление', own: false, weight: NOSE.split.weight, about: 'Три и больше перевода за сутки чуть ниже круглой суммы: 49 900 вместо 50 000.' },
+    {
+      id: 'split', name: 'Дробление', own: false, weight: NOSE.split.weight,
+      about: 'Три и больше перевода за сутки чуть ниже круглой суммы: 49 900 вместо 50 000.',
+    },
   ],
 
   find(book, report, alibi) {

@@ -17,7 +17,10 @@ export function slope({ cases, limit, onChange }) {
   const step = Math.min(11, 108 / Math.max(1, ...heights.values())); // если дел с одной оценкой много, точки стоят теснее
   const dog = el('svg.guard', { viewBox: '-70 -122 172 126', 'aria-hidden': 'true' });
   const value = el('output', null), about = el('p.hint');
-  const input = el('input', { type: 'range', min: FROM, max: TO, step: 1, value: limit, 'aria-label': 'С какой оценки лаять', oninput: () => update(Number(input.value)) });
+  const input = el('input', {
+    type: 'range', min: FROM, max: TO, step: 1, value: limit, 'aria-label': 'С какой оценки лаять',
+    oninput: () => update(Number(input.value)),
+  });
   dog.innerHTML = standing(0, 0, 6, 14);
 
   function update(next) {
@@ -28,7 +31,8 @@ export function slope({ cases, limit, onChange }) {
     for (const dot of dots) dot.node.className = dot.score >= next ? 'loud' : '';
     fill(about, !loud ? 'В этом файле пёс не залает ни разу. Все дела останутся на вкладке «Риски».'
       : !quiet ? `Пёс залает на все ${deals(cases.length)} из этого файла.`
-        : `Пёс залает на ${deals(loud)} из ${cases.length}. ${quiet === 1 ? 'Ещё одно останется' : `Остальные ${quiet} останутся`} на вкладке «Риски».`);
+        : `Пёс залает на ${deals(loud)} из ${cases.length}. `
+          + `${quiet === 1 ? 'Ещё одно останется' : `Остальные ${quiet} останутся`} на вкладке «Риски».`);
     onChange(next);
   }
 

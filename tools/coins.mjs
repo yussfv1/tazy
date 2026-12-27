@@ -28,8 +28,10 @@ follow('WAL0003', calm(buyer).slice(0, 3), [[6, 0.99], [11, 0.985], [8, 0.99]]);
 
 // Остальные кошельки ни при чём
 for (let n = 1; n <= 14; n++) {
-  for (let i = whole(2, 6); i > 0; i--) put(`WAL${String(n).padStart(4, '0')}`, rows[0].time + whole(0, 28) * DAY + between(1, 22) * HOUR, spread(45_000, 0.9));
+  const wallet = `WAL${String(n).padStart(4, '0')}`;
+  for (let i = whole(2, 6); i > 0; i--) put(wallet, rows[0].time + whole(0, 28) * DAY + between(1, 22) * HOUR, spread(45_000, 0.9));
 }
 coins.sort((a, b) => a.time - b.time);
-writeFileSync(file('data/crypto.csv'), `wallet,amount,timestamp\n${coins.map(({ wallet, amount, time }) => `${wallet},${amount},${stamp(time)}\n`).join('')}`);
+const lines = coins.map(({ wallet, amount, time }) => `${wallet},${amount},${stamp(time)}\n`);
+writeFileSync(file('data/crypto.csv'), `wallet,amount,timestamp\n${lines.join('')}`);
 console.log(`data/crypto.csv готов: переводов ${coins.length}, кошельков ${new Set(coins.map(coin => coin.wallet)).size}`);

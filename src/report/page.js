@@ -6,7 +6,8 @@ import { advice, caseList, picture, sheet, table, transferTable } from './sheet.
 
 export function reportPage(report, handlers) {
   const { groups, wallets, cases, transfers, accounts } = report;
-  const listed = groups.length + wallets.length === 1 && (groups[0]?.cases.length ?? wallets[0].cases) === cases.length; // единственная группа или кошелёк сами перечислят все дела
+  // единственная группа или кошелёк сами перечислят все дела
+  const listed = groups.length + wallets.length === 1 && (groups[0]?.cases.length ?? wallets[0].cases) === cases.length;
   return sheet(report, handlers,
     cases.length > 1 && !listed && caseList(cases),
     groups.map(groupBlock),
@@ -32,7 +33,13 @@ const walletBlock = wallet => el('section.report-case', { class: wallet.rows.len
   el('p', null, wallet.story),
   picture(wallet.graph),
   table(['Риск', 'Дело', 'Операция', 'Ушли из банка', 'Ушло', 'Пришло', 'На кошельке'], wallet.rows.map(row => el('tbody', null, el('tr', null,
-    el('td', null, badge(row.score)), el('td', null, row.title), el('td', null, row.id), el('td', null, row.when), el('td.right', null, row.sent), el('td.right', null, row.came), el('td', null, row.after))))),
+    el('td', null, badge(row.score)),
+    el('td', null, row.title),
+    el('td', null, row.id),
+    el('td', null, row.when),
+    el('td.right', null, row.sent),
+    el('td.right', null, row.came),
+    el('td', null, row.after))))),
   el('p.report-note', null, wallet.luck),
   advice(wallet.ask));
 
@@ -51,5 +58,10 @@ const caseBlock = item => el('section.report-case', { class: item.rows.length <=
 
 const accountTable = accounts => table(['Счёт', 'Кто это', 'Получил', 'Отправил', 'Риск'], accounts.map(account =>
   el('tbody', null,
-    el('tr', null, el('td', null, account.id), el('td', null, account.role), el('td.right', null, account.received), el('td.right', null, account.sent), el('td', null, badge(account.score))),
+    el('tr', null,
+      el('td', null, account.id),
+      el('td', null, account.role),
+      el('td.right', null, account.received),
+      el('td.right', null, account.sent),
+      el('td', null, badge(account.score))),
     el('tr.report-why', null, el('td', { colspan: 5 }, account.reasons.join('. '), account.advice && advice(account.advice))))));

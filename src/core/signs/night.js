@@ -7,7 +7,10 @@ export const isNight = time => hour(time) >= NOSE.night.from || hour(time) < NOS
 
 export default {
   finds: [
-    { id: 'night', name: 'Ночная серия', own: false, weight: NOSE.night.weight, about: 'Ночью со счёта за полчаса ушло три и больше перевода разным людям. Днём нужна серия плотнее, и вес у неё меньше.' },
+    {
+      id: 'night', name: 'Ночная серия', own: false, weight: NOSE.night.weight,
+      about: 'Ночью со счёта за полчаса ушло три и больше перевода разным людям. Днём нужна серия плотнее, и вес у неё меньше.',
+    },
   ],
 
   find(book, report, alibi) {
@@ -29,11 +32,10 @@ function nightSeries(rows, report) {
     if (receivers < count) return;
     // Серия длиннее получаса: добираем хвост, пока паузы между переводами короткие
     while (end < rows.length && rows[end].time - rows[end - 1].time <= pause) end++;
-    const batch = rows.slice(start, end);
+    const batch = rows.slice(start, end), time = batch.at(-1).time - batch[0].time;
     report.open('night', batch);
-    for (const row of batch) {
-      report.note(row, 'night', weight, `Ночью за ${duration(batch.at(-1).time - batch[0].time)} со счёта ушло ${transfers(batch.length)} разным людям`);
-    }
+    const text = `Ночью за ${duration(time)} со счёта ушло ${transfers(batch.length)} разным людям`;
+    for (const row of batch) report.note(row, 'night', weight, text);
     return end;
   });
 }

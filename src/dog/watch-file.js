@@ -32,7 +32,8 @@ export function watchFile(handle, { onRows, onTrouble, clock = window }) {
         if (!error) { last = mark; onRows(rows); } // если файл как раз сохраняют, прочитаем в следующий раз
       }
     } catch (problem) {
-      if (!over) onTrouble(problem.name === 'NotFoundError' ? 'Файл пропал: его удалили или переименовали.' : 'Файл сейчас не открывается. Попробую ещё раз.');
+      const gone = problem.name === 'NotFoundError';
+      if (!over) onTrouble(gone ? 'Файл пропал: его удалили или переименовали.' : 'Файл сейчас не открывается. Попробую ещё раз.');
     }
     if (!over) timer = clock.setTimeout(look, PAUSE);
   };

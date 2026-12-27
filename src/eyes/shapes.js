@@ -136,7 +136,11 @@ export function chains(shapes) {
 /** Знак в маленькую сетку: так можно сравнить знаки разного размера. */
 export function toGrid({ gray, width }, { x0, y0, x1, y1, dark }) {
   let low = 255, high = 0;
-  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const value = gray[y * width + x]; if (value < low) low = value; if (value > high) high = value; }
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const value = gray[y * width + x];
+    if (value < low) low = value;
+    if (value > high) high = value;
+  }
   const cells = new Float32Array(GRID.w * GRID.h), w = x1 - x0, h = y1 - y0, range = Math.max(1, high - low);
   for (let gy = 0; gy < GRID.h; gy++) {
     const top = gy * h / GRID.h, bottom = (gy + 1) * h / GRID.h;

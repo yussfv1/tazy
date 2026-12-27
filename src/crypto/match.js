@@ -58,7 +58,8 @@ function howRare(delay, tries) {
 function connect(tests) {
   const used = new Set();
   return tests.flatMap(({ coin, fit }) => {
-    const free = fit.filter(row => !used.has(row)), row = free.findLast(({ cases }) => cases.length) ?? free.at(-1); // сначала берём перевод из дела, а из них последний
+    // сначала берём перевод из дела, а из них последний
+    const free = fit.filter(row => !used.has(row)), row = free.findLast(({ cases }) => cases.length) ?? free.at(-1);
     used.add(row);
     return row ? [{ coin, row, delay: coin.time - row.time }] : [];
   });
@@ -70,7 +71,9 @@ function describe(id, coins, links, luck) {
 }
 
 /** На какие кошельки привели эти банковские переводы: [{ wallet, links }] */
-export const walletsFrom = (wallets, rows) => wallets.map(wallet => ({ wallet, links: wallet.links.filter(({ row }) => rows.includes(row)) })).filter(({ links }) => links.length);
+export const walletsFrom = (wallets, rows) => wallets
+  .map(wallet => ({ wallet, links: wallet.links.filter(({ row }) => rows.includes(row)) }))
+  .filter(({ links }) => links.length);
 
 /** Сколько дней в банковском файле. Если один, сдвигать переводы некуда и отличить след от совпадения нельзя. */
 export const daysIn = rows => Math.floor(rows.at(-1).time / DAY) - Math.floor(rows[0].time / DAY) + 1;

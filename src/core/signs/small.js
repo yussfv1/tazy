@@ -5,7 +5,10 @@ import { NOSE } from '../nose.js';
 
 export default {
   finds: [
-    { id: 'small', name: 'Мелкие странности', own: false, weight: NOSE.small.firstTime, about: 'Новый счёт с крупной суммой, крупное снятие в банкомате, первый перевод новому человеку.' },
+    {
+      id: 'small', name: 'Мелкие странности', own: false, weight: NOSE.small.firstTime,
+      about: 'Новый счёт с крупной суммой, крупное снятие в банкомате, первый перевод новому человеку.',
+    },
   ],
 
   find(book, report, alibi) {

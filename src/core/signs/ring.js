@@ -6,7 +6,10 @@ import { NOSE } from '../nose.js';
 
 export default {
   finds: [
-    { id: 'ring', name: 'Кольцо', own: true, weight: NOSE.ring.weight, about: 'Деньги прошли по кругу через 3–6 счетов и почти целиком вернулись к началу.' },
+    {
+      id: 'ring', name: 'Кольцо', own: true, weight: NOSE.ring.weight,
+      about: 'Деньги прошли по кругу через 3–6 счетов и почти целиком вернулись к началу.',
+    },
   ],
 
   find(book, report, alibi) {
@@ -19,7 +22,10 @@ export default {
       const time = duration(ring.at(-1).time - first.time);
       report.open('ring', ring);
       for (const row of ring) {
-        report.note(row, 'ring', weight, `Деньги прошли круг через ${plural(ring.length, 'счёт', 'счёта', 'счетов')} и за ${time} вернулись к началу`);
+        report.note(
+          row, 'ring', weight,
+          `Деньги прошли круг через ${plural(ring.length, 'счёт', 'счёта', 'счетов')} и за ${time} вернулись к началу`,
+        );
       }
     }
   },

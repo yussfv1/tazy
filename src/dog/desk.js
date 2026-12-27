@@ -23,12 +23,17 @@ const snow = part => drawing(SNOW[part], '0 0 100 100', { class: `snow ${part}`,
 const bar = flex => el('i.bar', { style: `flex:${flex}` });
 
 function pane(name, title, state, ...content) {
-  return el(`div.pane.${name}`, null, el('div.head', null, el('b', null, title), el('span', null, state)), el('div.body', null, content, snow('inside')), snow('roof'), snow('base'));
+  return el(`div.pane.${name}`, null,
+    el('div.head', null, el('b', null, title), el('span', null, state)),
+    el('div.body', null, content, snow('inside')),
+    snow('roof'),
+    snow('base'));
 }
 
 /** rows: несколько настоящих переводов из файла; accounts: счета, чтобы подписать риск. */
 export function desk({ file, rows, accounts, phone }) {
-  const lines = rows.map(row => el('li', null, el('span', null, clock(row.time)), el('span', null, `${row.from} → ${row.to}`), el('span', null, money(row.amount))));
+  const cells = row => [clock(row.time), `${row.from} → ${row.to}`, money(row.amount)];
+  const lines = rows.map(row => el('li', null, cells(row).map(text => el('span', null, text))));
   const seen = ['ACC0162', 'ACC0145'].filter(id => accounts.has(id)).map((id, i) => {
     const { score } = accounts.get(id).risk;
     return el('li', null, bar(1), el('b', null, id), bar(i ? 3 : 2), bar(1), el(`span.badge.${levelOf(score).id}`, null, String(score)));
@@ -38,9 +43,14 @@ export function desk({ file, rows, accounts, phone }) {
     drawing(HILLS, '0 0 760 470', { class: 'wallpaper', preserveAspectRatio: 'xMidYMax slice' }),
     pane('file', file, state, el('ul.lines', null, lines.slice(0, 4)), el('ul.lines.new', null, lines.slice(4))),
     pane('mail', 'Почта', 'не видит'),
-    pane('bank', phone ? 'Банк' : 'Банковская программа', bank, el('ul.lines.names', null, el('li', null, bar(2), bar(3), bar(1)), seen, el('li', null, bar(3), bar(1), bar(2)))),
+    pane('bank', phone ? 'Банк' : 'Банковская программа', bank,
+      el('ul.lines.names', null, el('li', null, bar(2), bar(3), bar(1)), seen, el('li', null, bar(3), bar(1), bar(2)))),
     pane('chat', 'Переписка', 'не видит'),
-    !phone && el('div.mini', null, drawing(`<path fill="#d3f0f3" d="M0 0H116V94H0Z"/><path fill="#a6dde5" d="M0 40C30 24 50 34 74 28S104 20 116 26V94H0Z"/><path fill="#fff" d="M0 48C40 42 80 50 116 44V94H0Z"/><g transform="translate(44 76) scale(.56)">${lying()}</g>`, '0 0 116 94', { preserveAspectRatio: 'xMidYMax slice' })),
+    !phone && el('div.mini', null,
+      drawing(
+        `<path fill="#d3f0f3" d="M0 0H116V94H0Z"/><path fill="#a6dde5" d="M0 40C30 24 50 34 74 28S104 20 116 26V94H0Z"/><path fill="#fff" d="M0 48C40 42 80 50 116 44V94H0Z"/><g transform="translate(44 76) scale(.56)">${lying()}</g>`,
+        '0 0 116 94', { preserveAspectRatio: 'xMidYMax slice' },
+      )),
     !phone && el('div.taskbar', null, el('i'), el('i'), el('i'), el('i')));
 
   /** Снег сходит с того, что человек открыл, и снова ложится, когда закрыл. */

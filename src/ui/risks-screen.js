@@ -12,10 +12,17 @@ import { choice, download, el, fill, keepFocus } from './dom.js';
 import { reportButtons } from '../report/buttons.js';
 
 const PART = 40;
-const LEVELS = [{ id: 'all', title: 'Все' }, { id: 'high', title: 'Высокий' }, { id: 'medium', title: 'Средний' }, { id: 'low', title: 'Низкий' }, { id: 'marked', title: 'Отмеченные' }];
+const LEVELS = [
+  { id: 'all', title: 'Все' },
+  { id: 'high', title: 'Высокий' },
+  { id: 'medium', title: 'Средний' },
+  { id: 'low', title: 'Низкий' },
+  { id: 'marked', title: 'Отмеченные' },
+];
 
 // Выбор человека живёт, пока открыта вкладка: ушёл на граф, вернулся, а список тот же
-const START = { list: 'case', level: 'all', kind: 'all', order: 'risk', query: '', shown: PART }, view = { ...START };
+const START = { list: 'case', level: 'all', kind: 'all', order: 'risk', query: '', shown: PART };
+const view = { ...START };
 onOpen(() => Object.assign(view, START)); // в новом файле прежний фильтр только спрячет дела
 
 const byMoney = () => view.list === 'case' && view.order === 'money';
@@ -36,25 +43,38 @@ export function risksScreen() {
       view.list === 'case' && [kindFilter(kind => change({ kind })), left > 0 && orderFilter(order => change({ order }))]);
     fill(list, found.slice(0, view.shown).map(item => entry(current, item)));
     fill(more, found.length === 0 && nothing(),
-      found.length > view.shown && el('button', { type: 'button', onclick: () => { view.shown += PART; show(); } }, `Показать ещё, осталось ${number(found.length - view.shown)}`));
+      found.length > view.shown && el('button', { type: 'button', onclick: () => { view.shown += PART; show(); } },
+        `Показать ещё, осталось ${number(found.length - view.shown)}`));
   };
 
-  const lists = Object.entries(LISTS).map(([id, item]) => ({ id, title: item.title, size: item.all().length })).filter(({ id, size }) => !['group', 'wallet'].includes(id) || size);
-  const openList = id => { Object.assign(view, { list: id, kind: 'all', order: 'risk', shown: PART, level: LISTS[id].score ? view.level : 'all' }); select(id, null); };
+  const lists = Object.entries(LISTS).map(([id, item]) => ({ id, title: item.title, size: item.all().length }))
+    .filter(({ id, size }) => size || !['group', 'wallet'].includes(id)); // групп и кошельков может не быть вовсе
+  const openList = id => {
+    Object.assign(view, { list: id, kind: 'all', order: 'risk', shown: PART, level: LISTS[id].score ? view.level : 'all' });
+    select(id, null);
+  };
+  const startWithMoney = () => {
+    Object.assign(view, START, { order: 'money' });
+    select('case', null);
+  };
   const chosen = app.selected?.id ? card(app.selected) : null;
+  const heading = plural(summary.suspicious, 'подозрительный перевод', 'подозрительных перевода', 'подозрительных переводов');
   show();
 
   return el('section.page.risks', { class: chosen && 'has-card' },
     el('div.title-row', null,
-      el('h1', null, `${plural(summary.suspicious, 'подозрительный перевод', 'подозрительных перевода', 'подозрительных переводов')} из ${number(summary.count)}`),
+      el('h1', null, `${heading} из ${number(summary.count)}`),
       el('div.actions', null, reportButtons(), scoresButton())),
     el('div.lead-in', null,
       left > 0 && el('p', null, `Судя по файлу, ${money(left)} из этих дел ещё не ушли с последних счетов. `,
-        !byMoney() && el('button.link', { type: 'button', onclick: () => { Object.assign(view, START, { order: 'money' }); select('case', null); } }, 'Начать с них')),
+        !byMoney() && el('button.link', { type: 'button', onclick: startWithMoney }, 'Начать с них')),
       el('p', null, 'Оценка подсказывает, куда посмотреть. Она ничего не доказывает: решение принимает человек.')),
     el('div.toolbar', null,
       choice('Что показать', lists.map(({ id, title, size }) => ({ id, title, count: number(size) })), view.list, openList),
-      el('input', { type: 'search', placeholder: 'Счёт, операция, дата или сумма', 'aria-label': 'Поиск', value: view.query, oninput: event => change({ query: event.target.value }) })),
+      el('input', {
+        type: 'search', placeholder: 'Счёт, операция, дата или сумма', 'aria-label': 'Поиск', value: view.query,
+        oninput: event => change({ query: event.target.value }),
+      })),
     filters,
     el('div.split', null,
       el('div.list-side', null, list, more),
@@ -64,13 +84,15 @@ export function risksScreen() {
 }
 
 const scoresButton = () => el('button', {
-  type: 'button', title: 'Файл results.csv: номер операции и оценка', onclick: () => download('results.csv', resultsCsv(app.result.rows)),
+  type: 'button', title: 'Файл results.csv: номер операции и оценка',
+  onclick: () => download('results.csv', resultsCsv(app.result.rows)),
 }, 'Скачать оценки');
 
 function matching(current) {
   const fits = item => {
-    if (view.level === 'marked' ? !isMarked(view.list, current.id(item)) : view.level !== 'all' && levelOf(current.score(item)).id !== view.level) return false;
-    return view.list !== 'case' || view.kind === 'all' || item.kind === view.kind;
+    if (view.list === 'case' && view.kind !== 'all' && item.kind !== view.kind) return false;
+    if (view.level === 'marked') return isMarked(view.list, current.id(item));
+    return view.level === 'all' || levelOf(current.score(item)).id === view.level;
   };
   if (!current.score) return search(current.all(), view.query, current.parts); // кошельки уже стоят от уверенных к сомнительным
   const byRisk = (a, b) => current.score(b) - current.score(a) || (b.amount ?? 0) - (a.amount ?? 0);
@@ -91,17 +113,22 @@ function withCounts(current) {
     count[levelOf(current.score(item)).id]++;
     if (isMarked(view.list, current.id(item))) count.marked++;
   }
-  return LEVELS.filter(({ id }) => count[id] || id === view.level || id === 'marked').map(level => ({ ...level, count: number(count[level.id]) }));
+  return LEVELS.filter(({ id }) => count[id] || id === view.level || id === 'marked')
+    .map(level => ({ ...level, count: number(count[level.id]) }));
 }
 
 /** Пустой список. Отметки могли остаться в других списках: подсказываем, где они. */
 function nothing() {
   if (view.level !== 'marked') return el('p.hint', null, 'Ничего не нашлось.');
-  const others = Object.entries(LISTS).map(([id, { title }]) => ({ id, title, count: [...app.marked].filter(key => key.startsWith(`${id}:`)).length }))
+  const marksIn = id => [...app.marked].filter(key => key.startsWith(`${id}:`)).length;
+  const others = Object.entries(LISTS).map(([id, { title }]) => ({ id, title, count: marksIn(id) }))
     .filter(({ id, count }) => count && id !== view.list);
   if (!others.length) return el('p.hint', null, 'Пока ничего не отмечено. Кнопка «Отметить для проверки» есть в каждой карточке.');
   return el('p.hint', null, 'Здесь ничего не отмечено. Отметки есть в других списках: ',
-    others.map(({ id, title, count }, i) => [i > 0 && ', ', el('button.link', { type: 'button', onclick: () => { view.list = id; select(id, null); } }, `${title.toLowerCase()}, ${count}`)]), '.');
+    others.map(({ id, title, count }, i) => [
+      i > 0 && ', ',
+      el('button.link', { type: 'button', onclick: () => { view.list = id; select(id, null); } }, `${title.toLowerCase()}, ${count}`),
+    ]), '.');
 }
 
 function kindFilter(onPick) {
@@ -113,10 +140,12 @@ function kindFilter(onPick) {
 const orderFilter = onPick => dropDown('Сначала', view.order, [['risk', 'самые рискованные'], ['money', 'где деньги ещё на счёте']], onPick);
 
 const dropDown = (title, value, options, onPick) => el('label.drop-down', null, title,
-  el('select', { onchange: event => onPick(event.target.value) }, options.map(([id, text]) => el('option', { value: id, selected: id === value }, text))));
+  el('select', { onchange: event => onPick(event.target.value) },
+    options.map(([id, text]) => el('option', { value: id, selected: id === value }, text))));
 
 function entry(current, item) {
-  const id = current.id(item), [title, right, middle, note] = byMoney() ? [item.title, money(item.now.left), item.when, item.now.text] : current.line(item);
+  const id = current.id(item);
+  const [title, right, middle, note] = byMoney() ? [item.title, money(item.now.left), item.when, item.now.text] : current.line(item);
   const open = app.path[0] ?? app.selected, active = open?.type === view.list && open.id === id;
   return el('li', null, el('button', { type: 'button', 'aria-current': active ? 'true' : null, onclick: () => select(view.list, id) },
     current.mark ? current.mark(item) : badge(current.score(item)),

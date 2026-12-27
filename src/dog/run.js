@@ -19,7 +19,8 @@ const wait = ms => new Promise(done => setTimeout(done, ms));
 export function runAlong({ svg, scene, parts, route, ending, say, follow, done }) {
   let stopped = false;
   const curves = new Map(scene.links.map(link => [link.key, link.curve]));
-  const tops = new Map(scene.nodes.map(({ id, x, y, r }) => [id, { x, y: y - r + LIFT }])); // отдыхает пёс на самом кружке: так он не закрывает суммы на стрелках
+  // отдыхает пёс на самом кружке: так он не закрывает суммы на стрелках
+  const tops = new Map(scene.nodes.map(({ id, x, y, r }) => [id, { x, y: y - r + LIFT }]));
   const steps = route.map(row => ({ row, key: `${row.from} ${row.to}` })).filter(step => curves.has(step.key));
   const hurry = Math.max(1, steps.length / 7); // длинное дело проходим быстрее
   const dog = el('g.runner', { 'aria-hidden': 'true' });
@@ -48,7 +49,12 @@ export function runAlong({ svg, scene, parts, route, ending, say, follow, done }
   });
   const light = id => parts.nodes.get(id)?.classList.add('lit');
   /** Коротко перебежать по прямой: со счёта на след и обратно. */
-  const step = (from, to) => (still.matches ? null : move(from, to, t => ({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }), Math.min(260, 60 + Math.hypot(to.x - from.x, to.y - from.y) * 2) / hurry));
+  const step = (from, to) => {
+    if (still.matches) return null;
+    const width = to.x - from.x, height = to.y - from.y;
+    const time = Math.min(260, 60 + Math.hypot(width, height) * 2) / hurry;
+    return move(from, to, part => ({ x: from.x + width * part, y: from.y + height * part }), time);
+  };
 
   const run = async () => {
     let place = null;

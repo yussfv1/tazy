@@ -6,8 +6,14 @@ import { NOSE } from '../nose.js';
 
 export default {
   finds: [
-    { id: 'chain', name: 'Цепочка', own: false, weight: NOSE.chain.weight, about: 'Деньги пришли и в течение трёх часов почти целиком ушли дальше, на следующий счёт.' },
-    { id: 'diamond', name: 'Ромб', own: true, weight: NOSE.chain.weight, about: 'Сумму разделили на части, провели через разные счета и снова собрали на одном.' },
+    {
+      id: 'chain', name: 'Цепочка', own: false, weight: NOSE.chain.weight,
+      about: 'Деньги пришли и в течение трёх часов почти целиком ушли дальше, на следующий счёт.',
+    },
+    {
+      id: 'diamond', name: 'Ромб', own: true, weight: NOSE.chain.weight,
+      about: 'Сумму разделили на части, провели через разные счета и снова собрали на одном.',
+    },
   ],
 
   find(book, report, alibi) {

@@ -13,14 +13,28 @@ const span = rows => duration(Math.max(MINUTE, rows.at(-1).time - rows[0].time))
 /** Схемы, где деньги уже дошли. В окошке помещается две строки, поэтому рассказ короче, чем в карточке дела. */
 const SHORT = {
   ring: ({ amount, rows }) => [{ strong: `${money(amount)} прошли по кругу` }, ` и через ${span(rows)} вернулись`, { wide: ' на тот же счёт' }, '.'],
-  diamond: ({ amount, rows }) => [{ strong: `${money(amount)} разделили на части` }, `, а через ${span(rows)} собрали`, { wide: ' вместе. Так прячут, что это одни и те же деньги' }, '.'],
+  diamond: ({ amount, rows }) => [
+    { strong: `${money(amount)} разделили на части` },
+    `, а через ${span(rows)} собрали`,
+    { wide: ' вместе. Так прячут, что это одни и те же деньги' }, '.',
+  ],
   collector: ({ amount, rows, hub }) => {
     const out = total(rows.filter(row => row.from === hub));
-    return [{ strong: `${people(distinct(rows.filter(row => row.to === hub), 'from'))} прислали ${money(amount)}` }, out ? `, и ${Math.round(out / amount * 100)}% уже ушло дальше.` : ' на один счёт.'];
+    return [
+      { strong: `${people(distinct(rows.filter(row => row.to === hub), 'from'))} прислали ${money(amount)}` },
+      out ? `, и ${Math.round(out / amount * 100)}% уже ушло дальше.` : ' на один счёт.',
+    ];
   },
   split: ({ amount }) => [{ strong: `${money(amount)} отправили кусками` }, ' чуть ниже круглой суммы', { wide: ', и всё на один счёт' }, '.'],
-  night: ({ amount, rows }) => [{ strong: `В ${clock(rows[0].time)} ушли ${money(amount)}` }, `: ${transfers(rows.length)} разным людям за ${span(rows)}.`],
-  teleport: ({ rows, km }) => [{ strong: `${rows[0].city}, а через ${span(rows)} ${rows[1].city}` }, '. Один счёт в двух городах.', { wide: ` Между ними ${number(km)} км, так быстро не доехать.` }],
+  night: ({ amount, rows }) => [
+    { strong: `В ${clock(rows[0].time)} ушли ${money(amount)}` },
+    `: ${transfers(rows.length)} разным людям за ${span(rows)}.`,
+  ],
+  teleport: ({ rows, km }) => [
+    { strong: `${rows[0].city}, а через ${span(rows)} ${rows[1].city}` },
+    '. Один счёт в двух городах.',
+    { wide: ` Между ними ${number(km)} км, так быстро не доехать.` },
+  ],
 };
 
 /** Тревога. trail: след до этого места, next: когда ждать следующий шаг. */
@@ -32,12 +46,23 @@ export function alarmText({ item, trail, next }) {
       next && { wide: ` Если это обман, дальше их отправят около ${clock(next.time)}.` }].filter(Boolean);
   }
   if (last.channel === 'atm') {
-    return [{ strong: `${money(last.amount)} сняли в банкомате` }, `. Весь путь занял ${minutes(first.time, last.time)}`, { wide: `, деньги прошли через ${bills(passed)}` }, '.'];
+    return [
+      { strong: `${money(last.amount)} сняли в банкомате` },
+      `. Весь путь занял ${minutes(first.time, last.time)}`,
+      { wide: `, деньги прошли через ${bills(passed)}` }, '.',
+    ];
   }
   if (passed === 1) {
-    return [{ strong: `Через ${minutes(first.time, last.time)} ${Math.round(last.amount / first.amount * 100)}% ушли дальше` }, { wide: `, на счёт ${last.to}` }, '. Деньги не задержались.'];
+    return [
+      { strong: `Через ${minutes(first.time, last.time)} ${Math.round(last.amount / first.amount * 100)}% ушли дальше` },
+      { wide: `, на счёт ${last.to}` }, '. Деньги не задержались.',
+    ];
   }
-  return [{ strong: `${money(first.amount)} за ${minutes(first.time, last.time)}` }, ` прошли через ${bills(passed)}`, { wide: ' и идут дальше' }, '. Похоже на цепочку.'];
+  return [
+    { strong: `${money(first.amount)} за ${minutes(first.time, last.time)}` },
+    ` прошли через ${bills(passed)}`, { wide: ' и идут дальше' },
+    '. Похоже на цепочку.',
+  ];
 }
 
 /** Ответ на номер счёта: кто это и почему такая оценка. */

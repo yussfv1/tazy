@@ -8,7 +8,8 @@ import { el, fill, keepFocus } from './dom.js';
 export function dataTable({ columns, rows, pageSize = 50, onRow }) {
   let list = rows, page = 0, sorted = null, down = false;
   const head = el('tr'), body = el('tbody'), pager = el('div.pager');
-  const wrap = el('div.table-wrap', { tabindex: 0, role: 'region', 'aria-label': 'Таблица переводов' }, el('table', null, el('thead', null, head), body));
+  const wrap = el('div.table-wrap', { tabindex: 0, role: 'region', 'aria-label': 'Таблица переводов' },
+    el('table', null, el('thead', null, head), body));
   const turn = step => { page += step; keepFocus(pager, render); wrap.scrollIntoView({ block: 'start' }); };
 
   const render = () => {

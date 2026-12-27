@@ -13,7 +13,8 @@ export const dataScreen = () => (app.result ? loaded() : start());
 
 /** Кнопка выбора файла. Edge и Chrome открывают его так, что пёс потом сможет заметить новые строки. Остальным хватает обычного input. */
 export function fileButton(title, style = 'button.main', tab = 'data') {
-  const input = el('input', { type: 'file', accept: '.csv,text/csv', hidden: true, onchange: () => input.files[0] && openFile(input.files[0], null, tab) });
+  const input = el('input', { type: 'file', accept: '.csv,text/csv', hidden: true });
+  input.addEventListener('change', () => input.files[0] && openFile(input.files[0], null, tab));
   const choose = async () => {
     if (!canWatch()) return input.click();
     try {
@@ -44,12 +45,13 @@ function errorBox() {
     el('strong', null, app.error.name ? `Не получилось открыть ${app.error.name}` : 'Не получилось открыть файл'),
     el('p', null, app.error.text),
     app.error.problems.length > 0 && problemList(app.error.problems),
-    el('details', null, el('summary', null, 'Какие колонки нужны'),
-      el('table.columns', null, COLUMNS.map(column => el('tr', null, el('th', null, column.key), el('td', null, column.title), el('td', null, column.example))))));
+    el('details', null, el('summary', null, 'Какие колонки нужны'), el('table.columns', null, COLUMNS.map(({ key, title, example }) =>
+      el('tr', null, el('th', null, key), el('td', null, title), el('td', null, example))))));
 }
 
 function loaded() {
   const { rows, summary, cases } = app.result;
+  const suspicious = plural(summary.suspicious, 'подозрительный перевод', 'подозрительных перевода', 'подозрительных переводов');
   const table = dataTable({ rows, onRow: row => go('risks', { selected: { type: 'row', id: row.id } }), columns: [
     { title: 'Операция', sort: row => row.id, show: row => row.id },
     { title: 'Дата и время', sort: row => row.time, show: row => dayAndClock(row.time) },
@@ -71,13 +73,16 @@ function loaded() {
       fact(fullPeriod(summary.from, summary.to), 'период')),
     el('div.found', null,
       el('p', null, cases.length
-        ? `Пёс взял след: ${plural(cases.length, 'дело', 'дела', 'дел')}, ${cases.length % 10 === 1 && cases.length % 100 !== 11 ? 'в нём' : 'в них'} ${plural(summary.suspicious, 'подозрительный перевод', 'подозрительных перевода', 'подозрительных переводов')}.`
+        ? `Пёс взял след: ${plural(cases.length, 'дело, в нём', 'дела, в них', 'дел, в них')} ${suspicious}.`
         : 'Пёс ничего подозрительного не учуял.'),
       el('button.main', { type: 'button', onclick: () => go('risks') }, 'Смотреть риски')),
     skipped(),
     coinsBox(),
     el('div.title-row', null, el('h2', null, 'Все переводы'),
-      el('input', { type: 'search', placeholder: 'Счёт, операция, дата или сумма', 'aria-label': 'Поиск по таблице', oninput: event => table.show(search(rows, event.target.value, rowParts)) })),
+      el('input', {
+        type: 'search', placeholder: 'Счёт, операция, дата или сумма', 'aria-label': 'Поиск по таблице',
+        oninput: event => table.show(search(rows, event.target.value, rowParts)),
+      })),
     table.node);
 }
 

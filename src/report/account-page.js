@@ -13,7 +13,9 @@ export function accountPage(report, handlers) {
       traces.map(text => el('p', null, text))),
     el('section.whole', null, el('h2', null, 'Что нашёл пёс'), facts(reasons), unknown && el('p', null, unknown)),
     calm.length > 0 && el('section.whole', null, el('h2', null, 'Что говорит в пользу владельца'), facts(calm)),
-    questions.length > 0 && el('section.whole', null, el('h2', null, 'Что спросить по телефону'), el('ol', null, questions.map(text => el('li', null, text)))),
+    questions.length > 0 && el('section.whole', null,
+      el('h2', null, 'Что спросить по телефону'),
+      el('ol', null, questions.map(text => el('li', null, text)))),
     cases.length > 0 && el('section', null, el('h2', null, 'Дела с этим счётом'), caseList(cases)),
     el('section', null, el('h2', null, 'Переводы этого счёта'), transferTable(transfers), more && el('p.report-note', null, more)));
 }

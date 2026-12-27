@@ -4,7 +4,7 @@ import { distinct, total } from '../core/ledger.js';
 import { ALIBI_LIMIT, VICTIM_LIMIT } from '../core/nose.js';
 import { age, channelName, dayAndClock, money, number, plural, transfers } from '../core/words.js';
 import { openAccountReport } from '../report/open.js';
-import { app, dive, find, go, goBack, isMarked, toggleMark } from './app.js';
+import { app, dive, find, go, goBack, graphTarget, isMarked, toggleMark } from './app.js';
 import { badge, levelName } from './score.js';
 import { explainBox } from './explain-box.js';
 import { boughtBy } from '../crypto/words.js';
@@ -98,8 +98,8 @@ const head = (score, title, note) => [
 ];
 
 function nameOf(target) {
-  const item = find(target);
-  return { case: () => item.name, group: () => item.title, row: () => `Перевод ${item.id}`, account: () => `Счёт ${item.id}`, wallet: () => `Кошелёк ${item.id}` }[target.type]();
+  const { name, title, id } = find(target);
+  return { case: name, group: title, row: `Перевод ${id}`, account: `Счёт ${id}`, wallet: `Кошелёк ${id}` }[target.type];
 }
 
 /** Причины с весами. note объясняет, почему оценка не равна тому, что дают веса. */
@@ -108,7 +108,8 @@ function reasons(risk, note) {
   return [
     el('ul.reasons', null, risk.reasons.map(reason => el('li', null, reason.text,
       reason.weight ? el('span.weight', { title: 'Вес признака' }, `+${reason.weight}`) : null))),
-    (note || counted > 1) && el('p.hint', null, note || 'Веса не складываются напрямую: каждый следующий добавляет только часть того, что осталось до ста.'),
+    (note || counted > 1) && el('p.hint', null,
+      note || 'Веса не складываются напрямую: каждый следующий добавляет только часть того, что осталось до ста.'),
   ];
 }
 
@@ -116,7 +117,8 @@ const advice = text => text && el('p.advice', null, el('strong', null, 'Что �
 
 function buttons(type, id) {
   const marked = isMarked(type, id), onGraph = app.tab === 'graph', here = app.focus?.type === type && app.focus.id === id;
-  const show = title => el('button', { type: 'button', onclick: () => go('graph', { focus: graphTarget(type, id), selected: { type, id } }) }, title);
+  const showOnGraph = () => go('graph', { focus: graphTarget({ type, id }), selected: { type, id } });
+  const show = title => el('button', { type: 'button', onclick: showOnGraph }, title);
   return el('div.actions', null,
     el('button', { type: 'button', class: marked ? 'marked' : 'main', 'aria-pressed': String(marked), onclick: () => toggleMark(type, id) },
       marked ? 'Отмечено для проверки' : 'Отметить для проверки'),
@@ -124,14 +126,9 @@ function buttons(type, id) {
     onGraph && !here && type === 'account' && show('Показать его связи'),
     onGraph && !here && type === 'group' && show('Показать всю группу'),
     onGraph && !here && type === 'wallet' && show('Показать всё, что сюда ведёт'),
-    type === 'account' && el('button', { type: 'button', onclick: () => openAccountReport(id), title: 'Лист для печати: связи, причины, вопросы владельцу и все переводы' }, 'Отчёт по счёту'));
-}
-
-/** Для перевода показываем его дело, а если дела нет, то счёт отправителя. */
-export function graphTarget(type, id) {
-  if (type !== 'row') return { type, id };
-  const row = find({ type, id });
-  return row.cases.length ? { type: 'case', id: row.cases[0].number } : { type: 'account', id: row.from };
+    type === 'account' && el('button', {
+      type: 'button', title: 'Лист для печати: связи, причины, вопросы владельцу и все переводы', onclick: () => openAccountReport(id),
+    }, 'Отчёт по счёту'));
 }
 
 const inCases = cases => cases.length > 0 && el('p.in-cases', null, cases.length > 1 ? 'Входит в дела: ' : 'Входит в дело: ',

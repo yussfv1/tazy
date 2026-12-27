@@ -62,7 +62,8 @@ const BY_KIND = {
     for (const row of rows) note(row.to, 'receiver', `Получил ${money(row.amount)} во время ночной серии в ${clock(row.time)}`);
   },
   teleport({ rows }, note) {
-    note(rows[0].from, 'card', `Оплата в городах ${rows[0].city} и ${rows[1].city} с разницей в ${duration(rows[1].time - rows[0].time)}. Возможно, картой пользуется кто-то ещё`);
+    const cities = `${rows[0].city} и ${rows[1].city}`, pause = duration(rows[1].time - rows[0].time);
+    note(rows[0].from, 'card', `Оплата в городах ${cities} с разницей в ${pause}. Возможно, картой пользуется кто-то ещё`);
   },
   amount({ rows: [row] }, note) {
     note(row.from, 'spike', `Отправил необычно крупную для себя сумму: ${money(row.amount)}`);

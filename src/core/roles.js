@@ -8,11 +8,11 @@ import { combine, levelOf, mainReason, topReasons } from './score.js';
 const ROLES = {
   start: 'начало следа', transit: 'посредник', end: 'конец следа', collector: 'сборщик', payer: 'платил сборщику',
   ring: 'участник кольца', splitter: 'дробит сумму', target: 'получатель', burst: 'ночная серия',
-  receiver: 'получатель', card: 'карта в двух городах', spike: 'крупный перевод', odd: 'странный перевод', shop: 'магазин', plain: 'обычный счёт',
+  giver: 'разослал деньги', receiver: 'получатель', card: 'карта в двух городах', spike: 'крупный перевод', odd: 'странный перевод', shop: 'магазин', plain: 'обычный счёт',
 };
 
 // Эти люди скорее сами пострадали: им звонят, а не подозревают
-const VICTIMS = new Set(['start', 'payer', 'spike', 'odd', 'receiver']);
+const VICTIMS = new Set(['start', 'giver', 'payer', 'spike', 'odd', 'receiver']);
 
 export function scoreAccounts(book, cases) {
   const notes = new Map(), casesOf = new Map();
@@ -61,6 +61,10 @@ const BY_KIND = {
   night({ rows }, note) {
     note(rows[0].from, 'burst', `Ночью ушло ${transfers(rows.length)} разным людям на ${money(total(rows))}. Возможно, счёт взломали`);
     for (const row of rows) note(row.to, 'receiver', `Получил ${money(row.amount)} во время ночной серии в ${clock(row.time)}`);
+  },
+  fan({ rows }, note) {
+    note(rows[0].from, 'giver', `Отправил ${money(total(rows))} сразу ${people(distinct(rows, 'to'))}. Возможно, человека обманули и торопили`);
+    for (const row of rows) note(row.to, 'receiver', `Получил ${money(row.amount)}: это часть суммы, которую разослали многим`);
   },
   teleport({ rows }, note) {
     const cities = `${rows[0].city} и ${rows[1].city}`, pause = took(rows[0].time, rows[1].time);

@@ -83,6 +83,12 @@ const TEXT = {
     ask: `Свяжитесь с владельцем ${rows[0].from}: возможно, счётом управляет кто-то другой`,
     amount: total(rows),
   }),
+  fan: (item, rows) => ({
+    title: `Веер: ${people(distinct(rows, 'to'))}`,
+    story: `Со счёта ${rows[0].from} за ${span(rows)} ушло ${money(total(rows))}, и сразу ${people(distinct(rows, 'to'))}. Раньше он никому из них не платил.`,
+    ask: `Спросите владельца ${rows[0].from}, кто попросил его отправить деньги этим людям`,
+    amount: total(rows),
+  }),
   teleport: (item, rows) => ({
     title: `Телепорт: ${rows[0].city} и ${rows[1].city}`,
     story: `С одного счёта заплатили в городе ${rows[0].city}, а через ${span(rows)} в городе ${rows[1].city}. `

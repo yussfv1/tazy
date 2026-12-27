@@ -210,3 +210,23 @@ test('счёт, на который за два дня пришло 20 000 пл�
     assert.ok(spent < 1500, `разбор занял ${Math.round(spent)} мс`);
   }
 });
+
+const ten = (from, amount, options) => Array.from({ length: 10 }, (_, i) => pay(`2026-11-10 1${Math.floor(i / 2)}:${i % 2 ? '40' : '10'}`, from, `новый ${i}`, amount + i * 300, options));
+
+test('веер: крупные суммы сразу десятерым, и всем впервые', () => {
+  const fan = ten('A', 90_000), { kinds, cases, accounts } = study([...usualLife('A'), ...fan]);
+  assert.deepEqual(kinds, ['fan']);
+  assert.ok(alarm(fan));
+  assert.match(cases[0].title, /^Веер: 10.человек$/);
+  assert.equal(accounts.get('A').role, 'разослал деньги');
+  assert.ok(accounts.get('A').risk.score < 70, 'человека могли обмануть, высокий риск ему не ставим');
+});
+
+test('на обычную жизнь веером пёс не лает', () => {
+  const calm = rows => assert.deepEqual(study(rows).kinds, []);
+  calm([...usualLife('A'), ...ten('A', 9_000)]); // скинулись десятерым понемногу
+  calm([...usualLife('A'), ...ten('A', 90_000).slice(0, 4)]); // четверым: родным и друзьям
+  calm(ten('фирма', 150_000, { channel: 'web', age: 900 }).slice(0, 6)); // маленькая фирма платит шестерым с сайта
+  const friends = ten('A', 5_000).map((row, i) => ({ ...row, id: `D${i}`, time: row.time - 5 * 24 * 60 * 60_000 }));
+  calm([...friends, ...ten('A', 90_000)]); // этим людям он платил и раньше
+});

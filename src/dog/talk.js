@@ -30,6 +30,10 @@ const SHORT = {
       { wide: receivers > 1 ? `, на ${bills(receivers)}` : ', и всё на один счёт' }, '.',
     ];
   },
+  fan: ({ amount, rows }) => [
+    { strong: `${money(amount)} разошлись веером` },
+    `: ${people(distinct(rows, 'to'))} за ${span(rows)}`, { wide: ', и всем впервые' }, '.',
+  ],
   night: ({ amount, rows }) => [
     { strong: `В ${clock(rows[0].time)} ушли ${money(amount)}` },
     `: ${transfers(rows.length)} разным людям за ${span(rows)}.`,

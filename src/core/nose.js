@@ -16,6 +16,9 @@ export const NOSE = {
     rounds: [...steps(50_000, 500_000, 50_000), ...steps(600_000, 1_000_000, 100_000), ...steps(1_500_000, 5_000_000, 500_000)],
     near: 0.95, count: 3, period: 2 * DAY, weight: 80,
   },
+  // Веер: за сутки крупные суммы многим новым людям. history: сколько прежних переводов нужно, чтобы знать обычную сумму счёта. noHistory: если их нет,
+  // во сколько раз сумма должна быть выше заметной для всего файла
+  fan: { receivers: 5, period: DAY, minTotal: 300_000, ratio: 5, history: 3, noHistory: 2, weight: 74 },
   // Ночная серия разным людям. minTotal: на меньшую сумму друзья могли просто скинуться, это ещё не дело
   night: { from: 23, to: 6, count: 3, period: HOUR, pause: 20 * MINUTE, minTotal: 50_000, weight: 75, singleWeight: 12 },
   // Дневная серия разным людям за несколько минут
@@ -52,7 +55,7 @@ export const ALIBI_LIMIT = 35;
 /** Вес роли в деле, по нему считаем риск счёта. Город сам по себе счёт опасным не делает, поэтому у card меньше 70. */
 export const ROLE_WEIGHT = {
   transit: 85, collector: 85, ring: 80, splitter: 78, target: 78, end: 75, burst: 74, card: 66,
-  start: 55, spike: 55, odd: 55, payer: 45, receiver: 45,
+  start: 55, giver: 55, spike: 55, odd: 55, payer: 45, receiver: 45,
 };
 
 /** Возможного пострадавшего и простого получателя держим на среднем уровне. */

@@ -6,7 +6,8 @@ import { extname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openWindow } from './window.mjs';
 
-const ROOT = fileURLToPath(new URL('../', import.meta.url)), HOME = '127.0.0.1'; // не localhost: под этим именем может отвечать другая программа
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
+const HOME = '127.0.0.1'; // не localhost: под этим именем может отвечать другая программа
 const PRIVATE = ['guard.json']; // настройки сторожа: в них адрес почты
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -21,13 +22,18 @@ const TYPES = {
 export function startServer({ port = Number(process.env.PORT ?? 8000), route = () => false } = {}) {
   const server = createServer(async (request, response) => {
     try {
-      if (![`${HOME}:${port}`, `localhost:${port}`].includes(request.headers.host)) throw new Error('чужой сайт притворился нашим адресом');
+      if (![`${HOME}:${port}`, `localhost:${port}`].includes(request.headers.host))
+        throw new Error('чужой сайт притворился нашим адресом');
       const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
       if (route(request, response, path)) return;
       const file = join(ROOT, path.endsWith('/') ? `${path}index.html` : path), inside = file.slice(ROOT.length);
-      if (!file.startsWith(ROOT) || `${sep}${inside}`.includes(`${sep}.`) || PRIVATE.includes(inside.toLowerCase())) throw new Error('чужой путь');
+      const hidden = `${sep}${inside}`.includes(`${sep}.`) || PRIVATE.includes(inside.toLowerCase());
+      if (!file.startsWith(ROOT) || hidden) throw new Error('чужой путь');
       const body = await readFile(file);
-      response.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' });
+      response.writeHead(200, {
+        'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream',
+        'Cache-Control': 'no-store',
+      });
       response.end(body);
     } catch {
       response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -40,7 +46,10 @@ export function startServer({ port = Number(process.env.PORT ?? 8000), route = (
       port++; // порт занят, пробуем следующий
       server.listen(port, HOME);
     });
-    server.on('listening', () => { ({ port } = server.address()); ready({ address: `http://${HOME}:${port}`, server }); });
+    server.on('listening', () => {
+      ({ port } = server.address());
+      ready({ address: `http://${HOME}:${port}`, server });
+    });
     server.listen(port, HOME);
   });
 }

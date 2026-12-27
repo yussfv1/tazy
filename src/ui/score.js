@@ -4,7 +4,9 @@ import { el } from './dom.js';
 
 export const badge = (score, big = false) => {
   const level = levelOf(score);
-  return el(`span.score.${level.id}${big ? '.big' : ''}`, { title: `Риск ${score} из 100, ${level.name}` }, String(score));
+  return el(`span.score.${level.id}${big ? '.big' : ''}`,
+    { title: `Риск ${score} из 100, ${level.name}` },
+    String(score));
 };
 
 export const levelName = score => `${levelOf(score).name} риск`;

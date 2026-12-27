@@ -1,6 +1,9 @@
 // Что говорит пёс. Здесь только слова и числа из разбора: про окошко и рисунок этот файл не знает.
 // Фраза это список кусков: { strong } главное, { wide } подробность, её видно только в большом окошке.
-import { clock, money, number, people, plural, share, took, transfers } from '../core/words.js';
+import {
+  clock, dayAndClock, money, number, people, percent, plural, share, times, took, transfers,
+} from '../core/words.js';
+import { repeated } from '../core/signs/copy.js';
 import { distinct, total } from '../core/ledger.js';
 
 export const bills = count => plural(count, 'счёт', 'счёта', 'счетов');
@@ -9,7 +12,16 @@ const span = rows => took(rows[0].time, rows.at(-1).time);
 
 /** Схемы, где деньги уже дошли. В окошке помещается две строки, поэтому рассказ короче, чем в карточке дела. */
 const SHORT = {
-  ring: ({ amount, rows }) => [{ strong: `${money(amount)} прошли по кругу` }, ` и через ${span(rows)} вернулись`, { wide: ' на тот же счёт' }, '.'],
+  ring: ({ amount, rows, hub, fee, till, payer }) => (till ? [
+    { strong: `${people(distinct(rows.filter(row => row.to === till), 'from'))} сложили ${money(amount)}` },
+    `, а ${people(distinct(rows.filter(row => row.from === payer), 'to'))} получили деньги обратно`,
+    { wide: ' с другого счёта. Похоже на подпольное казино' }, '.',
+  ] : hub ? [
+    { strong: `${people(rows.length / 2)} вернули ${money(amount)}` }, `, и каждый оставил себе ${percent(fee)}.`,
+  ] : [
+    { strong: `${money(amount)} прошли по кругу` },
+    `, и через ${span(rows)} ${share(rows.at(-1).amount, rows[0].amount)} вернулось`, { wide: ' на тот же счёт' }, '.',
+  ]),
   diamond: ({ amount, rows }) => [
     { strong: `${money(amount)} разделили на части` },
     `, а через ${span(rows)} собрали`,
@@ -22,6 +34,40 @@ const SHORT = {
       out ? `, и ${share(out, amount)} уже ушло дальше.` : ' на один счёт.',
     ];
   },
+  bait: ({ amount, rows, hub, till = hub, given }) => {
+    const back = rows.filter(row => row.to === till);
+    return [
+      `Счёт раздал ${money(total(given))}, а `,
+      { strong: `${people(distinct(back, 'from'))} отправили ${money(amount)}` }, '.',
+      { wide: ' Похоже на обман с «инвестициями».' },
+    ];
+  },
+  pyramid: ({ amount, rows, hub, interest }) => [
+    { strong: `${people(distinct(rows.filter(row => row.to === hub), 'from'))} принесли ${money(amount)}` },
+    interest ? ', а им платят одинаковый процент' : ', а первым платят деньгами следующих',
+    { wide: '. Похоже на пирамиду' }, '.',
+  ],
+  pack: ({ amount, rows }) => [
+    { strong: `${bills(distinct(rows, 'from'))} отправили ${money(amount)}` },
+    ' общим получателям', { wide: `, и всё за ${span(rows)}. Похоже, ими управляет один человек` }, '.',
+  ],
+  path: ({ amount, walkers }) => [
+    { strong: `${people(walkers.length)} прошли по одним и тем же счетам` }, `, вместе ${money(amount)}`,
+    { wide: '. Похоже, их вёл кто-то один' }, '.',
+  ],
+  double: ({ amount, rows }) => [
+    { strong: `${money(amount)} заплатили второй раз` },
+    ', и всё на один счёт', { wide: '. Те же суммы перед этим уже ушли другим' }, '.',
+  ],
+  exchange: ({ amount, paid, fee }) => [
+    { strong: 'Одному счёту платят, а другой отдаёт столько же' }, ` без ${percent(fee)}, и так ${times(paid.length)}`,
+    { wide: `, вместе ${money(amount)}. Похоже на обменник` }, '.',
+  ],
+  copy: ({ rows, way }) => [
+    { strong: `${people(distinct(repeated(rows, way), 'from'))} заплатили под копирку` },
+    way === 'probe' ? ': сначала мелочь, потом крупная сумма' : ': те же суммы, тем же получателям',
+    { wide: way === 'prepay' ? ', и каждый раз всё больше' : '' }, '.',
+  ],
   split: ({ amount, rows }) => {
     const receivers = distinct(rows, 'to');
     return [
@@ -38,19 +84,40 @@ const SHORT = {
     { strong: `В ${clock(rows[0].time)} ушли ${money(amount)}` },
     `: ${transfers(rows.length)} разным людям за ${span(rows)}.`,
   ],
-  teleport: ({ rows, km }) => [
-    { strong: `${rows[0].city}, а через ${span(rows)} ${rows[1].city}` },
+  teleport: ({ edge, km }) => [
+    { strong: `${edge[0].city}, а через ${span(edge)} ${edge[1].city}` },
     '. Один счёт в двух городах.',
     { wide: ` Между ними ${number(km)} км, так быстро не доехать.` },
   ],
 };
 
-/** Тревога. trail: след до этого места, next: когда ждать следующий шаг. */
-export function alarmText({ item, trail, next }) {
-  if (SHORT[item.kind]) return SHORT[item.kind](item);
+/** Крупная сумма бывает и из нескольких переводов: тогда говорим про все, а не про последний. */
+const MANY = {
+  pieces: ({ amount, rows }) => [
+    { strong: `${money(amount)} ушли по частям` }, `: ${transfers(rows.length)} одному человеку за ${span(rows)}.`,
+  ],
+  rush: ({ amount, rows }) => [
+    { strong: `${money(amount)} ушли подряд` },
+    `: ${transfers(rows.length)} за ${span(rows)}`, { wide: ', и каждый намного больше обычного' }, '.',
+  ],
+};
+
+/** Тревога. trail: след до этого места, next: когда ждать следующий шаг, late: это про старый перевод. */
+export function alarmText({ item, row, trail, next, late }) {
+  const text = aboutAlarm(item, trail, next);
+  return late
+    ? [...text, { wide: ` Перевод старый, ${dayAndClock(row.time)}, но странным он стал только сейчас.` }]
+    : text;
+}
+
+function aboutAlarm(item, trail, next) {
+  const say = SHORT[item.kind] ?? (item.pieces ? MANY.pieces : item.rush && MANY.rush);
+  if (say) return say(item);
   const first = trail[0], last = trail.at(-1), passed = trail.length - 1;
   if (!passed) {
-    return [{ strong: `${first.from} отправил ${money(first.amount)}` }, `. ${item.odd ?? 'Это часть суммы, которую разделили по дороге.'}`,
+    return [
+      { strong: `${first.from} отправил ${money(first.amount)}` },
+      `. ${item.odd ?? 'Это часть суммы, которую разделили по дороге.'}`,
       next && { wide: ` Если это обман, дальше их отправят около ${clock(next.time)}.` }].filter(Boolean);
   }
   if (last.channel === 'atm') {
@@ -89,26 +156,40 @@ export function eyesText({ file, watching, looking }) {
 }
 
 const PRIVATE = /\d[\d\u00A0]*\u00A0₸|[\p{L}\d][\p{L}\d_-]*/gu;
-const pieces = new WeakMap(); // разбор файла → номера, которые состоят из нескольких слов, по кусочкам: «KZ75 125K ZT10»
+const MAX_PIECES = 20; // из скольких слов бывает номер: «KZ75 125K ZT10 0000 0162», а в IBAN всего 20 знаков
+// разбор файла → номера целиком и кусочки тех, что состоят из нескольких слов
+const known = new WeakMap();
 
 /** Это слово номер счёта или операции из открытого файла? */
 export function isNumber(word, result) {
-  if (!result || !/\d/.test(word)) return false;
-  if (!pieces.has(result)) {
-    const ids = [...result.accounts.keys(), ...result.rows.map(({ id }) => id)];
-    pieces.set(result, new Set(ids.flatMap(id => [id, ...(id.match(PRIVATE) ?? []).filter(piece => piece.length > 3)])));
+  if (!result) return false;
+  if (!known.has(result)) {
+    const ids = new Set([...result.accounts.keys(), ...result.rows.map(({ id }) => id)]);
+    const pieces = new Set([...ids].flatMap(id => (id.match(PRIVATE) ?? []).filter(piece => piece.length > 3)));
+    known.set(result, { ids, pieces });
   }
-  return pieces.get(result).has(word);
+  const { ids, pieces } = known.get(result);
+  // счёт могут звать «И»: одну букву без цифр не прячем, иначе пропадут обычные слова
+  return (ids.has(word) && (word.length > 1 || /\d/.test(word))) || (/\d/.test(word) && pieces.has(word));
 }
 
-/** Делим текст на обычное и личное (суммы и номера), чтобы личное можно было засыпать снегом. isId(слово): это номер? */
+/**
+ * Делим текст на обычное и личное (суммы и номера), чтобы личное можно было засыпать снегом. isId(слово):
+ * это номер? Номер бывает из нескольких слов, поэтому сначала примеряем самый длинный кусок.
+ */
 export function splitSecrets(text, isId) {
+  const words = [...text.matchAll(PRIVATE)].map(({ 0: found, index }) => ({ found, index, end: index + found.length }));
   const parts = [];
   let done = 0;
-  for (const { 0: found, index } of text.matchAll(PRIVATE)) {
-    if (!found.endsWith('₸') && !isId(found)) continue;
-    parts.push({ text: text.slice(done, index) }, { text: found, secret: true });
-    done = index + found.length;
+  for (let i = 0; i < words.length; i++) {
+    const { found, index } = words[i];
+    let last = Math.min(words.length, i + MAX_PIECES) - 1;
+    while (last >= i && !isId(text.slice(index, words[last].end))) last--;
+    if (last < i && !found.endsWith('₸')) continue;
+    last = Math.max(last, i);
+    parts.push({ text: text.slice(done, index) }, { text: text.slice(index, words[last].end), secret: true });
+    done = words[last].end;
+    i = last;
   }
   return [...parts, { text: text.slice(done) }].filter(part => part.text);
 }

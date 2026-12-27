@@ -2,7 +2,7 @@
 import { copy } from './chat-do.js';
 import { el } from './dom.js';
 import { icon } from './icons.js';
-import { post } from './post.js';
+import { post } from './desk.js';
 
 const COMMAND = 'npm run guard';
 

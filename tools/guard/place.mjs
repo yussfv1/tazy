@@ -2,7 +2,8 @@
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { printOf } from '../../src/core/ledger.js';
-import { decodeFile, readTransactions } from '../../src/core/csv.js';
+import { readTransactions } from '../../src/core/csv.js';
+import { decodeFile } from '../../src/core/table.js';
 
 const MANY = 200; // больше таблиц в одной папке не читаем
 

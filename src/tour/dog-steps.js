@@ -5,7 +5,8 @@ import { go } from '../ui/app.js';
 import { chat, closeChat, openChat } from '../ui/chat.js';
 import { askDog, talk } from '../ui/chat-talk.js';
 import { narrow } from '../ui/dom.js';
-import { post, stand } from '../ui/post.js';
+import { post } from '../ui/desk.js';
+import { stand } from '../ui/post.js';
 import { ending } from './steps.js';
 
 /** own: у человека был открыт свой файл, после обучения он вернётся. */

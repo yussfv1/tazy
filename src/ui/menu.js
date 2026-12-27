@@ -7,10 +7,16 @@ import { el } from './dom.js';
  * up: список открывается вверх (кнопка стоит внизу экрана)
  */
 export function menu(face, items, { style = 'button', up = false, label = null, id = null } = {}) {
-  const list = el('div.menu-list', { role: 'menu', class: up ? 'up' : '', hidden: true }, items.filter(Boolean).map(item =>
+  const list = el('div.menu-list', { role: 'menu', class: up ? 'up' : '', hidden: true }, items.filter(Boolean).map(
+    item =>
     el('button', { type: 'button', role: 'menuitem', onclick: () => { close(); item.onclick(); } },
       item.icon && icon(item.icon), el('span', null, item.title, item.note && el('small', null, item.note)))));
-  const button = el(style, { type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': label, onclick: () => (list.hidden ? open() : close()) }, face);
+  const button = el(style,
+    {
+      type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': label,
+      onclick: () => (list.hidden ? open() : close()),
+    },
+    face);
   const box = el('div.menu', { 'data-tour': id, onkeydown: keys }, button, list);
   const outside = event => { if (!box.contains(event.target)) close(); };
 

@@ -23,7 +23,10 @@ export const app = {
 };
 
 /** Как было до того, как открыли файл. */
-export const EMPTY = { file: null, example: false, handle: null, result: null, problems: [], problemCount: 0, crypto: null, busy: false, focus: null, selected: null, saved: true };
+export const EMPTY = {
+  file: null, example: false, handle: null, result: null, problems: [], problemCount: 0, crypto: null, busy: false,
+  focus: null, selected: null, saved: true,
+};
 
 export function find({ type, id }) {
   if (type === 'case') return app.result.cases.find(item => item.number === id);

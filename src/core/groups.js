@@ -10,13 +10,16 @@ const countCases = count => plural(count, 'дело', 'дела', 'дел');
 
 export function findGroups(cases) {
   const casesOf = new Map(), passed = moneyPassed(cases);
-  const link = (id, item) => { if (!casesOf.get(id)?.includes(item)) casesOf.set(id, [...(casesOf.get(id) ?? []), item]); };
+  const link = (id, item) => {
+    if (!casesOf.has(id)) casesOf.set(id, new Set());
+    casesOf.get(id).add(item);
+  };
   for (const item of cases) for (const id of item.suspects) link(id, item);
   for (const { id, from, to } of passed) { link(id, from); link(id, to); }
 
   const groupOf = new Map(cases.map(item => [item, new Set([item])]));
   for (const linked of casesOf.values()) {
-    const all = new Set(linked.flatMap(item => [...groupOf.get(item)]));
+    const all = new Set([...linked].flatMap(item => [...groupOf.get(item)]));
     for (const item of all) groupOf.set(item, all);
   }
 
@@ -30,10 +33,14 @@ export function findGroups(cases) {
 function moneyPassed(cases) {
   const { period: wait, share } = NOSE.link, sent = new Map(), found = [];
   const rows = [...new Set(cases.flatMap(item => item.rows))].sort((a, b) => a.time - b.time);
-  for (const row of rows) sent.set(row.from, [...(sent.get(row.from) ?? []), row]);
+  for (const row of rows) {
+    if (!sent.has(row.from)) sent.set(row.from, []);
+    sent.get(row.from).push(row);
+  }
   for (const income of rows) {
     const next = between(sent.get(income.to) ?? [], income.time, income.time + wait)
-      .find(row => row.amount <= income.amount && row.amount >= income.amount * share && row.cases[0] !== income.cases[0]);
+      .find(row =>
+        row.amount <= income.amount && row.amount >= income.amount * share && row.cases[0] !== income.cases[0]);
     if (next) found.push({ id: income.to, from: income.cases[0], to: next.cases[0], income, next });
   }
   return found;
@@ -41,7 +48,7 @@ function moneyPassed(cases) {
 
 function describe(cases, casesOf, passed) {
   const shared = [...new Set(cases.flatMap(item => item.accounts))]
-    .map(id => ({ id, cases: casesOf.get(id) ?? [] }))
+    .map(id => ({ id, cases: [...(casesOf.get(id) ?? [])] }))
     .filter(account => account.cases.length > 1)
     .sort((a, b) => b.cases.length - a.cases.length);
   const accounts = new Set(cases.flatMap(item => item.accounts));

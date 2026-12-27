@@ -1,5 +1,6 @@
 // Пёс сторожит файл: раз в несколько секунд смотрит, не дописали ли в него новые переводы. Сам в файл ничего не пишет.
-import { decodeFile, readTransactions } from '../core/csv.js';
+import { readTransactions } from '../core/csv.js';
+import { decodeFile } from '../core/table.js';
 
 const PAUSE = 3000;
 
@@ -9,7 +10,9 @@ export const canWatch = () => 'showOpenFilePicker' in window;
 /** Человек выбирает файл. null, если передумал. */
 export async function pickFile() {
   try {
-    const [handle] = await window.showOpenFilePicker({ types: [{ description: 'Таблица с переводами', accept: { 'text/csv': ['.csv'] } }] });
+    const [handle] = await window.showOpenFilePicker({
+      types: [{ description: 'Таблица с переводами', accept: { 'text/csv': ['.csv'] } }],
+    });
     return handle;
   } catch (problem) {
     if (problem.name === 'AbortError') return null;
@@ -18,22 +21,29 @@ export async function pickFile() {
 }
 
 /**
- * onRows(все строки файла) зовём, когда файл изменился. onTrouble(текст), когда прочитать не получилось.
+ * onRows(все строки файла, сколько из них пропустили, первая ошибка) зовём, когда файл изменился.
+ * onTrouble(текст), когда прочитать не получилось.
  * clock: чьими часами пользоваться. Возвращает функцию, которая останавливает слежку.
  */
 export function watchFile(handle, { onRows, onTrouble, clock = window }) {
-  let timer = 0, last = null, over = false;
+  let timer = 0, last = null, broken = null, over = false; // last и broken: какой файл прочитали и какой не смогли
   const look = async () => {
     try {
       const file = await handle.getFile(), mark = `${file.size} ${file.lastModified}`;
       if (mark !== last) {
-        const { rows, error } = readTransactions(decodeFile(await file.arrayBuffer()));
+        const { rows, error, problemCount, problems } = readTransactions(decodeFile(await file.arrayBuffer()));
         if (over) return;
-        if (!error) { last = mark; onRows(rows); } // если файл как раз сохраняют, прочитаем в следующий раз
+        if (!error) { last = mark; broken = null; onRows(rows, problemCount, problems); }
+        // может быть, файл как раз сохраняют, поэтому жалуемся, только если через три секунды он всё такой же
+        else if (mark === broken) onTrouble(`Не могу прочитать файл, новых переводов пока не вижу. ${error}`);
+        else { broken = mark; last = null; }
       }
     } catch (problem) {
+      last = null; // файл вернётся, и мы прочитаем его заново
       const gone = problem.name === 'NotFoundError';
-      if (!over) onTrouble(gone ? 'Файл пропал: его удалили или переименовали.' : 'Файл сейчас не открывается. Попробую ещё раз.');
+      if (!over)
+        onTrouble(
+          gone ? 'Файл пропал: его удалили или переименовали.' : 'Файл сейчас не открывается. Попробую ещё раз.');
     }
     if (!over) timer = clock.setTimeout(look, PAUSE);
   };

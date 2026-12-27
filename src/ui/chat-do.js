@@ -2,11 +2,14 @@
 // Какую просьбу человек имел в виду, решает src/mind, а здесь только сами действия.
 import { bark } from '../dog/voice.js';
 import { openReport } from '../report/open.js';
-import { go, open, openCoinsExample, openExample, redraw } from './app.js';
+import { go, open, redraw } from './app.js';
+import { openCoinsExample, openExample } from './files.js';
 import { chooseCoins } from './coins-box.js';
 import { chooseFile } from './file-button.js';
 import { setMark } from './marks.js';
-import { allow, forget, post, setHide, setLimit, stand, watch } from './post.js';
+import { post } from './desk.js';
+import { allow, forget, setHide, setLimit, stand } from './post.js';
+import { watch } from './post-watch.js';
 import { saveTable } from './save-menu.js';
 
 const LETTER = 1900; // длиннее ссылку на письмо Windows не откроет, а русская буква занимает в ней шесть знаков

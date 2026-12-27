@@ -1,6 +1,6 @@
 // Книга счетов: кто кому платил, какая сумма для счёта обычная, где магазины, а где люди.
 import { DAY } from './words.js';
-import { CALM } from './nose.js';
+import { CALM, NOSE } from './nose.js';
 
 export function buildLedger(rows) {
   const accounts = new Map();
@@ -22,7 +22,25 @@ export function buildLedger(rows) {
   }
 
   const personal = rows.filter(row => !accounts.get(row.to).shop).map(row => row.amount).sort((a, b) => a - b);
-  return { rows, accounts, typicalLarge: personal[Math.floor(personal.length * 0.75)] ?? 0, get: id => accounts.get(id) };
+  const scale = scaleOf(personal);
+  return {
+    rows, accounts, scale,
+    typicalLarge: personal[Math.floor(personal.length * 0.75)] ?? 0,
+    scaled: limit => limit * scale, // граница в тенге для этого файла
+    get: id => accounts.get(id),
+  };
+}
+
+/**
+ * На сколько умножить границы в тенге, если суммы в файле заметно меньше обычных: 1, 0,5, 0,2, 0,1 и так далее.
+ * Шаги крупные, поэтому границы остаются круглыми, а на обычном файле не двигаются совсем.
+ */
+function scaleOf(sorted) {
+  if (sorted.length < NOSE.scale.enough) return 1;
+  const ratio = sorted[sorted.length >> 1] / NOSE.scale.usual, power = 10 ** Math.floor(Math.log10(ratio));
+  const away = step => Math.abs(Math.log(ratio / step));
+  return Math.min(1,
+    [1, 2, 5, 10].map(step => step * power).reduce((best, step) => (away(step) < away(best) ? step : best)));
 }
 
 /** Магазин сам не отправляет, а платят ему много разных людей в разные дни. */
@@ -55,7 +73,8 @@ export function usualAmount(account, row) {
 
 /**
  * Строки списка со временем в промежутке (after, until]. Список уже отсортирован по времени.
- * Чтобы взять и саму минуту after, передают after - 1: время в файле бывает без секунд, и что было раньше, оно не говорит.
+ * Чтобы взять и саму минуту after, передают after - 1: время в файле бывает без секунд, и что было раньше, оно
+ * не говорит.
  */
 export const between = (list, after, until) => list.slice(...range(list, after, until));
 
@@ -76,7 +95,8 @@ export function lowerBound(list, target, key) {
 
 /**
  * Двигаем по списку окно длиной period и для каждой операции смотрим, что было сразу после неё.
- * visit(start, end, ...counts): в окне строки с номерами от start до end, counts это сколько в нём разных значений у каждого из keys.
+ * visit(start, end, ...counts): в окне строки с номерами от start до end, counts это сколько в нём разных значений
+ * у каждого из keys.
  * Если visit вернул номер, окно сразу переезжает туда. Список проходим один раз, поэтому большой файл не тормозит.
  */
 export function eachWindow(list, period, keys, visit) {
@@ -115,8 +135,19 @@ export function groupBy(list, key) {
   return groups;
 }
 
-/** По этой строчке узнаём тот же самый перевод. Одного номера мало: в новом файле с него могли начать другой день, а сумму исправить. */
-export const printOf = ({ id, time, from, to, amount, channel, city, age }) => [id, time, from, to, amount, channel, city, age].join('|');
+/** Сколько раз в списке встретилось каждое значение: «кому → сколько переводов». */
+export function countBy(list, key) {
+  const counts = new Map();
+  for (const item of list) counts.set(item[key], (counts.get(item[key]) ?? 0) + 1);
+  return counts;
+}
+
+/**
+ * По этой строчке узнаём тот же самый перевод. Одного номера мало: в новом файле с него могли начать другой день,
+ * а сумму исправить.
+ */
+export const printOf = ({ id, time, from, to, amount, channel, city, age }) =>
+  [id, time, from, to, amount, channel, city, age].join('|');
 
 /** Быстрая сумма любого куска списка: sums(list)(from, to). */
 export function sums(list) {
@@ -124,6 +155,9 @@ export function sums(list) {
   list.forEach((row, i) => { upTo[i + 1] = upTo[i] + row.amount; });
   return (from, to) => upTo[to] - upTo[from];
 }
+
+/** Все переводы счёта. Перевод самому себе есть и в приходе, и в расходе, но это одна операция. */
+export const movesOf = account => [...new Set([...account.in, ...account.out])];
 
 export const total = rows => rows.reduce((sum, row) => sum + row.amount, 0);
 export const distinct = (rows, key) => new Set(rows.map(row => row[key])).size;

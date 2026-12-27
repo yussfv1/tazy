@@ -3,17 +3,23 @@
 import { GALLOP, HEAD, POSES } from './art.js';
 
 const LAYERS = { coat: '--coat', light: '--tan', dark: '--coat-dark', collar: '--collar' };
-const paint = item => Object.entries(LAYERS).map(([layer, color]) => (item[layer] ? `<path d="${item[layer]}" fill="var(${color})"/>` : '')).join('');
+const paint = item => Object.entries(LAYERS)
+  .map(([layer, color]) => (item[layer] ? `<path d="${item[layer]}" fill="var(${color})"/>` : ''))
+  .join('');
 
 /** Размеры позы: { w, h }. Ноль под лапами посередине, поэтому нос стоит в точке w / 2. */
 export const sizeOf = pose => POSES[pose];
 
 /**
- * Пёс в одной из поз: stand стоит, sit сидит, sniff идёт по следу носом вниз, rest лежит и слушает, sleep спит, bark лает.
+ * Пёс в одной из поз: stand стоит, sit сидит, sniff идёт по следу носом вниз, rest лежит и слушает, sleep
+ * спит, bark лает.
  * tail: на сколько градусов поднять хвост, breath: от −1 до 1, вдох и выдох.
  */
 export function dog(pose, { tail = 0, breath = 0 } = {}) {
-  const item = POSES[pose], swing = item.tail ? `<path d="${item.tail}" fill="var(--coat)"${tail ? ` transform="rotate(${tail.toFixed(1)} ${item.joint.join(' ')})"` : ''}/>` : '';
+  const item = POSES[pose];
+  const swing = item.tail
+    ? `<path d="${item.tail}" fill="var(--coat)"${tail ? ` transform="rotate(${tail.toFixed(1)} ${item.joint.join(' ')})"` : ''}/>`
+    : '';
   const chest = breath ? ` transform="scale(1 ${(1 + breath * 0.012).toFixed(4)})"` : '';
   return `<g${chest}>${swing}${paint(item)}</g>`;
 }

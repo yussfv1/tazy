@@ -2,7 +2,7 @@
 import { clock, money } from '../core/words.js';
 import { open } from './app.js';
 import { el, fill } from './dom.js';
-import { feed, post } from './post.js';
+import { feed, post } from './desk.js';
 import { badge } from './score.js';
 
 /** Чего ждать, пока лента пустая. */

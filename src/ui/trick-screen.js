@@ -3,7 +3,8 @@
 import { DAY, HOUR, MINUTE, duration, lowerFirst, money, plural, times, took } from '../core/words.js';
 import { SUSPICIOUS } from '../core/score.js';
 import { chase } from '../fox/plan.js';
-import { mayReplace, open, openRows } from './app.js';
+import { open } from './app.js';
+import { mayReplace, openRows } from './files.js';
 import { choice, el, fill, narrow, shown, whenShown } from './dom.js';
 import { hound } from './hound.js';
 import { icon } from './icons.js';

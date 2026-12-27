@@ -1,11 +1,13 @@
 // Приложение открыл ночной сторож. Показываем его таблицу, а пёс на рабочем столе говорит то же, что пёс в чате.
 import { guardBridge } from '../dog/bridge.js';
 import { isNumber, splitSecrets } from '../dog/talk.js';
-import { applyRows, open, openHandle } from './app.js';
+import { applyRows, open } from './app.js';
+import { openHandle } from './files.js';
 import { openChat, talkNow } from './chat.js';
 import { hearDog, onTalk } from './chat-talk.js';
 import { onVoice, voice } from './chat-voice.js';
-import { post, watch } from './post.js';
+import { post } from './desk.js';
+import { watch } from './post-watch.js';
 import { app, find } from './state.js';
 
 const READ = { least: 7000, letter: 75 }; // сколько облачко стоит на столе: чем длиннее ответ, тем дольше его читать, мс

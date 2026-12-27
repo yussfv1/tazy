@@ -2,7 +2,8 @@
 import { canHear, hearsHere, listen } from '../dog/ears.js';
 import { aloud, canSpeak, hush, speak } from '../dog/speech.js';
 import { ask } from './ask.js';
-import { allow, post } from './post.js';
+import { post } from './desk.js';
+import { allow } from './post.js';
 
 export const voice = { listening: false, speaking: false, heard: '', trouble: '' };
 

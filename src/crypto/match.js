@@ -5,8 +5,10 @@ import { NOSE } from '../core/nose.js';
 import { DAY, HOUR, MINUTE, gap } from '../core/words.js';
 
 const { wait, fee, chance: MAX_CHANCE, rare: RARE } = NOSE.coin;
-const MAX_DAYS = 30, SIDE = 3 * HOUR, STEP = 30 * MINUTE; // на сколько сдвигаем переводы, когда ищем случайные совпадения
-const ENOUGH = 200;                                       // если дней в файле мало, сдвигаем мельче, чтобы попыток хватило
+// на сколько сдвигаем переводы, когда ищем случайные совпадения
+const MAX_DAYS = 30, SIDE = 3 * HOUR, STEP = 30 * MINUTE;
+// если дней в файле мало, сдвигаем мельче, чтобы попыток хватило
+const ENOUGH = 200;
 
 /**
  * @param coins переводы на кошельки по времени: { id, wallet, time, amount }
@@ -15,31 +17,45 @@ const ENOUGH = 200;                                       // если дней �
  *   tries и lucky: сколько раз пёс сдвигал переводы на другие дни и сколько раз они совпали не хуже
  */
 export function findWallets({ rows, accounts }, coins) {
-  const start = Math.floor(rows[0].time / DAY) * DAY, days = daysIn(rows), length = days * DAY, shifts = allShifts(days);
-  const move = (time, shift) => start + (((time + shift - start) % length) + length) % length; // конец месяца склеен с началом
+  const start = Math.floor(rows[0].time / DAY) * DAY;
+  const days = daysIn(rows);
+  const length = days * DAY;
+  const shifts = allShifts(days);
+  // конец месяца склеен с началом
+  const move = (time, shift) => start + (((time + shift - start) % length) + length) % length;
 
-  const bank = rows.filter(row => !accounts.get(row.to).shop).sort((a, b) => a.amount - b.amount); // покупка в магазине на кошелёк не уходит
+  // покупка в магазине на кошелёк не уходит
+  const bank = rows.filter(row => !accounts.get(row.to).shop).sort((a, b) => a.amount - b.amount);
   const upTo = sum => lowerBound(bank, sum, row => row.amount);
   /** Переводы, из которых могла выйти такая сумма: после комиссии осталось немного меньше. По времени. */
-  const sources = ({ amount }) => bank.slice(upTo(amount), upTo(amount / (1 - fee) + 0.01)).sort((a, b) => a.time - b.time);
+  const sources = ({ amount }) =>
+    bank.slice(upTo(amount), upTo(amount / (1 - fee) + 0.01)).sort((a, b) => a.time - b.time);
   const justBefore = (list, time) => between(list, time - wait - 1, time - 1);
 
   const found = [];
   for (const [id, own] of byWallet(coins)) {
-    const pairs = own.map(coin => { const from = sources(coin); return { coin, from, fit: justBefore(from, coin.time) }; });
+    const pairs = own.map(coin => {
+      const from = sources(coin);
+      return { coin, from, fit: justBefore(from, coin.time) };
+    });
     if (!pairs.some(({ fit }) => fit.length)) continue;
 
     const tests = pairs.map(({ coin, from, fit }) => {
       const delay = time => time - (justBefore(from, time).at(-1)?.time ?? -Infinity);
       return { coin, fit, ...howRare(delay(coin.time), shifts.map(shift => delay(move(coin.time, shift)))) };
     });
-    const now = sum(tests, test => test.weight), lucky = shifts.filter((_, i) => sum(tests, test => test.others[i]) >= now - 1e-9).length;
+    const now = sum(tests, test => test.weight);
+    const lucky = shifts.filter((_, i) => sum(tests, test => test.others[i]) >= now - 1e-9).length;
     if ((1 + lucky) / (1 + shifts.length) > MAX_CHANCE) continue;
 
-    const links = connect(tests.filter(({ rate }) => rate <= RARE));
-    if (links.length) found.push(describe(id, own, links, { lucky, tries: shifts.length }));
+    found.push({ id, own, lucky, weight: now, tests: tests.filter(({ rate }) => rate <= RARE) });
   }
-  return found.sort((a, b) => b.cases.length - a.cases.length || b.links.length - a.links.length || b.amount - a.amount);
+
+  const used = new Set(), sure = found.sort((a, b) => a.lucky - b.lucky || b.weight - a.weight);
+  const wallets = sure.map(({ id, own, lucky, tests }) =>
+    describe(id, own, connect(tests, used), { lucky, tries: shifts.length }));
+  return wallets.filter(({ links }) => links.length).sort((a, b) =>
+    b.cases.length - a.cases.length || b.links.length - a.links.length || b.amount - a.amount);
 }
 
 /**
@@ -55,16 +71,24 @@ function howRare(delay, tries) {
   return { rate: rate(delay), weight: weigh(delay), others: tries.map(weigh) };
 }
 
-/** Каждому переводу на кошелёк своя банковская операция: на одни и те же деньги дважды не купишь. */
-function connect(tests) {
-  const used = new Set();
+/**
+ * Каждому переводу на кошелёк своя банковская операция: на одни и те же деньги дважды не купишь.
+ * used: что уже занято. Если на одни деньги похожи два кошелька, они достаются тому, где совпадение надёжнее.
+ */
+function connect(tests, used) {
   return tests.flatMap(({ coin, fit }) => {
-    // сначала берём перевод из дела, а из них последний
-    const free = fit.filter(row => !used.has(row)), row = free.findLast(({ cases }) => cases.length) ?? free.at(-1);
-    used.add(row);
-    return row ? [{ coin, row, delay: gap(row.time, coin.time) }] : [];
+    // лучше всего перевод, на котором след в банке кончился: дальше деньги и ушли. Потом любой из дела. Из
+    // равных последний
+    const free = fit.filter(row => !used.has(row));
+    const row = free.findLast(isEnd) ?? free.findLast(({ cases }) => cases.length) ?? free.at(-1);
+    if (row) used.add(row);
+    // sure: подошёл только один банковский перевод. Иначе знаем дело, но не сам перевод
+    return row ? [{ coin, row, delay: gap(row.time, coin.time), sure: fit.length === 1 }] : [];
   });
 }
+
+/** Внутри дела с этого счёта деньги дальше не ушли. */
+const isEnd = ({ to, cases: [item] }) => Boolean(item) && !item.rows.some(({ from }) => from === to);
 
 function describe(id, coins, links, luck) {
   const cases = [...new Set(links.flatMap(({ row }) => row.cases.slice(0, 1)))].sort((a, b) => a.start - b.start);

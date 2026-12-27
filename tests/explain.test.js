@@ -6,7 +6,8 @@ import { readTransactions } from '../src/core/csv.js';
 import { adviceFor, explainAccount, explainText } from '../src/core/explain.js';
 import { pay, study, usualLife } from './help.js';
 
-const { accounts, rows, groups, cases } = analyze(readTransactions(readFileSync(new URL('../data/transactions.csv', import.meta.url), 'utf8')).rows);
+const { accounts, rows, groups, cases } = analyze(
+  readTransactions(readFileSync(new URL('../data/transactions.csv', import.meta.url), 'utf8')).rows);
 const all = [...accounts.values()];
 
 test('каждый факт о риске опирается на настоящие операции этого счёта', () => {
@@ -14,13 +15,16 @@ test('каждый факт о риске опирается на настоящ
   for (const account of all.filter(({ risk }) => risk.score >= 40)) {
     const { facts } = explainAccount(account);
     assert.ok(facts.length && facts.every(fact => fact.rows.length), account.id);
-    for (const { rows: own } of facts) assert.ok(own.every(row => known.has(row) && (row.from === account.id || row.to === account.id)), account.id);
+    for (const { rows: own } of facts)
+      assert.ok(own.every(row => known.has(row) && (row.from === account.id || row.to === account.id)), account.id);
   }
 });
 
 test('в тексте нет ни одного номера, которого нет в файле', () => {
   const ids = new Set([...rows.map(row => row.id), ...accounts.keys()]);
-  for (const account of all) for (const id of explainText(explainAccount(account)).match(/\b(T|ACC)\d+\b/g)) assert.ok(ids.has(id), `${account.id}: ${id}`);
+  for (const account of all)
+    for (const id of explainText(explainAccount(account)).match(/\b(T|ACC)\d+\b/g))
+      assert.ok(ids.has(id), `${account.id}: ${id}`);
 });
 
 test('это черновик, он никого не обвиняет и напоминает, кто решает', () => {
@@ -33,7 +37,10 @@ test('это черновик, он никого не обвиняет и нап
 });
 
 test('к каждому рискованному счёту есть вопросы, а спокойного человека не беспокоим', () => {
-  for (const account of all) assert.equal(explainAccount(account).questions.length > 0, account.risk.reasons.some(reason => reason.weight > 0), account.id);
+  for (const account of all)
+    assert.equal(explainAccount(account).questions.length > 0,
+      account.risk.reasons.some(reason => reason.weight > 0),
+      account.id);
 });
 
 test('возможному пострадавшему сочувствуем, а не допрашиваем', () => {
@@ -43,7 +50,8 @@ test('возможному пострадавшему сочувствуем, а
 });
 
 test('если счёт могли взломать, спрашиваем об этом первым, а про остальное потом', () => {
-  const { questions } = explainAccount(accounts.get('ACC0188')); // ночью с него ушло пять переводов, а на следующий день он стал звеном кольца
+  // ночью с него ушло пять переводов, а на следующий день он стал звеном кольца
+  const { questions } = explainAccount(accounts.get('ACC0188'));
   assert.equal(questions[0].replaceAll('\u00A0', ' '), 'Ночью 23 ноября с вашего счёта ушло 502 300 ₸. Это были вы?');
   assert.match(questions.at(-1).replaceAll('\u00A0', ' '), /214 000 ₸ 24 ноября/);
 });
@@ -52,9 +60,11 @@ test('группы: дела связаны через тех, кто двига
   assert.deepEqual(groups.map(group => group.shared.map(({ id }) => id)), [['ACC0090'], ['ACC0188'], ['ACC0208']]);
   for (const group of groups.slice(0, 2)) {
     assert.ok(group.cases.length > 1);
-    for (const { id, cases: linked } of group.shared) assert.ok(linked.length > 1 && linked.every(item => item.suspects.has(id)));
+    for (const { id, cases: linked } of group.shared)
+      assert.ok(linked.length > 1 && linked.every(item => item.suspects.has(id)));
   }
-  const twice = cases.filter(item => item.accounts.includes('ACC0076')); // сначала у него ночная серия, потом он сам начало следа
+  // сначала у него ночная серия, потом он сам начало следа
+  const twice = cases.filter(item => item.accounts.includes('ACC0076'));
   assert.ok(twice.length > 1 && !groups.some(group => twice.every(item => group.cases.includes(item))));
 });
 

@@ -1,4 +1,5 @@
 // Пёс бежит по следу: от первого перевода к последнему, а граф загорается за ним.
+import { arrow } from '../graph/picture.js';
 import { after, clock, money } from '../core/words.js';
 import { el } from '../ui/dom.js';
 import { curveLength, pointAt } from '../graph/curve.js';
@@ -20,8 +21,9 @@ const wait = ms => new Promise(done => setTimeout(done, ms));
 export function runAlong({ svg, scene, parts, route, ending, say, follow, done }) {
   let stopped = false;
   const curves = new Map(scene.links.map(link => [link.key, link.curve]));
-  const tops = new Map(scene.nodes.map(({ id, x, y, r }) => [id, { x, y: y - r + LIFT }])); // отдыхает пёс на самом кружке: так он не закрывает суммы на стрелках
-  const steps = route.map(row => ({ row, key: `${row.from} ${row.to}` })).filter(step => curves.has(step.key));
+  // отдыхает пёс на самом кружке: так он не закрывает суммы на стрелках
+  const tops = new Map(scene.nodes.map(({ id, x, y, r }) => [id, { x, y: y - r + LIFT }]));
+  const steps = route.map(row => ({ row, key: arrow(row.from, row.to) })).filter(step => curves.has(step.key));
   const hurry = Math.max(1, steps.length / 7); // длинное дело проходим быстрее
   const runner = el('g.runner', { 'aria-hidden': 'true' });
   svg.querySelector('.runner')?.remove(); // бежит не первый раз: прежние следы стираем
@@ -32,7 +34,8 @@ export function runAlong({ svg, scene, parts, route, ending, say, follow, done }
   let phase = 0, facing = 1;
 
   const stand = (point, picture) => {
-    runner.setAttribute('transform', `translate(${point.x.toFixed(1)} ${(point.y - LIFT).toFixed(1)}) scale(${facing * SCALE} ${SCALE})`);
+    runner.setAttribute('transform',
+      `translate(${point.x.toFixed(1)} ${(point.y - LIFT).toFixed(1)}) scale(${facing * SCALE} ${SCALE})`);
     runner.innerHTML = picture;
     follow(point);
   };
@@ -53,19 +56,30 @@ export function runAlong({ svg, scene, parts, route, ending, say, follow, done }
   });
   const light = id => parts.nodes.get(id)?.classList.add('lit');
   /** Коротко перебежать по прямой: со счёта на след и обратно. */
-  const step = (from, to) => (still.matches ? null : move(from, to, t => ({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }), Math.min(260, 60 + Math.hypot(to.x - from.x, to.y - from.y) * 2) / hurry));
+  const step = (from, to) => (
+    still.matches
+      ? null
+      : move(from, to,
+        t => ({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }),
+        Math.min(260, 60 + Math.hypot(to.x - from.x, to.y - from.y) * 2) / hurry));
 
   const run = async () => {
     let place = null;
     for (const { row, key } of steps) {
       if (stopped) break;
-      const curve = curves.get(key), start = curve[0], end = curve[3], prints = [...parts.links.get(key).querySelectorAll('.prints path')];
+      const curve = curves.get(key);
+      const start = curve[0];
+      const end = curve[3];
+      const prints = [...parts.links.get(key).querySelectorAll('.prints path')];
       if (place) await step(place, start);
       light(row.from);
       say(row.wallet
         ? `${clock(row.time)}. Почти столько же, ${money(row.amount)}, ${after(row.delay)} пришло на кошелёк ${row.to}.`
         : `${clock(row.time)}. Со счёта ${row.from} ушло ${money(row.amount)} на ${row.to}.`);
-      const press = part => prints.forEach((print, i) => { if ((i + 0.5) / prints.length <= part) print.classList.add('on'); }); // отпечатки остаются за псом
+      // отпечатки остаются за псом
+      const press = part => prints.forEach((print, i) => {
+        if ((i + 0.5) / prints.length <= part) print.classList.add('on');
+      });
       if (still.matches) { await wait(900 / hurry); press(1); }
       else await move(start, end, t => pointAt(curve, t), Math.max(420, curveLength(curve) / SPEED) / hurry, press);
       if (stopped) break;

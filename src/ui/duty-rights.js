@@ -7,7 +7,9 @@ import { canWatch } from '../dog/watch-file.js';
 import { canLook } from '../eyes/look.js';
 import { permission } from './chat-voice.js';
 import { el, fill } from './dom.js';
-import { allow, forget, look, post, setHide, setLimit, setSound, watch } from './post.js';
+import { post } from './desk.js';
+import { allow, forget, setHide, setLimit, setSound } from './post.js';
+import { look, watch } from './post-watch.js';
 import { app } from './state.js';
 
 const FROM = 40, TO = 95;

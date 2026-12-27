@@ -13,7 +13,10 @@ const COLUMNS = [
   { name: 'why', title: 'Почему', sort: row => row.risk.reasons[0].text, show: row => why(row.risk) },
   { title: 'Канал', sort: row => channelName(row.channel), show: row => channelName(row.channel), rare: true },
   { title: 'Город', sort: row => row.city, show: row => row.city, rare: true },
-  { title: 'Дней счёту', sort: row => row.age ?? -1, show: row => (row.age === null ? '' : number(row.age)), right: true, rare: true },
+  {
+    title: 'Дней счёту', sort: row => row.age ?? -1, show: row => (row.age === null ? '' : number(row.age)),
+    right: true, rare: true,
+  },
   { name: 'id', title: 'Операция', sort: row => row.id, show: row => row.id },
 ];
 
@@ -25,8 +28,16 @@ export const rowsTable = (rows, { memory, ...options }) => {
   if (!memory.sorted) Object.assign(memory, { sorted: COLUMNS[0], down: true });
   return dataTable({ columns: COLUMNS, rows, memory, ...options });
 };
-/** Таблица под делом: переводы по порядку, как шли деньги. Если причина у всех одна, она уже написана выше, и столбец не нужен. */
+/**
+ * Таблица под делом: переводы по порядку, как шли деньги. Если причина у всех одна, она уже написана выше, и
+ * столбец не нужен.
+ */
 export function rowTable(rows, options) {
   const same = rows.length > 1 && rows.every(({ risk }) => risk.reasons[0].text === rows[0].risk.reasons[0].text);
-  return dataTable({ columns: COLUMNS.filter(({ name }) => !(same && name === 'why')), rows, pageSize: 25, ...options }).node;
+  return dataTable({
+    columns: COLUMNS.filter(({ name }) => !(same && name === 'why')),
+    rows,
+    pageSize: 25,
+    ...options,
+  }).node;
 }

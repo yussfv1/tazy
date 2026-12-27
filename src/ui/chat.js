@@ -9,7 +9,8 @@ import { chatDog } from './chat-dog.js';
 import { onVoice, quiet, voice } from './chat-voice.js';
 import { el, fill, narrow } from './dom.js';
 import { icon } from './icons.js';
-import { allow, post } from './post.js';
+import { post } from './desk.js';
+import { allow } from './post.js';
 import { purse } from './purse.js';
 import { badge } from './score.js';
 

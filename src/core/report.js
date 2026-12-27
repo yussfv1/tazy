@@ -19,6 +19,12 @@ export class Report {
     return item;
   }
 
+  /** Дописать в уже открытое дело переводы, которые нашлись позже. */
+  extend(item, rows) {
+    for (const row of rows) this.taken.add(row.id);
+    item.rows = [...item.rows, ...rows].sort((a, b) => a.time - b.time);
+  }
+
   isTaken(row) {
     return this.taken.has(row.id);
   }

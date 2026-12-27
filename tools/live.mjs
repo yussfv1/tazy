@@ -14,7 +14,8 @@ const timeOf = line => line.split(',')[1], ms = text => Date.parse(`${text.repla
 export function prepare() {
   const [header, ...lines] = readFileSync(FROM, 'utf8').trim().split(/\r?\n/);
   const sorted = lines.sort((a, b) => timeOf(a).localeCompare(timeOf(b)));
-  const past = sorted.filter(line => timeOf(line) < START), future = sorted.filter(line => timeOf(line) >= START && timeOf(line) <= END);
+  const past = sorted.filter(line => timeOf(line) < START);
+  const future = sorted.filter(line => timeOf(line) >= START && timeOf(line) <= END);
   writeFileSync(LIVE, `${[header, ...past].join('\n')}\n`);
   return { past: past.length, future };
 }
@@ -22,12 +23,17 @@ export function prepare() {
 /** Дописывает день, строка за строкой. onLine(строка) зовём после каждой, onEnd() в конце дня. */
 export function pour(future, { onLine = () => {}, onEnd = () => {}, speed = SPEED } = {}) {
   const began = Date.now(), wait = text => (ms(text) - ms(START)) / speed - (Date.now() - began);
-  for (const line of future) setTimeout(() => { appendFileSync(LIVE, `${line}\n`); onLine(line); }, wait(timeOf(line)));
+  for (const line of future)
+    setTimeout(() => { appendFileSync(LIVE, `${line}\n`); onLine(line); }, wait(timeOf(line)));
   setTimeout(onEnd, wait(END));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { past, future } = prepare();
-  console.log(`Файл готов: ${LIVE}\nСейчас в нём ${past} строк, дальше они будут приходить сами.\n\n1. Откройте этот файл в приложении.\n2. В разделе «Дежурство» разрешите «Новые переводы».\n3. Нажмите Enter, и лента пойдёт. Остановить: Ctrl+C\n`);
-  process.stdin.once('data', () => pour(future, { onLine: line => console.log(line), onEnd: () => { console.log('\nДень закончился.'); process.exit(); } }));
+  console.log(
+    `Файл готов: ${LIVE}\nСейчас в нём ${past} строк, дальше они будут приходить сами.\n\n1. Откройте этот файл в приложении.\n2. В разделе «Дежурство» разрешите «Новые переводы».\n3. Нажмите Enter, и лента пойдёт. Остановить: Ctrl+C\n`);
+  process.stdin.once('data', () => pour(future, {
+    onLine: line => console.log(line),
+    onEnd: () => { console.log('\nДень закончился.'); process.exit(); },
+  }));
 }

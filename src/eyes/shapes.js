@@ -10,7 +10,8 @@ const SIZE = { min: 6, max: 64 };
 /** Цветная картинка в яркость. */
 export function toGray({ data, width, height }) {
   const gray = new Uint8Array(width * height);
-  for (let i = 0, p = 0; i < gray.length; i++, p += 4) gray[i] = (data[p] * 77 + data[p + 1] * 151 + data[p + 2] * 28) >> 8;
+  for (let i = 0, p = 0; i < gray.length; i++, p += 4)
+    gray[i] = (data[p] * 77 + data[p + 1] * 151 + data[p + 2] * 28) >> 8;
   return { gray, width, height };
 }
 
@@ -29,7 +30,8 @@ function borders({ gray, width, height }) {
   const dark = new Int16Array(across * down).fill(-1), light = new Int16Array(across * down).fill(256);
   for (let y = 0; y < down; y++) for (let x = 0; x < across; x++) {
     let min = 255, max = 0;
-    for (let v = Math.max(0, y - 1); v <= Math.min(down - 1, y + 1); v++) for (let u = Math.max(0, x - 1); u <= Math.min(across - 1, x + 1); u++) {
+    for (let v = Math.max(0, y - 1); v <= Math.min(down - 1, y + 1); v++)
+      for (let u = Math.max(0, x - 1); u <= Math.min(across - 1, x + 1); u++) {
       min = Math.min(min, low[v * across + u]);
       max = Math.max(max, high[v * across + u]);
     }
@@ -92,7 +94,10 @@ export function waysToCut(picture, shape) {
   const ink = [];
   for (let x = x0; x < x1; x++) {
     let sum = 0;
-    for (let y = y0; y < y1; y++) { const value = picture.gray[y * picture.width + x]; sum += dark ? 255 - value : value; }
+    for (let y = y0; y < y1; y++) {
+      const value = picture.gray[y * picture.width + x];
+      sum += dark ? 255 - value : value;
+    }
     ink.push(sum);
   }
   for (let count = Math.max(2, Math.round(w / h)); count <= Math.min(8, Math.round(w / (h * 0.6))); count++) {

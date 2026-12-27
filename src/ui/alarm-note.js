@@ -4,7 +4,8 @@ import { alarmText } from '../dog/talk.js';
 import { go } from './app.js';
 import { drawing, el } from './dom.js';
 import { icon } from './icons.js';
-import { freshAlarm, post, pressDog } from './post.js';
+import { freshAlarm, post } from './desk.js';
+import { pressDog } from './post.js';
 import { badge } from './score.js';
 import { app } from './state.js';
 

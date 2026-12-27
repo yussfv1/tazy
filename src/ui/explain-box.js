@@ -1,6 +1,7 @@
 // «Объяснить этот счёт»: черновик под оценкой счёта. У каждого факта стоят операции, на них можно нажать.
 import { explainAccount, explainText } from '../core/explain.js';
 import { open } from './app.js';
+import { askBox } from './ask-box.js';
 import { el } from './dom.js';
 import { icon } from './icons.js';
 
@@ -21,12 +22,17 @@ export function explainBox(account) {
     list(facts),
     calm.length > 0 && [el('h4', null, 'Что говорит в пользу владельца'), list(calm)],
     unknown && el('p', null, unknown),
-    questions.length > 0 && [el('h4', null, 'Что спросить по телефону'), el('ol', null, questions.map(text => el('li', null, text)))],
-    copy);
+    questions.length > 0
+      && [el('h4', null, 'Что спросить по телефону'), el('ol', null, questions.map(text => el('li', null, text)))],
+    copy,
+    askBox(account));
 }
 
-const list = facts => el('ul', null, facts.map(({ text, rows }) => el('li', null, text, rows.length > 0 && [' ', links(rows)])));
+const list = facts => el('ul', null,
+  facts.map(({ text, rows }) => el('li', null, text, rows.length > 0 && [' ', links(rows)])));
 
 const links = rows => el('span.draft-links', null,
-  rows.slice(0, MAX_LINKS).map((row, i) => [i > 0 && ', ', el('button.link', { type: 'button', onclick: () => open('row', row.id) }, row.id)]),
+  rows.slice(0, MAX_LINKS).map((row, i) => [
+    i > 0 && ', ', el('button.link', { type: 'button', onclick: () => open('row', row.id) }, row.id),
+  ]),
   rows.length > MAX_LINKS && ` и ещё ${rows.length - MAX_LINKS}`);

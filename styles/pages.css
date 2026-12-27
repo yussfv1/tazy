@@ -72,6 +72,11 @@
 .step { display: flex; height: 6px; overflow: hidden; border-radius: 3px; background: var(--hover); }
 .step .done { background: var(--ink); }
 .halves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
+.versus { width: 100%; font-variant-numeric: tabular-nums; }
+.versus :is(th, td) { padding: 8px 0 8px 18px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.versus :is(th, td):first-child { padding-left: 0; text-align: left; white-space: normal; }
+.versus th { color: var(--mute); font-size: 13px; font-weight: 500; }
+.versus .dog { font-weight: 600; }
 .halves h3 { margin-bottom: 6px; }
 
 /* Как считает */
@@ -121,7 +126,7 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: .93
 .settings .trouble { margin-bottom: 8px; }
 .settings .actions { flex-wrap: nowrap; }
 .limit { display: flex; align-items: center; gap: 12px; }
-.limit input { width: 170px; accent-color: var(--ink); }
+.limit input { width: 170px; height: 32px; accent-color: var(--ink); }
 .limit output { width: 28px; font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .switch { appearance: none; flex: none; position: relative; width: 42px; height: 25px; margin: 0; border-radius: 13px; background: #b9c0ca; cursor: pointer; transition: background-color var(--quick); }
 .switch::before { content: ""; position: absolute; top: 3px; left: 3px; width: 19px; height: 19px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(21 24 30 / .3); transition: transform var(--quick); }

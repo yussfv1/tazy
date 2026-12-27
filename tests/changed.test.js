@@ -1,4 +1,5 @@
-// Файл на диске меняется, пока приложение открыто: в него дописали переводы, исправили сумму или положили на его место другой.
+// Файл на диске меняется, пока приложение открыто: в него дописали переводы, исправили сумму или положили на
+// его место другой.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { analyze } from '../src/core/analyze.js';
@@ -52,7 +53,9 @@ test('файл заменили: то, чего в нём нет, больше �
 test('номер дела сдвинулся: и выбор, и «Назад» в браузере ведут к тому же делу', () => {
   const longer = [['Гани', 'Дина'], ['Дина', 'Ерлан'], ['Ерлан', 'Жан'], ['Жан', 'Зере']]
     .map(([from, to], i) => pay(`2026-11-22 03:${i}0`, from, to, 900_000 - i * 9000, { age: 12 }));
-  const old = study(all), now = study([...all, ...usualLife('Гани'), ...longer]), has = ({ rows }) => rows.some(({ id }) => id === chain[0].id);
+  const old = study(all);
+  const now = study([...all, ...usualLife('Гани'), ...longer]);
+  const has = ({ rows }) => rows.some(({ id }) => id === chain[0].id);
   const item = old.cases.find(has), same = now.cases.find(has);
   assert.notEqual(same.number, item.number, 'иначе проверять нечего');
   const target = { type: 'case', id: item.number };
@@ -63,8 +66,12 @@ test('номер дела сдвинулся: и выбор, и «Назад» �
 test('прячем суммы и номера любого вида, а обычные слова оставляем', () => {
   const ids = ['Z0040', 'acc0162', 'ACC-0217', '4400123412341234', 'KZ75 125K ZT10'];
   const result = study(ids.flatMap(id => usualLife(id, 5000, 'магазин')));
-  const hidden = text => splitSecrets(text, word => isNumber(word, result)).filter(part => part.secret).map(part => part.text);
-  for (const id of ids.slice(0, 4)) assert.deepEqual(hidden(`${id} отправил ${money(90_000)} за 13 минут.`), [id, money(90_000)]);
-  assert.deepEqual(hidden('KZ75 125K ZT10, низкий риск'), ['KZ75', '125K', 'ZT10']);
+  const hidden = text => splitSecrets(text, word => isNumber(word, result))
+    .filter(part => part.secret)
+    .map(part => part.text);
+  for (const id of ids.slice(0, 4))
+    assert.deepEqual(hidden(`${id} отправил ${money(90_000)} за 13 минут.`), [id, money(90_000)]);
+  assert.deepEqual(hidden('KZ75 125K ZT10, низкий риск'), ['KZ75 125K ZT10']);
+  assert.deepEqual(hidden('код 125K, риск 1'), ['125K'], 'кусок такого номера тоже номер');
   assert.equal(splitSecrets('Через 49 минут 96% ушло дальше.', word => isNumber(word, result)).length, 1);
 });

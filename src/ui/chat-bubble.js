@@ -5,7 +5,8 @@ import { LEAVES } from './chat-do.js';
 import { askDog, hearDog, onTalk, pressTalk, talkAbout } from './chat-talk.js';
 import { allowVoice, onVoice, permission, say, voice } from './chat-voice.js';
 import { target } from './dog-answers.js';
-import { dog, onHelper, post } from './post.js';
+import { desk, post } from './desk.js';
+import { dog } from './post.js';
 
 const READ = { least: 9000, letter: 75 }; // сколько ответ стоит в окошке: чем длиннее, тем дольше его читать, мс
 const TALKS = new Set(['talk', 'listening', 'permit']);
@@ -78,5 +79,5 @@ const helper = {
 export function startBubble() {
   onTalk(showAnswer);
   onVoice(showVoice);
-  onHelper(helper);
+  desk.helper = helper;
 }

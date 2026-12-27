@@ -6,11 +6,13 @@ import { canSpeak } from '../dog/speech.js';
 import { canWatch } from '../dog/watch-file.js';
 import { reply } from '../mind/reply.js';
 import { MINUTE } from '../core/words.js';
-import { applyRows, onOpen, redraw } from './app.js';
+import { applyRows, redraw } from './app.js';
+import { onOpen } from './files.js';
 import { act, canInstall } from './chat-do.js';
 import { hear, quiet, say } from './chat-voice.js';
 import { byKey, fromKey, withKey } from './moved.js';
-import { data, post, waitingAlarms } from './post.js';
+import { post, waitingAlarms } from './desk.js';
+import { data } from './post.js';
 import { app, find } from './state.js';
 
 export const FIRST = 3;      // сколько карточек показываем сразу, остальные по кнопке

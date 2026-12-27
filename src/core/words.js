@@ -5,7 +5,9 @@ export const HOUR = 60 * MINUTE;
 export const DAY = 24 * HOUR;
 
 const NBSP = '\u00A0';
-const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+const MONTHS = [
+  'января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря',
+];
 const two = value => String(value).padStart(2, '0');
 
 const split = value => String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
@@ -25,12 +27,15 @@ export function plural(count, one, few, many) {
 
 export const transfers = count => plural(count, 'перевод', 'перевода', 'переводов');
 export const people = count => plural(count, 'человек', 'человека', 'человек');
+export const toPeople = count => plural(count, 'человеку', 'людям', 'людям');
 
 /** Во сколько раз: 40.3 → «40 раз», 2.4 → «2,4 раза» */
 export function times(ratio) {
   if (ratio >= 10) return plural(Math.round(ratio), 'раз', 'раза', 'раз');
   const rounded = Math.round(ratio * 10) / 10;
-  return Number.isInteger(rounded) ? plural(rounded, 'раз', 'раза', 'раз') : `${String(rounded).replace('.', ',')}${NBSP}раза`;
+  return Number.isInteger(rounded)
+    ? plural(rounded, 'раз', 'раза', 'раз')
+    : `${String(rounded).replace('.', ',')}${NBSP}раза`;
 }
 
 /** Промежуток времени: 81 минута, 2 ч 29 мин, 3 часа, 2 дня */
@@ -55,11 +60,22 @@ export const after = ms => (ms < MINUTE / 2 ? 'меньше чем через м
 /** Какая часть денег ушла: «96%» или «всё» */
 export const share = (part, whole) => (part >= whole ? 'всё' : `${Math.round(part / whole * 100)}%`);
 
+/** Доля с десятыми: 0.013 → «1,3%» */
+export const percent = share => `${(share * 100).toFixed(1).replace('.', ',')}%`;
+
 export const clock = time => { const d = new Date(time); return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`; };
 export const day = time => { const d = new Date(time); return `${d.getUTCDate()}${NBSP}${MONTHS[d.getUTCMonth()]}`; };
+/** «10 ноября», а если переводы шли несколько дней, «с 10 по 12 ноября». */
+export function days(first, last) {
+  const from = day(first), until = day(last), [, month] = until.split(NBSP);
+  return from === until ? from : `с${NBSP}${from.replace(`${NBSP}${month}`, '')} по ${until}`;
+}
 export const dayAndClock = time => `${day(time)}, ${clock(time)}`;
 /** «24 ноя»: для узких списков */
-export const shortDay = time => { const d = new Date(time); return `${d.getUTCDate()}${NBSP}${MONTHS[d.getUTCMonth()].slice(0, 3)}`; };
+export const shortDay = time => {
+  const d = new Date(time);
+  return `${d.getUTCDate()}${NBSP}${MONTHS[d.getUTCMonth()].slice(0, 3)}`;
+};
 
 /** «1–30 ноября» или «28 октября – 3 ноября» */
 export function period(from, to) {
@@ -79,15 +95,18 @@ export const fullPeriod = (from, to) => (year(from) === year(to)
 export function age(days) {
   const years = Math.floor(days / 365);
   if (!years) return plural(days, 'день', 'дня', 'дней');
+  if (years === 1) return 'больше года';
   return `больше ${years}${NBSP}${years % 10 === 1 && years % 100 !== 11 ? 'года' : 'лет'}`;
 }
 
 const CHANNELS = { mobile: 'телефон', atm: 'банкомат', card: 'карта', web: 'сайт' };
-export const channelName = channel => CHANNELS[channel] ?? channel;
+export const channelName = channel => (Object.hasOwn(CHANNELS, channel) ? CHANNELS[channel] : channel);
 
 /** Начало списка: «ACC0001, ACC0002 и ещё 7» */
-export const few = (list, most) => list.slice(0, most).join(', ') + (list.length > most ? ` и ещё ${list.length - most}` : '');
+export const few = (list, most) => list.slice(0, most).join(', ')
+  + (list.length > most ? ` и ещё ${list.length - most}` : '');
 
+export const upperFirst = text => text[0].toUpperCase() + text.slice(1);
 export const lowerFirst = text => text[0].toLowerCase() + text.slice(1);
 
 /** Дата как в исходном файле: 2026-11-24 11:52:47 */

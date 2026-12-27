@@ -18,6 +18,15 @@ export function compare(rows, truth, traps = new Map()) {
   return result;
 }
 
+/** Сверяем с ответами человека. Каких операций в ответах нет, про те ничего не говорим. */
+export function compareOwn(all, { truth, known, error }) {
+  if (error) return { problem: error };
+  const rows = all.filter(row => known.has(row.id));
+  return rows.length
+    ? { ...compare(rows, truth), unknown: known.size - rows.length }
+    : { problem: 'Номера операций в ответах не совпали ни с одним переводом из открытого файла.' };
+}
+
 /** Построить один город и отправить туда пса. */
 export function checkTown(seed, options) {
   const town = new Town(seed, options), result = analyze(town.rows);

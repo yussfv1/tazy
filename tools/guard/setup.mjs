@@ -12,7 +12,11 @@ const unquoted = path => path.replace(/^"|"$/g, ''); // Windows копирует
 /** Ответы с прошлого раза или новые вопросы: { watch, mail: { user, server, port } | null, numbers, dog, awake, limit } */
 export async function answers({ demo, again, canSit, canStay }) {
   const old = existsSync(SAVED) && !again && JSON.parse(readFileSync(SAVED, 'utf8'));
-  if (old && (demo || existsSync(old.watch))) return old;
+  if (old && demo) {
+    const real = Boolean(old.mail) && await yes('Слать учебные письма на ваш настоящий ящик?', false);
+    return real ? old : { ...old, mail: null, numbers: true };
+  }
+  if (old && existsSync(old.watch)) return old;
 
   const watch = demo ? null : resolve(unquoted(await ask('За чем следить? Путь к файлу CSV или к папке с выписками.',
     path => (path && existsSync(unquoted(path)) ? null : 'Такого файла или папки нет.'))));

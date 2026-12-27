@@ -1,8 +1,12 @@
 // Настройки пса и разрешения. В браузере лежат только они, данных там нет. Все разрешения сначала выключены.
 const STORE = 'tazy-pes', FROM = 40, TO = 95;
 // limit: с какой оценки лаять. sound: лаять ли вслух. hide: прятать ли суммы и номера. mic: можно ли слушать вопрос.
-// speak и voice: отвечать ли вслух и каким голосом. notify: присылать ли уведомления, когда приложение свёрнуто
-export const DEFAULTS = { limit: 70, sound: false, hide: false, mic: false, speak: false, voice: '', notify: false };
+// micHere: разрешили слушать, когда слова распознавались прямо на компьютере.
+// speak: отвечать ли вслух. speaker: голос устройства, а пусто это голос Тазы. Раньше поле звалось voice, своего голоса у пса тогда
+// не было, и старый выбор не берём. notify: присылать ли уведомления, когда приложение свёрнуто
+export const DEFAULTS = {
+  limit: 70, sound: false, hide: false, mic: false, micHere: false, speak: false, speaker: '', notify: false,
+};
 
 export function savedSettings() {
   try { return checked(JSON.parse(localStorage.getItem(STORE)) ?? {}); } catch { return { ...DEFAULTS }; }
@@ -10,7 +14,8 @@ export function savedSettings() {
 
 /** Чужим и испорченным значениям не верим: вместо них берём обычные. */
 const checked = saved => Object.fromEntries(Object.entries(DEFAULTS).map(([name, usual]) => {
-  const value = saved[name], fits = typeof value === typeof usual && (name !== 'limit' || (value >= FROM && value <= TO));
+  const value = saved[name];
+  const fits = typeof value === typeof usual && (name !== 'limit' || (value >= FROM && value <= TO));
   return [name, fits ? value : usual];
 }));
 

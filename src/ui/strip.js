@@ -12,7 +12,7 @@ import { icon } from './icons.js';
 import { goTo, onGraph, withLinks } from './links.js';
 import { isMarked, toggleMark } from './marks.js';
 import { purse } from './purse.js';
-import { badge } from './score.js';
+import { HONEST, badge } from './score.js';
 
 const MOST = 4; // длинный список в столбце обрываем: целиком он есть в таблице ниже
 
@@ -173,12 +173,12 @@ const sentence = text => (/[.!?»]$/.test(text) ? text : `${text}.`);
 
 function actions(type, id, ...others) {
   const marked = isMarked(type, id);
-  return el('div.actions', null, el('button',
+  return [el('div.actions', null, el('button',
     {
       type: 'button', class: marked ? 'marked' : 'main', 'data-tour': 'mark', 'aria-pressed': String(marked),
       onclick: () => toggleMark(type, id),
     },
-    marked && icon('tick'), marked ? 'Отмечено' : 'Отметить для проверки'), others);
+    marked && icon('tick'), marked ? 'Отмечено' : 'Отметить для проверки'), others), el('p.hint', null, HONEST)];
 }
 
 /** На какой кошелёк привели эти переводы. about: что про них сказать, см. trace */

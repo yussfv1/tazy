@@ -103,14 +103,26 @@ function middle(rows, least) {
 const isPayday = ({ out }, batch, period, alibi) =>
   between(out, batch[0].time - period, batch.at(-1).time + period).some(row => alibi.get(row.id)?.kind === 'salary');
 
-/** Вслед за крупным переводом на тот же счёт часто уходит ещё: вор или обманутый человек отправляет всё, что есть. */
+/**
+ * Вслед за крупным переводом на тот же счёт часто уходит ещё: вор или обманутый человек отправляет всё, что
+ * есть. А если
+ * за час крупно ушло и другим новым людям, это одна серия. В ней не случайна и мелочь, которую отправили для пробы.
+ */
 function openCase(row, book, report, alibi, text) {
-  const { beside, tiny, weight } = NOSE.amount;
-  const others = between(book.get(row.from).out, row.time - beside - 1, row.time + beside)
-    .filter(other => other !== row && other.to === row.to && other.amount >= row.amount * tiny
-      && !report.isTaken(other) && !alibi.has(other.id));
-  report.open('amount', [row, ...others]);
-  for (const other of others) report.note(other, 'amount', weight, `Рядом с крупным переводом на тот же счёт. ${text}`);
+  const { beside, tiny, series, weight } = NOSE.amount, { out } = book.get(row.from);
+  const near = between(out, row.time - beside - 1, row.time + beside)
+    .filter(other => other !== row && !report.isTaken(other) && !alibi.has(other.id));
+  const isNew = to => !out.some(other => other.to === to && Math.abs(other.time - row.time) > beside);
+  const rest = near.filter(other => other.to !== row.to && other.amount >= row.amount * series.part
+    && Math.abs(other.time - row.time) <= series.period && !book.get(other.to).shop && isNew(other.to));
+  const isSeries = isNew(row.to) && rest.length >= series.count;
+  const others = near.filter(other => (other.to === row.to
+    ? other.amount >= row.amount * tiny || (isSeries && other.time < row.time)
+    : isSeries && rest.includes(other)));
+  report.open('amount', [row, ...others], isSeries ? { series: true } : {});
+  for (const other of others)
+    report.note(other, 'amount', weight,
+      `Рядом с крупным переводом ${other.to === row.to ? 'на тот же счёт' : 'с этого же счёта'}. ${text}`);
 }
 
 /** Хозяин квартиры: крупно платят разные люди, и за следующие сутки больше половины этих денег остаётся у него. */

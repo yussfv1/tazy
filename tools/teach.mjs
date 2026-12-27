@@ -6,8 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { randomFrom } from '../src/fox/town.js';
 import { PIECES, WIDTH, forward, guess, piecesOf, unpack, wordsOf } from '../src/mind/net.js';
 
-const ROUNDS = 260, STEP = 0.35, SOFT = 0.06; // сколько раз проходим все темы, насколько смело учимся, насколько не уверены даже в верном ответе
-const EXTRA = ['тазы', 'слушай', 'скажи', 'подскажи', 'пожалуйста', 'а', 'ну', 'можешь', 'мне', 'пёс', 'вот', 'короче', 'блин', 'сейчас'];
+// сколько раз проходим все темы, насколько смело учимся, насколько не уверены даже в верном ответе и какую долю кусочков
+// слова прячем: так сеть не держится за одно слово
+const ROUNDS = 400, STEP = 0.35, SOFT = 0.06, HIDE = 0.3;
+export const EXTRA = ['тазы', 'слушай', 'скажи', 'подскажи', 'пожалуйста', 'а', 'ну', 'можешь', 'мне', 'пёс', 'вот', 'короче', 'блин', 'сейчас'];
 
 /** Отпечаток фраз. Лежит рядом с сетью, и по нему тест видит, что её забыли переучить. */
 export const printOf = questions => createHash('sha256')
@@ -54,7 +56,7 @@ export function teach(questions, { rounds = ROUNDS, seed = 7 } = {}) {
   const steps = rounds * topics.length * 10;
   for (let i = 0; i < steps; i++) {
     const right = random.whole(0, topics.length - 1), text = choose(random.pick(random.pick(parts[right])), random.pick);
-    learn(net, piecesOf(alive(wordsOf(text), random)), right, STEP * (1 - i / steps) + 0.01);
+    learn(net, piecesOf(alive(wordsOf(text), random)).filter(() => !random.chance(HIDE)), right, STEP * (1 - i / steps) + 0.01);
   }
   return net;
 }

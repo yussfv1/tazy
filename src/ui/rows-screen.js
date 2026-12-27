@@ -9,6 +9,7 @@ import { choice, el } from './dom.js';
 import { icon } from './icons.js';
 import { rowsTable } from './row-table.js';
 import { saveMenu } from './save-menu.js';
+import { HONEST } from './score.js';
 import { problemList } from './welcome.js';
 
 const view = { query: '', level: 'all', table: {} };
@@ -40,7 +41,7 @@ export function rowsScreen() {
       fact(money(summary.amount), 'общая сумма'),
       fact(number(summary.suspicious), 'подозрительных', null, summary.suspicious ? 'high' : ''),
       fact(fullPeriod(summary.from, summary.to), 'период')),
-    !summary.suspicious && el('p.hint', null, 'Высокого риска в этом файле нет. Самые заметные переводы стоят сверху.'),
+    el('p.hint', null, summary.suspicious ? HONEST : 'Высокого риска в этом файле нет. Самые заметные переводы стоят сверху.'),
     app.absent.length > 0 && el('p.hint', null, aboutGaps(app.absent)),
     skipped(),
     el('div.table-tools', null, levels,

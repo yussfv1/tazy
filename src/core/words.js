@@ -18,13 +18,16 @@ export const number = value => (value < 10_000 ? String(Math.round(value)) : spl
 /** 5220 → «5 220 ₸» */
 export const money = value => `${split(value)}${NBSP}₸`;
 
-/** plural(5, 'перевод', 'перевода', 'переводов') → «5 переводов» */
-export function plural(count, one, few, many) {
+/** Слово по числу: 1 перевод, 2 перевода, 5 переводов. */
+export function byCount(count, one, few, many) {
   const tens = count % 100, units = count % 10;
-  const word = units === 1 && tens !== 11 ? one : units > 1 && units < 5 && (tens < 12 || tens > 14) ? few : many;
-  return `${number(count)}${NBSP}${word}`;
+  return units === 1 && tens !== 11 ? one : units > 1 && units < 5 && (tens < 12 || tens > 14) ? few : many;
 }
+/** plural(5, 'перевод', 'перевода', 'переводов') → «5 переводов» */
+export const plural = (count, one, few, many) => `${number(count)}${NBSP}${byCount(count, one, few, many)}`;
 
+/** «ждёт 1 дело», «ждут 2 дела», «ждёт 5 дел» */
+export const waits = count => byCount(count, 'ждёт', 'ждут', 'ждёт');
 export const transfers = count => plural(count, 'перевод', 'перевода', 'переводов');
 export const people = count => plural(count, 'человек', 'человека', 'человек');
 export const toPeople = count => plural(count, 'человеку', 'людям', 'людям');

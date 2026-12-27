@@ -20,13 +20,12 @@ export const app = {
   last: {},            // что смотрели на каждом экране в прошлый раз
   path: [],            // откуда сюда пришли: [{ tab, focus, selected, inside }]
   marked: new Set(),   // что человек отметил для проверки: «case:3», «row:T000743», «account:ACC0162»
-  saved: true,         // попали ли эти отметки в отчёт: если нет, перед закрытием спросим
 };
 
 /** Как было до того, как открыли файл. */
 export const EMPTY = {
   file: null, example: false, handle: null, result: null, problems: [], problemCount: 0, absent: [], crypto: null, busy: false,
-  focus: null, selected: null, saved: true,
+  focus: null, selected: null,
 };
 
 export function find({ type, id }) {

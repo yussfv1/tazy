@@ -1,23 +1,12 @@
 // Ответы, для которых переводы надо отобрать: по дню, городу, сумме, схеме, ночные, через банкомат, на кошельки.
+import { moneyIn } from '../core/cases.js';
 import { total } from '../core/ledger.js';
-import { NOSE } from '../core/nose.js';
 import { nameOf } from '../core/signs/index.js';
 import { day, money, number, transfers } from '../core/words.js';
 import { aboutCoins, aboutWallet } from '../crypto/words.js';
-import { HOT, button, byRisk, capital, cards, cases, conditions, dayOf, groupBy, pickRows, risky } from './cards.js';
+import { HOT, button, byRisk, capital, cards, cases, chosen, conditions, dayOf, groupBy, pickRows, risky } from './cards.js';
 
 const CITY = 'Город сам по себе ничего не доказывает: из-за него одного я не лаю.';
-const isNight = row => { const hour = new Date(row.time).getUTCHours(); return hour >= NOSE.night.from || hour < NOSE.night.to; };
-
-/** «24 ноября, город Караганда: 12 переводов на 3 000 000 ₸. Опасных 2.» */
-function chosen({ result: { rows }, asked }, chips) {
-  const list = pickRows(rows, asked), bad = list.filter(risky).sort(byRisk), start = capital(conditions(asked));
-  if (!list.length) return { say: `${start}: таких переводов в файле нет.`, chips };
-  return {
-    say: `${start}: ${transfers(list.length)} на ${money(total(list))}. ${bad.length ? `Опасных ${number(bad.length)}.` : 'Опасных нет.'}`,
-    more: [asked.city && CITY], items: cards('row', bad.length ? bad : [...list].sort(byRisk).slice(0, 3)), chips,
-  };
-}
 
 export const ABOUT_ROWS = {
   biggest(world) {
@@ -34,14 +23,11 @@ export const ABOUT_ROWS = {
     };
   },
 
-  night({ result: { rows }, asked }) {
-    const list = pickRows(rows, asked).filter(isNight).sort(byRisk), bad = list.filter(risky).length;
-    if (!list.length) return { say: 'Ночью никто ничего не переводил.', chips: ['Что нашлось в файле?'] };
+  night(world) {
+    const asked = { ...world.asked, night: true }, chips = ['Что такое ночная серия?', 'Покажи опасные переводы'];
     return {
-      say: `Ночью, с ${NOSE.night.from} до ${NOSE.night.to} часов, прошло ${transfers(list.length)}. `
-        + `Опасных среди них ${bad ? number(bad) : 'нет'}.`,
+      ...chosen({ ...world, asked }, chips),
       more: ['Сама по себе ночь не опасна. Плохо, когда со счёта за час уходит несколько переводов разным людям.'],
-      items: cards('row', list), chips: ['Что такое ночная серия?', 'Покажи опасные переводы'],
     };
   },
 
@@ -49,10 +35,11 @@ export const ABOUT_ROWS = {
     if (!rows.some(row => row.channel)) return {
       say: 'В этом файле не записано, как отправили деньги, поэтому банкоматы я не вижу.', chips: ['Где сейчас деньги?'],
     };
-    const list = pickRows(rows, asked).filter(row => row.channel === 'atm').sort(byRisk), bad = list.filter(risky);
-    if (!list.length) return { say: 'Переводов через банкомат здесь нет.', chips: ['Где сейчас деньги?'] };
+    const only = { ...asked, channel: null }, words = conditions(only), start = words && `${capital(words)}: `;
+    const list = pickRows(rows, only).filter(row => row.channel === 'atm').sort(byRisk), bad = list.filter(risky);
+    if (!list.length) return { say: `${start}переводов через банкомат нет.`.replace(/^./, first => first.toUpperCase()), chips: ['Где сейчас деньги?'] };
     return {
-      say: `Через банкомат прошло ${transfers(list.length)} на ${money(total(list))}.`
+      say: `${capital([words, 'через банкомат'].filter(Boolean).join(', '))}: ${transfers(list.length)} на ${money(total(list))}.`
         + (bad.length ? ` Из них в подозрительных делах ${money(total(bad))}.` : ''),
       more: ['Наличные уже не отследить. Поэтому мошенники спешат к банкомату, а мы должны успеть раньше.'],
       items: cards('row', list), chips: ['Сколько времени осталось?', 'Покажи опасные переводы'],
@@ -92,7 +79,7 @@ export const ABOUT_ROWS = {
     const [worst] = groupBy(world.result.rows.filter(risky), dayOf);
     if (!worst) return { say: 'Опасных дней нет: подозрительных переводов я не нашёл.', chips: ['Что нашлось в файле?'] };
     return {
-      say: `Самый опасный день: ${day(worst.key)}. Опасных переводов ${number(worst.rows.length)}, вместе ${money(total(worst.rows))}.`,
+      say: `Опаснее всего было ${day(worst.key)}. Опасных переводов ${number(worst.rows.length)}, под вопросом ${money(moneyIn(worst.rows))}.`,
       items: cards('row', worst.rows.sort(byRisk)), chips: ['В каком городе больше опасных?', 'С чего начать?'],
     };
   },

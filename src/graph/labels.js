@@ -23,6 +23,9 @@ export function labelWords({ links, city, dated }) {
   return new Map(hot.map(link => [link.key, labelLines(link.hot, when, city)]));
 }
 
+/** Самая длинная сумма на стрелках, в точках. */
+export const sumWidth = words => Math.max(0, ...[...words.values()].map(([sum]) => sum.length)) * LETTER.sum;
+
 /** Подпись для каждой стрелки дела: строки текста и точка, где у них середина. */
 export function placeLabels(links, nodes, { words, center, width }) {
   const beside = center ? new Map() : besideNodes(links, nodes, words);

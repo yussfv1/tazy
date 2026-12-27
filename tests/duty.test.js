@@ -121,6 +121,21 @@ test('показ идёт кадр за кадром и не теряет пер
   assert.deepEqual(came, show.rows.map(row => row.id));
 });
 
+test('показ ждёт, пока пёс договорит, но не вечно: звук могли прервать', () => {
+  const show = pickShow({ rows, cases }), came = [];
+  const clock = new ShowClock(show, { onTime() {}, onRow: row => came.push(row.id), onEnd() {} });
+  while (!came.length) clock.step(100);
+  const talkFor = seconds => { for (let i = 0; i < seconds * 10; i++) clock.step(100, true); };
+  const { now } = clock;
+  talkFor(15);
+  assert.equal(clock.now, now);
+  clock.step(100); // договорил
+  const later = clock.now;
+  assert.ok(later > now);
+  talkFor(30);
+  assert.ok(clock.now > later);
+});
+
 test('показа нет, если в файле нет ни одного дела', () => {
   assert.equal(pickShow({ rows: [], cases: [] }), null);
 });

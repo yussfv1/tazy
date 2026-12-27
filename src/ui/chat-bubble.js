@@ -61,6 +61,7 @@ function act(action) {
   pressTalk(action);
 }
 
+const BARKING = 700; // сначала гавкнет, потом расскажет, мс
 const helper = {
   ask: text => { asked = true; askDog(text); },
   hear: () => {
@@ -68,10 +69,12 @@ const helper = {
     if (post.mic || voice.listening) hearDog(); else dog.show({ kind: 'permit', ...permission() });
   },
   press: (id, view) => PRESS[id]?.(view),
+  talks: () => voice.speaking,
   /** Залаял: теперь «почему?» и «что делать?» это про эту тревогу. Если голос разрешён, говорит, что случилось. */
   alarm: alarm => {
     talkAbout(() => target({ kind: 'alarm', alarm }));
-    if (!voice.listening) say(`Внимание. ${alarmText(alarm).map(part => part.strong ?? part.wide ?? part).join('')}`);
+    if (voice.listening) return;
+    say(`Внимание. ${alarmText(alarm).map(part => part.strong ?? part.wide ?? part).join('')}`, { after: post.sound ? BARKING : 0 });
   },
 };
 

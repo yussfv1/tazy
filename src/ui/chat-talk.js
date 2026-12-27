@@ -1,4 +1,5 @@
-// Разговор с псом: помнит, что спросили и о чём шла речь, спрашивает «мозг» (src/mind) и сразу делает то, о чём попросили.
+// Разговор с псом: помнит, что спросили и о чём шла речь, спрашивает «мозг» (src/mind) и сразу делает то, о
+// чём попросили.
 // Один и тот же разговор видно в чате и в окошке пса: помощник у человека один.
 import { canStandAbove } from '../dog/above.js';
 import { canHear } from '../dog/ears.js';
@@ -29,7 +30,8 @@ let subject = () => null, screen = '';
 /** О чём идёт речь. Функция, а не номер: пока человек думает, в файл могут дописать строки. */
 export const talkAbout = where => { subject = where; };
 
-// Номера дел сдвигаются вместе с файлом. Поэтому рядом с номером храним то, что не меняется, а перед делом ищем номер заново
+// Номера дел сдвигаются вместе с файлом. Поэтому рядом с номером храним то, что не меняется, а перед делом
+// ищем номер заново
 const keep = target => {
   const item = TALKED.has(target?.type) && app.result && find(target);
   return item ? { ...target, ...withKey({ type: target.type, id: target.id }, item) } : target;
@@ -53,10 +55,13 @@ function world() {
   const now = new Date(), last = talk.messages.findLast(({ answer }) => answer?.items.length);
   return {
     result: app.result, crypto: app.crypto, file: app.file, example: app.example, subject: subjectNow(),
-    now: now.getTime() - now.getTimezoneOffset() * MINUTE, // в файле время без часового пояса, поэтому и часы берём так же
+    // в файле время без часового пояса, поэтому и часы берём так же
+    now: now.getTime() - now.getTimezoneOffset() * MINUTE,
     marked: [...app.marked].map(fromKey).filter(({ type }) => TALKED.has(type)),
+    coins: [...app.marked].filter(key => key.startsWith('wallet:')).length, // отмеченные кошельки: в отчёте они есть
     shown: last && { items: last.answer.items, count: last.count },
-    limit: post.limit, hide: post.hide, speaking: post.speak, watching: post.watching, looking: post.looking, above: post.above,
+    limit: post.limit, hide: post.hide, speaking: post.speak, watching: post.watching, looking: post.looking,
+    above: post.above,
     eyes: data.eyes, waiting: waitingAlarms(),
     can: { above: canStandAbove(), watch: canWatch(), hear: canHear(), speak: canSpeak(), install: canInstall() },
   };
@@ -72,7 +77,8 @@ export function askDog(text, { aloud = false } = {}) {
   quiet();
   applyRows(); // пока человек читал, в файл могли дописать переводы: отвечаем уже по новым
   if (app.result !== before) redraw();
-  const found = reply(question, world()), answer = { ...found, items: found.items.map(keep), buttons: found.buttons.map(keep) };
+  const found = reply(question, world());
+  const answer = { ...found, items: found.items.map(keep), buttons: found.buttons.map(keep) };
   if (answer.subject) { const kept = keep(answer.subject); talkAbout(() => fresh(kept)); }
   talk.messages.push({ who: 'you', text: question }, { who: 'dog', answer, count: FIRST });
   talk.messages.splice(0, talk.messages.length - KEEP);

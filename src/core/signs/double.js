@@ -40,15 +40,37 @@ function openCases(copies, period, people, book, report, alibi) {
   eachWindow(own, period, ['amount', 'from'], (start, end, sums, senders) => {
     const batch = own.slice(start, end);
     if (sums < count || senders < people || total(batch) < minTotal) return;
-    report.open('double', batch);
+    const refunds = batch.map(row => refundBefore(row, book, report)).filter(Boolean);
+    report.open('double', [...batch, ...refunds.flat()], { again: batch });
     const text = `На этот счёт ${times(batch.length)} ушла та же сумма, что незадолго до этого ушла кому-то другому, `
       + `вместе ${money(total(batch))}`;
     for (const row of batch) {
       alibi.delete(row.id); // платёж провели вместе с зарплатой, но зарплатой он не был
       report.note(row, 'double', weight, text);
     }
+    for (const [paid, back] of refunds) {
+      alibi.delete(paid.id);
+      report.note(paid, 'double', weight, `За эту покупку деньги вернули дважды: покупателю и на счёт ${batch[0].to}`);
+      report.note(back, 'double', weight,
+        `Покупателю вернули деньги, а вскоре ту же сумму отправили ещё раз, на счёт ${batch[0].to}`);
+    }
     return end;
   });
+}
+
+/**
+ * Двойной возврат: покупатель заплатил, ему вернули ровно столько же, а потом эту сумму вернули ещё раз, уже
+ * не ему.
+ */
+function refundBefore(copy, book, report) {
+  const shop = book.get(copy.from), { wait, memory } = NOSE.double, free = row => !report.isTaken(row);
+  for (const back of between(shop.out, copy.time - wait - 1, copy.time).reverse()) {
+    if (back.amount !== copy.amount || back.to === copy.to || !free(back)) continue;
+    const paid = between(shop.in, back.time - memory, back.time)
+      .findLast(row => row.from === back.to && row.amount === back.amount && free(row));
+    if (paid) return [paid, back];
+  }
+  return null;
 }
 
 /** Переводы, у которых есть двойник: ровно та же сумма незадолго до этого ушла с того же счёта другому человеку. */

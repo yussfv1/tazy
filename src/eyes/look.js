@@ -59,7 +59,7 @@ export async function lookAtWindow(names, { onSee, onEnd, clock = window }) {
     next();
   };
   eyes.postMessage({ names });
-  await video.play();
+  try { await video.play(); } catch (problem) { stop('broken'); throw problem; } // без этого окно осталось бы под присмотром
   shoot();
   return { stop: () => stop('stopped'), title: track.label };
 }

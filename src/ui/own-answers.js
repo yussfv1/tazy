@@ -2,7 +2,7 @@
 import { decodeFile } from '../core/table.js';
 import { number } from '../core/words.js';
 import { readAnswers } from '../fox/answers.js';
-import { compare } from '../fox/check.js';
+import { compareOwn } from '../fox/check.js';
 import { open } from './app.js';
 import { onOpen } from './files.js';
 import { el } from './dom.js';
@@ -15,14 +15,11 @@ onOpen(() => { answers = null; }); // ответы были к прежнему 
 /** Свои размеченные данные: файл с ответами к тому файлу, который сейчас открыт. */
 export function ownAnswers(refresh) {
   const input = el('input', { type: 'file', accept: '.csv,text/csv', hidden: true, onchange: async () => {
-    const { truth, known, error } = readAnswers(decodeFile(await input.files[0].arrayBuffer()));
-    const rows = app.result.rows.filter(row => known.has(row.id));
-    const problem = error
-      ?? (rows.length ? null : 'Номера операций в ответах не совпали ни с одним переводом из открытого файла.');
-    answers = problem ? { problem } : { ...compare(rows, truth), unknown: known.size - rows.length };
+    answers = readAnswers(decodeFile(await input.files[0].arrayBuffer()));
     refresh();
   } });
-  const show = answers;
+  // сверяем каждый раз заново: пока пёс сторожит файл, в нём появляются новые переводы
+  const show = answers && app.result && compareOwn(app.result.rows, answers);
   const openRow = row => open('row', row.id);
   return el('section', null,
     el('header.page-head', null, el('h2', null, 'Ваши правильные ответы'),

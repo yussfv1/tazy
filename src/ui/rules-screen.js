@@ -1,6 +1,6 @@
 // Экран «Как считает»: признаки, веса, пример на настоящем переводе и чего пёс не умеет.
 import { ALIBI_LIMIT, NOSE, QUIET, VICTIM_LIMIT } from '../core/nose.js';
-import { LEVELS, combine } from '../core/score.js';
+import { LEVELS, SUSPICIOUS, combine } from '../core/score.js';
 import { FINDS } from '../core/signs/index.js';
 import { HOUR, duration, money, plural } from '../core/words.js';
 import { goBack } from './app.js';
@@ -26,6 +26,15 @@ export function rulesScreen() {
     el('section', null, el('h2', null, 'Три уровня'), el('ul.levels', null, LEVELS.map((level, i) => el('li', null,
       el(`b.${level.id}`, null, `${level.from}–${i ? LEVELS[i - 1].from - 1 : 100}`), ` ${level.name} риск`)))),
     el('section', null, el('h2', null, 'Подробнее'),
+      more('Почему веса такие', el('p', null,
+        `Вес отвечает на вопрос: хватит ли одного этого признака, чтобы позвать человека. Высокий риск начинается с ${SUSPICIOUS}.`), points(
+        `Кольцо, цепочка и дробление весят по ${NOSE.ring.weight}. Это целая схема, и честному человеку она почти не нужна.`,
+        `Скачок суммы весит ${NOSE.amount.weight}. Один он тревогу поднимает, но еле-еле: крупная покупка бывает у каждого.`,
+        `Телепорт весит ${NOSE.teleport.weight}. Одного чужого города мало, нужна ещё одна странность.`,
+        `Новый счёт, банкомат и первый перевод весят ${NOSE.small.newAccount}–${NOSE.small.firstTime}. Такое бывает у всех, `
+          + 'и сами они тревогу не поднимают.',
+        'Веса мы поставили по смыслу, а потом проверили: сдвинули все сильные на 5 вверх и вниз, и в учебном файле пёс нашёл '
+          + 'те же 102 перевода.')),
       more('Когда пёс молчит', el('p', null, `Если странности есть обычное объяснение, оценка не выше ${ALIBI_LIMIT}.`), points(
         'Зарплата: давний счёт днём платит сразу многим, каждому один раз.',
         'Сбор на подарок: одинаковые суммы от многих людей, деньги остались на счёте или ушли в магазин.',

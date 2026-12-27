@@ -14,6 +14,9 @@ export class Alarms {
     }
   }
 
+  /** Новые переводы могли поменять и старую тревогу. again: что пёс думает о ней теперь, null, если всё объяснилось. */
+  refresh(again) { this.list = this.list.map(again).filter(Boolean); }
+
   /** Перевод исправили или убрали из файла: тревога о нём больше не нужна. */
   keep(test) { this.list = this.list.filter(({ item }) => item.rows.every(test)); }
 

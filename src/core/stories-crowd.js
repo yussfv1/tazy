@@ -52,6 +52,9 @@ export const CROWD = {
   },
   copy: ({ way }, rows) => {
     const paid = repeated(rows, way), senders = distinct(paid, 'from'), who = people(senders), [{ from, to }] = rows;
+    // после пробы с тех же счетов забирали и на другие
+    const lost = rows.filter(row => paid.some(own => own.from === row.from));
+    const also = lost.filter(row => !paid.includes(row));
     const story = {
       cards: () =>
         `С ${plural(senders, 'карты', 'карт', 'карт')} за ${span(rows)} заплатили в одном месте одно и то же: ${steps(rows)}. Так проверяют, работают ли украденные карты.`,
@@ -60,7 +63,7 @@ export const CROWD = {
       bills: () =>
         `${who} отправили тем же получателям ровно те же суммы: ${bills(rows)}. Похоже, платежи за них составил кто-то один.`,
       probe: () =>
-        `${who} отправили на счёт ${to} сначала мелочь, а потом крупные суммы, всего ${money(total(paid))}. Так проверяют доступ к чужому счёту, прежде чем забрать всё.`,
+        `${who} отправили на счёт ${to} сначала мелочь, а потом крупные суммы, всего ${money(total(paid))}. ${also.length ? `Ещё ${money(total(also))} в те же часы ушли от них ${distinct(also, 'to') > 1 ? 'на другие счета' : `на счёт ${also[0].to}`}. ` : ''}Так проверяют доступ к чужому счёту, прежде чем забрать всё.`,
     }[way]();
     const ask = {
       cards: `Спросите владельца ${from}, где сейчас его карта`,
@@ -68,11 +71,18 @@ export const CROWD = {
       bills: `Спросите владельца ${from}, откуда у него эти счета на оплату`,
       probe: `Спросите владельца ${from}, сам ли он отправил деньги на счёт ${to}`,
     }[way];
-    return { title: `Под копирку: ${who}`, story, ask, amount: total(paid) };
+    return { title: `Под копирку: ${who}`, story, ask, amount: total(lost) };
   },
   path: (item, rows) => (item.stops ? route : path)(item, rows),
-  double: (item, rows) => {
-    const [{ from, to }] = rows, payers = distinct(rows, 'from');
+  double: ({ again }, all) => {
+    const rows = again, [{ from, to }] = rows, payers = distinct(rows, 'from'), bought = into(all, from);
+    if (bought.length) return {
+      title: `Двойной возврат: ${plural(bought.length, 'покупка', 'покупки', 'покупок')}`,
+      story: `Счёт ${from} вернул покупателям деньги за ${plural(bought.length, 'покупку', 'покупки', 'покупок')}, а вскоре те же суммы ещё раз ушли на один счёт ${to}: ${times(rows.length)}, всего ${money(total(rows))}. `
+        + 'Так бывает, когда внутри фирмы кто-то проводит возврат второй раз, уже себе.',
+      ask: `Сверьте с владельцем ${from}, за что он ${times(rows.length)} платил счёту ${to}`,
+      amount: total(rows),
+    };
     if (payers > 1) return {
       title: `Дубль: ${people(payers)}`,
       story: `${people(payers)} заплатили в разных местах, а вскоре те же суммы ещё раз ушли на один счёт ${to}, всего ${money(total(rows))}. `
@@ -86,6 +96,17 @@ export const CROWD = {
         + 'Так бывает, когда внутри фирмы кто-то проводит платёж второй раз, уже себе.',
       ask: `Сверьте с владельцем ${from}, за что он ${times(rows.length)} платил счёту ${to}`,
       amount: total(rows),
+    };
+  },
+  swap: ({ hub }, rows) => {
+    const paid = into(rows, hub), out = outOf(rows, hub), who = people(distinct(paid, 'from'));
+    return {
+      title: `Подмена: ${who}`,
+      story: `${who} раньше платили каждый своему получателю, а потом те же суммы отправили на один счёт ${hub}, всего ${money(total(paid))}. `
+        + (out.length ? `Оттуда ${share(total(out), total(paid))} ушло дальше.${cashOut(rows)} ` : '')
+        + 'Похоже, людям прислали чужие реквизиты.',
+      ask: `Спросите владельца ${paid[0].from}, кто сказал ему платить на ${hub}, и сверьте реквизиты с прежним получателем`,
+      amount: total(paid),
     };
   },
   exchange: ({ desks, paid, fee }, rows) => {

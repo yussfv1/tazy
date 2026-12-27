@@ -23,7 +23,7 @@ export const desk = {
   dog: null,
   home: null,
   // Разговор и голос живут в chat-bubble.js. Он сам приходит сюда, иначе файлы импортировали бы друг друга по кругу.
-  helper: { ask: () => {}, hear: () => {}, press: () => {}, alarm: () => {} },
+  helper: { ask: () => {}, hear: () => {}, press: () => {}, alarm: () => {}, talks: () => false },
 };
 
 let listener = () => {};
@@ -42,7 +42,12 @@ export const feed = () => nowAt().feed;
 
 /** Пёс учуял странное. */
 export function raise(place, news) {
-  if (!news.length) return;
+  const before = place.alarms.current?.item;
+  place.alarms.refresh(alarm => place.duty.again(alarm));
+  if (!news.length) {
+    if (place === nowAt() && desk.dog.view.kind === 'alarm' && place.alarms.current?.item !== before) desk.dog.home();
+    return;
+  }
   place.alarms.add(news);
   // по одному следу могло прийти сразу несколько тревог, осталась одна
   place.fresh = news.find(alarm => place.alarms.list.includes(alarm));
@@ -60,8 +65,8 @@ export function raise(place, news) {
 export function remember(place, rows, news) {
   const barked = new Set(news.map(({ row }) => row.id)), score = id => place.duty.scoreOf(id);
   const seen = rows.map(row => ({ row, score: score(row.id), bark: barked.has(row.id) })).reverse();
-  const old = place.feed.map(item =>
-    (barked.has(item.row.id) ? { ...item, score: score(item.row.id), bark: true } : item));
+  // новые переводы могли и поднять прежнюю оценку, и всё объяснить: в ленте стоит то, что пёс думает теперь
+  const old = place.feed.map(item => ({ ...item, score: score(item.row.id) ?? item.score, bark: item.bark || barked.has(item.row.id) }));
   place.feed = [...seen, ...old].slice(0, FEED);
 }
 

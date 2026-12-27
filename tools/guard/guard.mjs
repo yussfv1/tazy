@@ -9,16 +9,21 @@ const TROUBLE = {
   EPERM: 'нет доступа к файлу',
 };
 
+const named = problems => problems.map(({ name, error }) => `${name}: ${error}`).join(' ');
+
 export class Guard {
-  /** place: за чем следим, limit: с какой оценки лаять. on.row({ row, score, bark }), on.bark(тревоги), on.trouble(слова) */
+  /** place: за чем следим, limit: с какой оценки лаять. on.rows([{ row, score, bark }]), on.bark(тревоги),
+   *  on.moved(again): файл изменился, again(тревога) скажет, что пёс думает о ней теперь, on.trouble(слова) */
   constructor(place, { limit = 70, on }) { Object.assign(this, {
-    place, limit, on, duty: null, rows: [], version: 1, came: 0, barked: 0, said: '', gaps: '',
+    place, limit, on, duty: null, rows: [], version: 1, came: 0, barked: 0, said: '', gaps: '', lost: 0, away: false,
   }); }
 
   /** Первый взгляд: всё, что уже лежит в файле, считаем прошлым и не лаем. */
   async start() {
-    const { rows, problems, absent } = await this.place.look() ?? { rows: [], problems: [], absent: [] }; // папка пока пустая
+    const { rows, problems, absent, lost } = await this.place.look() ?? { rows: [], problems: [], absent: [], lost: 0 }; // папка пока пустая
     if (!rows.length && problems.length) throw new Error(problems[0].error);
+    this.trouble(named(problems));
+    this.lost = lost;
     this.gaps = aboutGaps(absent);
     this.duty = new Duty(rows, this.limit);
     this.rows = rows;
@@ -29,9 +34,16 @@ export class Guard {
   async look() {
     try {
       const news = await this.place.look();
-      this.trouble(news?.problems.map(({ name, error }) => `${name}: ${error}`).join(' ') ?? '');
-      if (news) this.sniff(news.rows);
-    } catch (problem) { this.trouble(TROUBLE[problem.code] ?? problem.message); }
+      if (news) {
+        this.trouble(named(news.problems));
+        this.lost = news.lost;
+        this.sniff(news.rows);
+      } else if (this.away) this.said = ''; // файл вернулся: если пропадёт снова, скажем снова
+      this.away = false;
+    } catch (problem) {
+      this.away = true;
+      this.trouble(TROUBLE[problem.code] ?? problem.message);
+    }
   }
 
   sniff(rows) {
@@ -41,6 +53,7 @@ export class Guard {
     this.version++;
     this.came += fresh.length;
     this.barked += alarms.length;
+    this.on.moved?.(alarm => this.duty.again(alarm));
     if (fresh.length) this.on.rows(fresh.map(row => ({ row, score: this.duty.scoreOf(row.id), bark: barks.has(row.id) })));
     if (alarms.length) this.on.bark(alarms);
   }
@@ -51,6 +64,6 @@ export class Guard {
     this.said = text;
   }
 
-  /** Сколько всего было с прошлого раза: для утреннего письма. */
-  take() { const { came, barked } = this; this.came = this.barked = 0; return { came, barked }; }
+  /** Сколько всего было с прошлого раза: для утреннего письма. lost: сколько строк в таблице сейчас с ошибкой. */
+  take() { const { came, barked, lost } = this; this.came = this.barked = 0; return { came, barked, lost }; }
 }

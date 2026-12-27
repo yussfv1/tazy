@@ -1,4 +1,4 @@
-// Проверяем границы из src/core/nose.js: двигаем каждую в обе стороны и смотрим, что изменится.
+// Проверяем границы и веса из src/core/nose.js: двигаем их в обе стороны и смотрим, что изменится.
 // Если на файле организаторов не меняется ничего, значит, границы под него не подогнаны.
 // Запуск: npm run limits. Идея и первая версия: kassenovzhalgas-afk, issue #17
 import { readFileSync } from 'node:fs';
@@ -34,6 +34,17 @@ export function withLimit([, box, key, , unit], value, count) {
   try { return count(); } finally { box[key] = now; }
 }
 
+/** Веса, с которыми признак поднимает тревогу один: на столько их сдвигаем все сразу. */
+export const SHIFTS = [-5, 5];
+const strong = box => [...(box.weight >= SUSPICIOUS ? [box] : []), ...Object.values(box)
+  .filter(value => value && typeof value === 'object' && !Array.isArray(value)).flatMap(strong)];
+
+export function withWeights(shift, count) {
+  const signs = strong(NOSE), usual = signs.map(({ weight }) => weight);
+  signs.forEach(sign => { sign.weight += shift; });
+  try { return count(); } finally { signs.forEach((sign, i) => { sign.weight = usual[i]; }); }
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const usual = new Set(alarms());
   const show = value => {
@@ -50,4 +61,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log(`\n${name}, сейчас ${Math.round(box[key] / unit * 100) / 100}`);
     for (const value of values) withLimit(limit, value, () => show(value));
   }
+  const weights = strong(NOSE).map(({ weight }) => weight);
+  console.log(`\nВеса сильных признаков, сейчас от ${Math.min(...weights)} до ${Math.max(...weights)}`);
+  for (const shift of SHIFTS) withWeights(shift, () => show(`все на ${shift > 0 ? '+' : ''}${shift}`));
 }

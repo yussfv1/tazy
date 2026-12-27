@@ -1,9 +1,10 @@
 // Столбцы графа слева направо: один столбец это один шаг денег. Только числа, без страницы.
-import { captionWidth, idHalf, roleHalf, roleWidth } from './labels.js';
+import { captionWidth, idHalf, roleHalf, roleWidth, sumWidth } from './labels.js';
 
 export const SIDE = 56;                // от крайнего столбца до края рисунка
 // расстояние между столбцами. bare: на стрелках нет сумм, wide: стрелки наклонные или рядом с временем ещё и дата
 const STEP = { bare: 88, min: 118, wide: 138, max: 290 };
+const BESIDE = 48;                     // сумма над ровной стрелкой не касается кружков по бокам
 const WIDER = 1.25;                    // настолько граф может быть шире доски: экран покажет его чуть мельче
 const WALLET = 60;                     // к кошельку сходится много стрелок, поэтому он стоит дальше
 const DATE = 16;                       // место для даты над началом следа
@@ -32,7 +33,7 @@ export function columns({ nodes, links }, width, { words, most }) {
   const near = nearby(nodes, layers);
   const { before, after, aside, least } = margins(nodes, [column(layers[0]), column(layers.at(-1))], {
     width: width - far, steps: layers.length - 1, links, words, most: date ? Infinity : most,
-    step: Math.max(wide ? STEP.wide : STEP.min, near.step), near,
+    step: Math.max(wide ? STEP.wide : STEP.min, wide ? 0 : BESIDE + sumWidth(words), near.step), near,
   });
   const step = clamp((width - before - after - far) / Math.max(1, layers.length - 1), least, Math.max(STEP.max, least));
   const long = step * (layers.length - 1) + far;

@@ -14,7 +14,7 @@ const PRINT = { title: 'Сохранить как PDF', onclick: () => window.pr
 /** Отчёт по всему, что отметили для проверки. */
 export function openReport() {
   const report = buildReport({ result: app.result, marked: app.marked, file: app.file, crypto: app.crypto });
-  if (show(report.pdfName, handlers => reportPage(report, handlers), [PRINT])) app.saved = true;
+  show(report.pdfName, handlers => reportPage(report, handlers), [PRINT]);
 }
 
 /** Отчёт по одному счёту: лист для печати и таблица его переводов. */

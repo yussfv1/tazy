@@ -19,7 +19,7 @@ import { drawRail } from './ui/shell.js';
 import { needsFile, titleOf } from './ui/titles.js';
 import { onChat, refreshChat } from './ui/chat.js';
 import { setDoors } from './ui/chat-do.js';
-import { onVoice, voice } from './ui/chat-voice.js';
+import { heed, onVoice, voice } from './ui/chat-voice.js';
 import { startBubble } from './ui/chat-bubble.js';
 import { joinGuard } from './ui/guard-link.js';
 import { prepareEars } from './dog/ears.js';
@@ -84,6 +84,7 @@ onChange(part => {
 
 const refreshRail = () => keepFocus(rail, () => drawRail(rail, doors()));
 onPost(() => {
+  heed(); // микрофон могли запретить, пока пёс слушал
   refreshRail();
   refreshChat();
   refreshAlarm();
@@ -97,19 +98,20 @@ startBubble();
 window.addEventListener('popstate', event => openFromAddress(event.state));
 
 onLosingMarks(async () => {
-  const answer = await ask('Отметки сотрутся', `Отмечено: ${markedWords()}. В отчёт это ещё не попало.`,
+  const answer = await ask('Отметки сотрутся', `Отмечено: ${markedWords()}. Если отчёт уже сохранён, можно продолжать.`,
     [
-      { id: '', title: 'Отмена' }, { id: 'go', title: 'Продолжить без отчёта' },
+      { id: '', title: 'Отмена' }, { id: 'go', title: 'Стереть и продолжить' },
       { id: 'report', title: 'Сначала отчёт', main: true },
     ]);
   if (answer === 'report') openReport();
   return answer === 'go';
 });
 
-// Отметки живут только в этой вкладке. Если они не попали в отчёт, перед закрытием браузер переспросит. С нашим
+// Отметки живут только в этой вкладке. Сохранили ли PDF, браузер не говорит, поэтому перед закрытием он
+// переспросит. С нашим
 // примером терять нечего
 window.addEventListener('beforeunload', event => {
-  if (app.marked.size && !app.saved && !app.example) event.preventDefault();
+  if (app.marked.size && !app.example) event.preventDefault();
 });
 
 // Файл можно бросить на любой экран

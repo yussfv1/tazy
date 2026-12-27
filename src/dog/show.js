@@ -4,6 +4,7 @@ import { MINUTE } from '../core/words.js';
 
 export const SPEED = 120;
 const BEFORE = 12 * MINUTE, AFTER = 4 * MINUTE;
+const PATIENCE = 20_000; // дольше этого пса не ждём: звук могли прервать, мс
 
 /**
  * Берём самую длинную цепочку, которая дошла до банкомата: на ней видно, зачем спешить. Нет такой, берём
@@ -28,14 +29,18 @@ export function pickShow({ rows, cases }) {
 export class ShowClock {
   paused = false;
   #next = 0;
+  #waited = 0;
 
   /** onRow(перевод), когда он пришёл; onTime(время, какая часть показа прошла); onEnd в конце. */
   constructor({ from, to, rows }, { onRow, onTime, onEnd }, speed = SPEED) {
     Object.assign(this, { from, to, rows, onRow, onTime, onEnd, speed, now: from });
   }
 
-  step(ms) {
+  /** talks: пёс рассказывает о тревоге вслух. Показ ждёт, пока он договорит, иначе следующая тревога его перебьёт. */
+  step(ms, talks = false) {
     if (this.paused || this.now >= this.to) return;
+    this.#waited = talks ? this.#waited + ms : 0;
+    if (talks && this.#waited < PATIENCE) return;
     // окно подвисло: показ не перескакивает вперёд
     this.now = Math.min(this.to, this.now + Math.min(250, ms) * this.speed);
     while (this.#next < this.rows.length && this.rows[this.#next].time <= this.now) this.onRow(this.rows[this.#next++]);

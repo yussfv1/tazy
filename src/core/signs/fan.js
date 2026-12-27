@@ -25,9 +25,9 @@ export default {
       eachWindow(strange, period, ['to'], (start, end, receivers) => {
         const batch = strange.slice(start, end), sum = total(batch);
         if (receivers < MANY || sum < least) return;
+        report.open('fan', batch);
         const text = `За ${took(batch[0].time, batch.at(-1).time)} счёт отправил ${money(sum)} `
           + `сразу ${people(distinct(batch, 'to'))}, и всем впервые`;
-        report.open('fan', batch);
         for (const row of batch) report.note(row, 'fan', weight, text);
         return end;
       });
@@ -40,6 +40,7 @@ export default {
  * обычной суммой не станет.
  */
 function strangeRows(out, book) {
+  let large = null; // считаем, только если понадобится
   const met = new Set(), old = []; // old: прежние суммы по возрастанию
   let passed = 0;
   return out.filter(row => {
@@ -50,11 +51,18 @@ function strangeRows(out, book) {
     if (met.has(row.to)) return false;
     met.add(row.to);
     if (old.length >= history) return row.amount >= old[old.length >> 1] * ratio;
-    // Своей обычной суммы ещё нет: берём заметную для всего файла. А если счёт вообще ничего не отправлял, молчим:
-    // так начинается зарплата у новой фирмы
-    return old.length > 0 && row.amount >= book.typicalLarge * noHistory && !likeOffice(row);
+    // Своей обычной суммы ещё нет: берём заметную для всего файла
+    if ((!old.length && !isSilent(row)) || likeOffice(row)) return false;
+    large ??= book.largeWithout(row.from);
+    return row.amount >= large * noHistory;
   });
 }
+
+/**
+ * Счёт раньше ничего не отправлял. Если он давний и вдруг платит с телефона, это странно, а с нового счёта так
+ * начинается зарплата у новой фирмы.
+ */
+const isSilent = ({ channel, age }) => channel === 'mobile' && age >= CALM.salary.age;
 
 /** Давний счёт днём платит с сайта: так делает небольшая фирма, а не человек, которого торопят по телефону. */
 function likeOffice({ channel, age, time }) {

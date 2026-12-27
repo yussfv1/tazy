@@ -29,7 +29,8 @@ export default {
           probe: () =>
             `${who} отправили на счёт ${paid[0].to} сначала мелочь, а потом крупную сумму, всего ${money(total(paid))}`,
           bills: () => `${who} отправили тем же получателям ровно те же суммы: ${bills(rows)}`,
-        }[way]?.() ?? `${who} сделали одни и те же платежи: ${steps(rows)}`;
+        }[way]?.()
+          ?? `${who} делали одни и те же платежи: ${steps(rows)}${wentAll(rows) ? '' : ', но кто-то прошёл не все шаги'}`;
         const own = new Set(paid), further = `Деньги пошли дальше с этого счёта, а собрали их так: ${lowerFirst(text)}`;
         const also = `С этого счёта в те же часы ушли деньги и после пробы: ${lowerFirst(text)}`;
         for (const row of rows)

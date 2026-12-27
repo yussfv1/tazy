@@ -3,13 +3,17 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { analyze } from '../src/core/analyze.js';
+import { moneyIn } from '../src/core/cases.js';
 import { readTransactions } from '../src/core/csv.js';
+import { total } from '../src/core/ledger.js';
+import { money } from '../src/core/words.js';
 import { aloud } from '../src/dog/speech.js';
+import { whichOf } from '../src/mind/about-which.js';
 import { unpack, wordsOf } from '../src/mind/net.js';
 import { digits } from '../src/mind/numbers.js';
 import { QUESTIONS, reply } from '../src/mind/reply.js';
 import { NET } from '../src/mind/weights.js';
-import { exam, printOf, readQuestions } from '../tools/teach.mjs';
+import { EXTRA, exam, printOf, readQuestions } from '../tools/teach.mjs';
 
 const result = analyze(readTransactions(readFileSync(new URL('../data/transactions.csv', import.meta.url), 'utf8')).rows);
 const can = { watch: true, above: true, hear: true, speak: true, install: false };
@@ -29,13 +33,18 @@ test('сеть понимает хотя бы 88 из 100 вопросов, ко
 });
 
 test('экзамен честный: ни одного вопроса из него нет в уроках', () => {
-  const key = text => wordsOf(text).join(' ');
   const open = text => {
     const found = text.match(/\{([^}]*)\}/);
     return found ? found[1].split('|').flatMap(one => open(text.replace(found[0], one))) : [text];
   };
-  const lessons = new Set(readQuestions('teach').flatMap(({ text }) => open(text)).map(key));
-  assert.deepEqual(readQuestions('exam').map(({ text }) => text).filter(text => lessons.has(key(text))), []);
+  // при обучении из фразы иногда пропадает слово или добавляется «ну» и «тазы», поэтому и такие вопросы не годятся
+  const lessons = new Set(readQuestions('teach').flatMap(({ text }) => open(text)).flatMap(text => {
+    const words = wordsOf(text);
+    return [words.join(' '), ...(words.length > 3 ? words.map((_, i) => words.filter((word, k) => k !== i).join(' ')) : [])];
+  }));
+  const bare = text => { const words = wordsOf(text); return [words, words.slice(1), words.slice(0, -1)].filter((list, i) => list.length && (!i || EXTRA.includes(words.at(i === 1 ? 0 : -1))))
+    .map(list => list.join(' ')); };
+  assert.deepEqual(readQuestions('exam').map(({ text }) => text).filter(text => bare(text).some(one => lessons.has(one))), []);
 });
 
 test('сеть обучена на нынешних фразах', () => {
@@ -147,4 +156,53 @@ test('когда суммы и номера спрятаны, вслух их т
   const text = aloud('Начните с дела «Ромб». Там ещё 846\u00A0900\u00A0₸. Позвоните владельцу ACC0217.', { hide: true });
   assert.doesNotMatch(text, /\d/);
   assert.match(text, /показал на экране/);
+});
+
+test('слова из условия: посредники, новые счета, средний риск и смурфинг', () => {
+  const ask = question => reply(question, WORLD), all = [...result.accounts.values()];
+  for (const question of [
+    'покажи транзитные счета', 'кто посредники в этом файле', 'кто дропы', 'кто главный посредник', 'сколько посредников', 'транзитные счета',
+  ]) {
+    const { topic, items } = ask(question);
+    assert.equal(topic, 'between', question);
+    assert.ok(items.length > 0 && items.every(({ id }) => result.accounts.get(id).role === 'посредник'), question);
+  }
+  const young = all.filter(({ age }) => age !== null && age < 30);
+  assert.ok(young.length > 0);
+  for (const question of ['какие счета новые', 'покажи новые счета', 'кто недавно открыл счёт']) {
+    assert.equal(ask(question).topic, 'fresh', question);
+    assert.deepEqual(ask(question).items.map(({ id }) => id).sort(), young.map(({ id }) => id).sort());
+  }
+  for (const question of ['средний риск', 'у кого средний риск', 'какие переводы со средним риском']) {
+    assert.equal(ask(question).topic, 'middle', question);
+    assert.ok(ask(question).items.every(({ score }) => score >= 40 && score < 70), question);
+  }
+  assert.match(said('что такое смурфинг'), /^Дробление: .+смурфингом/);
+  assert.equal(ask('найди смурфинг').topic, 'kinds');
+});
+
+test('те же слова, но спросили о другом', () => {
+  const asks = {
+    'кто такой дроп': 'mule', 'меня сделали дропом': 'mule', 'зачем нужны посредники': 'scheme', 'что такое транзитный счёт': 'scheme',
+    'найди общих посредников': 'groups', 'что значит средний риск': 'risk', 'какая средняя сумма перевода': 'count',
+    'есть новые переводы': 'today', 'у счёта 162 средний риск': 'about', 'пришли деньги на новый счёт что делать': 'stranger',
+  };
+  for (const [question, topic] of Object.entries(asks)) assert.equal(reply(question, WORLD).topic, topic, question);
+  // правила узнают вопрос по словам, поэтому смотрим, не отбирают ли они чужие вопросы у нейросети
+  const own = { between: 'top' }; // раньше «кто посредники» считалось вопросом «кто самый опасный»
+  const stolen = [...readQuestions('exam'), ...readQuestions('teach')].filter(({ text }) => !text.includes('{'))
+    .filter(({ topic, text }) => { const kind = whichOf(text); return kind && own[kind] !== topic; });
+  assert.deepEqual(stolen, []);
+});
+
+test('одни и те же деньги считаем один раз, а не на каждом шаге цепочки', () => {
+  const chain = result.cases.find(({ kind, amount }) => kind === 'chain' && amount === 476_000);
+  assert.ok(total(chain.rows) > 2_000_000);
+  assert.equal(moneyIn(chain.rows), 476_000);
+  assert.equal(moneyIn(chain.rows.slice(0, 1)), chain.rows[0].amount);
+  const plainRow = result.rows.find(row => !row.cases.length);
+  assert.equal(moneyIn([plainRow]), plainRow.amount, 'перевод без дела считаем сам по себе');
+  const bad = result.rows.filter(row => row.risk.score >= 70);
+  assert.ok(said('покажи опасные переводы').includes(plain(money(moneyIn(bad)))));
+  assert.ok(moneyIn(bad) <= total(result.cases));
 });

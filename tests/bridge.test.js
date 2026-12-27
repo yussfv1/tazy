@@ -1,17 +1,22 @@
 // Мостик сторожа: таблицу видит только окно, которое он открыл сам, а пёс на столе не показывает спрятанного.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { request } from 'node:http';
 import test from 'node:test';
 import { readTransactions } from '../src/core/csv.js';
 import { Duty } from '../src/dog/duty.js';
 import { startBridge } from '../tools/guard/bridge.mjs';
 import { art, barkOf, lineOf, sayOf } from '../tools/guard/desk.mjs';
+import { mp3Of, tape } from '../tools/guard/voice.mjs';
 
 const { rows } = readTransactions(readFileSync(new URL('../data/transactions.csv', import.meta.url), 'utf8'));
 const strip = row => ({
   id: row.id, time: row.time, from: row.from, to: row.to, amount: row.amount, channel: row.channel, city: row.city, age: row.age,
 });
+
+/** Все тревоги учебного файла, будто переводы приходили по одному. Считаем один раз: это небыстро. */
+let once = null;
+const alarmsOf = () => { const duty = new Duty(); return once ??= rows.flatMap(row => duty.add([row])); };
 
 /** Мостик на свободном порту. heard: что услышал сторож. */
 async function build() {
@@ -70,13 +75,25 @@ test('сторож просит открытое приложение показ
 });
 
 test('облачко на столе прячет суммы и номера, если человек так решил', () => {
-  const duty = new Duty(), alarms = rows.flatMap(row => duty.add([row]));
+  const alarms = alarmsOf();
   for (const alarm of alarms) {
     const { title, text, aloud } = barkOf(alarm, { hide: true });
     assert.doesNotMatch(`${title} ${text} ${aloud}`, /ACC\d|₸|undefined/);
     assert.ok(barkOf(alarm).title.length < 120);
   }
   assert.match(barkOf(alarms.find(({ row }) => row.id === 'T000743')).title, /ACC0158 отправил/);
+});
+
+test('пёс на столе лает своим голосом, и записей с суммами после него не остаётся', () => {
+  for (const alarm of alarmsOf()) {
+    const { aloud, ids } = barkOf(alarm), sound = mp3Of(aloud, ids);
+    assert.ok(sound.length % 96 === 0 && sound.length > 96 * 60, `слишком коротко: ${aloud}`);
+    for (let i = 0; i < sound.length; i += 96) if (sound[i] !== 0xFF) assert.fail(`кадр ${i / 96} сбился: ${aloud}`);
+  }
+  const path = tape()('Привет! Я Тазы.');
+  assert.equal(existsSync(path), true);
+  tape();
+  assert.equal(existsSync(path), false, 'сторожа закрыли на полуслове, и запись сотрёт следующий запуск');
 });
 
 test('слова для пса на столе короткие и доходят до Windows любыми буквами', () => {

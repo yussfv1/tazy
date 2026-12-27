@@ -15,10 +15,10 @@ const openers = [], opened = () => { dropFresh(); for (const callback of openers
 export const onOpen = callback => { openers.push(callback); };
 
 let permit = async () => true;
-/** callback решает, можно ли стереть отметки, которые ещё не попали в отчёт. */
+/** callback решает, можно ли стереть отметки. */
 export const onLosingMarks = callback => { permit = callback; };
 /** Отметки живут, пока открыт этот файл. Перед другим файлом спрашиваем, а с примером терять нечего. */
-export const mayReplace = async () => !app.marked.size || app.saved || app.example || permit();
+export const mayReplace = async () => !app.marked.size || app.example || permit();
 
 /** tab: на каком экране остаться после открытия. */
 export async function openFile(file, handle = null, tab = 'cases') {

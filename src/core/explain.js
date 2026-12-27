@@ -11,23 +11,23 @@ const HACKED = new Set(['burst', 'card']); // картой или телефон
 
 /**
  * @returns {{ who: string, facts: [{ text, rows }], calm: [{ text, rows }], unknown: string, questions: string[] }}
- * rows: операции, на которых держится факт, name: как называть счета, если не по номеру
+ * rows: операции, на которых держится факт, name: как называть счета, если не по номеру, about: дело, с которого начать вопросы
  */
-export function explainAccount(account, name = id => id) {
+export function explainAccount(account, name = id => id, about = null) {
   const { risk, role } = account, facts = account.notes.slice(0, MAX_FACTS).map(note => fact(account.id, note, name));
   return {
     who: `Счёт ${name(account.id)}: ${role}. Риск ${risk.score} из 100, ${risk.level.name}.${account.victim ? ' Этот человек мог сам пострадать.' : ''}`,
     facts: facts.length ? facts : [quietFact(account)],
     calm: calmFacts(account),
     unknown: facts.length ? 'По переводам не видно, знал ли владелец, откуда эти деньги и куда они идут дальше.' : '',
-    questions: questionsFor(account),
+    questions: questionsFor(account, about),
   };
 }
 
 /** О чём спросить владельца. Если счёт могли взломать, начинаем с этого: тогда и остальное сделал не он. */
-function questionsFor({ id, shop, notes }) {
+function questionsFor({ id, shop, notes }, about) {
   if (shop || !notes.length) return [];
-  const main = notes.find(({ role }) => HACKED.has(role)) ?? notes[0];
+  const main = notes.find(({ item }) => item === about) ?? notes.find(({ role }) => HACKED.has(role)) ?? notes[0];
   const next = notes.find(note => note.role !== main.role);
   const ask = ({ role, item }) => {
     const rows = ownRows(id, item);
@@ -110,7 +110,7 @@ const amountOf = rows => (
 const SENT = ({ sent }) => [`Кому и за что вы отправили ${amountOf(sent)}?`, ...FROM_WHOM];
 const RECEIVED = own => (own.came.length ? [
   `Вам пришло ${amountOf(own.came)}. От кого и за что?`,
-  ...(own.sent.length ? ['Почему деньги сразу ушли дальше и кому?'] : []),
+  ...(own.sent.some(row => row.time >= own.came[0].time) ? ['Почему деньги сразу ушли дальше и кому?'] : []),
   FROM_WHOM[1],
 ] : SENT(own));
 const OWN_HANDS = row => [`Это вы отправили ${money(row.amount)} ${when(row)}?`];
@@ -156,7 +156,10 @@ const QUESTIONS = {
   payer: PAID,
   lured: PAID,
   tested: ({ sent }) => [
-    `Это вы заплатили ${sum(sent)} ${when(sent[0])}?`, 'Карта сейчас у вас?',
+    sent.length > 1
+      ? `Это вы ${times(sent.length)} заплатили ${days(sent[0].time, sent.at(-1).time)}, вместе ${sum(sent)}?`
+      : `Это вы заплатили ${sum(sent)} ${when(sent[0])}?`,
+    'Карта сейчас у вас?',
     'Говорили ли вы кому-нибудь номер карты или код из СМС?',
   ],
   doubled: ({ sent }) => [
@@ -167,6 +170,7 @@ const QUESTIONS = {
     'Сходятся ли эти суммы с вашими чеками?',
   ],
   double: RECEIVED,
+  swap: RECEIVED,
   desk: DESK,
   pot: DESK,
   client: own => (own.sent.length ? SENT : RECEIVED)(own),
@@ -191,7 +195,9 @@ const QUESTIONS = {
     `Кому и за что вы отправили ${sum(sent)}?`, 'Знаете ли вы людей, которые платили туда же в это же время?',
     ...FROM_WHOM,
   ],
-  splitter: ({ sent }) => [`Почему ${sum(sent)} отправили частями, а не одним переводом?`, FROM_WHOM[0]],
+  splitter: own => (own.sent.length > 1
+    ? [`Почему ${sum(own.sent)} отправили частями, а не одним переводом?`, FROM_WHOM[0]]
+    : SENT(own)),
   target: RECEIVED,
   burst: ({ sent }) => [
     `Ночью ${day(sent[0].time)} с вашего счёта ушло ${sum(sent)}. Это были вы?`, 'Карта и телефон сейчас у вас?',

@@ -5,15 +5,17 @@ import { printOf } from '../../src/core/ledger.js';
 import { readTransactions } from '../../src/core/csv.js';
 import { decodeFile } from '../../src/core/table.js';
 import { isUnnamed, keepIds, printsOf } from '../../src/core/unnamed.js';
+import { plural } from '../../src/core/words.js';
 
 const MANY = 200; // больше таблиц в одной папке не читаем
 
 export function placeOf(path) {
-  const files = new Map(); // файл → { mark, rows, absent }: заново читаем только то, что изменилось
+  const files = new Map(); // файл → { mark, rows, absent, lost }: заново читаем только то, что изменилось
+  const names = new Map(); // перевод → номер, под которым его знает пёс. Прежние номера не меняем: он уже о них писал
   return {
     name: basename(path),
 
-    /** null, если всё по-прежнему. Иначе { rows: все переводы, absent: каких колонок нет нигде, problems: что не прочиталось и почему }. */
+    /** null, если всё по-прежнему. Иначе { rows: все переводы, absent: каких колонок нет нигде, lost: сколько строк с ошибкой, problems: что не прочиталось и почему }. */
     async look() {
       const folder = (await stat(path)).isDirectory(), list = folder ? await tables(path) : [path], problems = [];
       let moved = false;
@@ -21,30 +23,43 @@ export function placeOf(path) {
       for (const file of list) {
         const { size, mtimeMs } = await stat(file), mark = `${size} ${mtimeMs}`, old = files.get(file);
         if (old?.mark === mark) continue;
-        const { rows, error, absent } = readTransactions(decodeFile(await readFile(file)));
+        const { rows, error, absent, problems: broken, problemCount } = readTransactions(decodeFile(await readFile(file)));
         // файл как раз сохраняют: пока верим тому, что было
-        files.set(file, error ? { rows: [], absent: [], ...old, mark } : {
-          mark, absent, rows: isUnnamed(absent) && old ? keepIds(rows, old.rows) : rows,
+        files.set(file, error ? { rows: [], absent: [], lost: 0, ...old, mark } : {
+          mark, absent, lost: problemCount, rows: isUnnamed(absent) && old ? keepIds(rows, old.rows) : rows,
         });
         if (error) problems.push({ name: basename(file), error });
+        else if (problemCount) problems.push({ name: basename(file), error: aboutBroken(broken[0], problemCount) });
         moved = true;
       }
       if (!moved) return null;
       const lists = [...files.values()],
         absent = lists.map(one => one.absent).reduce((all, one) => all.filter(key => one.includes(key)), lists[0]?.absent ?? []);
-      return { rows: folder ? together(files) : lists[0].rows, absent, problems };
+      return { rows: folder ? together(files, names) : lists[0].rows, absent, problems, lost: lists.reduce((sum, one) => sum + one.lost, 0) };
     },
   };
 }
 
 const tables = async folder => (await readdir(folder)).filter(name => /\.csv$/i.test(name)).sort().slice(0, MANY).map(name => join(folder, name));
 
-/** Один и тот же перевод бывает сразу в двух выписках, считаем его один раз. Нет своих номеров: добавляем к строке имя таблицы. */
-function together(files) {
+/** Строку с ошибкой пёс не проверил, и человек должен об этом узнать. */
+const aboutBroken = ({ line, text }, count) => `${plural(count, 'строку', 'строки', 'строк')} не прочитал. Строка ${line}: ${text}.`;
+
+/**
+ * Один и тот же перевод бывает сразу в двух выписках, считаем его один раз. Нет своих номеров или такой номер уже
+ * есть у другого перевода: добавляем имя файла. names: перевод → номер, который пёс дал ему раньше.
+ */
+function together(files, names) {
   const all = new Map();
   for (const [file, { rows, absent }] of files) {
     const named = !isUnnamed(absent), prints = named ? rows.map(printOf) : printsOf(rows), name = basename(file).replace(/\.csv$/i, '');
-    rows.forEach((row, i) => { if (!all.has(prints[i])) all.set(prints[i], named ? row : { ...row, id: `${name} ${row.id}` }); });
+    rows.forEach((row, i) => { if (!all.has(prints[i])) all.set(prints[i], { row, named, name }); });
   }
-  return [...all.values()].sort((a, b) => a.time - b.time);
+  for (const print of names.keys()) if (!all.has(print)) names.delete(print);
+  const taken = new Set(names.values());
+  return [...all].map(([print, { row, named, name }]) => {
+    if (!names.has(print)) names.set(print, named && !taken.has(row.id) ? row.id : `${name} ${row.id}`);
+    taken.add(names.get(print));
+    return { ...row, id: names.get(print) };
+  }).sort((a, b) => a.time - b.time);
 }

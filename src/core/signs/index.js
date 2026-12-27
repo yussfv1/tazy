@@ -7,6 +7,7 @@ import copy from './copy.js';
 import pyramid from './pyramid.js';
 import double from './double.js';
 import exchange from './exchange.js';
+import swap from './swap.js';
 import path from './path.js';
 import route from './route.js';
 import chain from './chain.js';
@@ -19,8 +20,8 @@ import amount from './amount.js';
 import small from './small.js';
 
 export const SIGNS = [
-  ring, bait, pyramid, copy, double, exchange, pack, path, route, chain, collector, night, split, fan, teleport,
-  amount, small,
+  ring, bait, pyramid, copy, double, exchange, swap, pack, path, route, chain, collector, night, split, fan,
+  teleport, amount, small,
 ];
 
 /** Всё, что умеют находить признаки: название, вес, описание и наш ли это признак. */

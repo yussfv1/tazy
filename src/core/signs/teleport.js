@@ -52,7 +52,7 @@ export default {
           ? `Через ${gap} с этого же счёта заплатили в городе ${other}`
           : `За ${gap} до этого с этого же счёта платили в городе ${other}`);
         for (const row of away) {
-          const [from, to] = home === before ? [home, row] : [row, home];
+          const [from, to] = row.time < home.time ? [row, home] : [home, row];
           const road = `${from.city} → ${to.city}: ${number(distance(from.city, to.city))} км за ${took(from.time, to.time)}`;
           report.note(row, 'teleport', weight, `${road}, так быстро не доехать`);
           if (away.length > 1 && total(away) >= seriesTotal)

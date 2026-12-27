@@ -22,7 +22,7 @@ export function startShow() {
     },
     onEnd: () => desk.dog.strip.set({ button: 'ещё раз' }),
   });
-  desk.dog.onFrame = step => place.clock.step(step);
+  desk.dog.onFrame = step => place.clock.step(step, desk.helper.talks());
   desk.dog.strip.set({ time: clock(show.from), part: 0, button: 'пауза' });
   post.showing = true;
   desk.dog.home();

@@ -5,7 +5,6 @@ import { app } from './state.js';
 export const isMarked = (type, id) => app.marked.has(`${type}:${id}`);
 
 export function setMark(type, id, on) {
-  app.saved = false;
   if (on) app.marked.add(`${type}:${id}`); else app.marked.delete(`${type}:${id}`);
 }
 

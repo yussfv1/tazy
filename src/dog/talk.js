@@ -17,7 +17,8 @@ const SHORT = {
     `, а ${people(distinct(rows.filter(row => row.from === payer), 'to'))} получили деньги обратно`,
     { wide: ' с другого счёта. Похоже на подпольное казино' }, '.',
   ] : hub ? [
-    { strong: `${people(rows.length / 2)} вернули ${money(amount)}` }, `, и каждый оставил себе ${percent(fee)}.`,
+    { strong: `${people(rows.length / 2)} вернули ${money(total(rows.filter(row => row.to === hub)))}` },
+    `, и каждый оставил себе ${percent(fee)}.`,
   ] : [
     { strong: `${money(amount)} прошли по кругу` },
     `, и через ${span(rows)} ${share(rows.at(-1).amount, rows[0].amount)} вернулось`, { wide: ' на тот же счёт' }, '.',
@@ -59,6 +60,10 @@ const SHORT = {
     { strong: `${money(amount)} заплатили второй раз` },
     ', и всё на один счёт', { wide: '. Те же суммы перед этим уже ушли другим' }, '.',
   ],
+  swap: ({ amount, rows, hub }) => [
+    { strong: `${people(distinct(rows.filter(row => row.to === hub), 'from'))} сменили получателя` },
+    `, и ${money(amount)} пришли на один счёт`, { wide: '. Похоже, им прислали чужие реквизиты' }, '.',
+  ],
   exchange: ({ amount, paid, fee }) => [
     { strong: 'Одному счёту платят, а другой отдаёт столько же' }, ` без ${percent(fee)}, и так ${times(paid.length)}`,
     { wide: `, вместе ${money(amount)}. Похоже на обменник` }, '.',
@@ -96,9 +101,10 @@ const MANY = {
   pieces: ({ amount, rows }) => [
     { strong: `${money(amount)} ушли по частям` }, `: ${transfers(rows.length)} одному человеку за ${span(rows)}.`,
   ],
-  rush: ({ amount, rows }) => [
+  rush: ({ amount, rows, rush }) => [
     { strong: `${money(amount)} ушли подряд` },
-    `: ${transfers(rows.length)} за ${span(rows)}`, { wide: ', и каждый намного больше обычного' }, '.',
+    `: ${transfers(rows.length)} за ${span(rows)}`, { wide: `, и ${rush ? 'каждый' : 'это'} намного больше обычного` },
+    '.',
   ],
 };
 
@@ -111,7 +117,7 @@ export function alarmText({ item, row, trail, next, late }) {
 }
 
 function aboutAlarm(item, trail, next) {
-  const say = SHORT[item.kind] ?? (item.pieces ? MANY.pieces : item.rush && MANY.rush);
+  const say = SHORT[item.kind] ?? (item.pieces ? MANY.pieces : (item.rush || item.series) && MANY.rush);
   if (say) return say(item);
   const first = trail[0], last = trail.at(-1), passed = trail.length - 1;
   if (!passed) {
@@ -155,7 +161,8 @@ export function eyesText({ file, watching, looking }) {
   return `видит ${list.length === 1 ? `только ${list[0]}` : `${list.slice(0, -1).join(', ')} и ${list.at(-1)}`}`;
 }
 
-const PRIVATE = /\d[\d\u00A0]*\u00A0₸|[\p{L}\d][\p{L}\d_-]*/gu;
+// в черновике письма пробелы обычные, а в ответах неразрывные
+const PRIVATE = /\d(?:[\d\u00A0]| (?=\d{3}(?!\d)))*[\u00A0 ]₸|[\p{L}\d][\p{L}\d_-]*/gu;
 const MAX_PIECES = 20; // из скольких слов бывает номер: «KZ75 125K ZT10 0000 0162», а в IBAN всего 20 знаков
 // разбор файла → номера целиком и кусочки тех, что состоят из нескольких слов
 const known = new WeakMap();
@@ -183,13 +190,23 @@ export function splitSecrets(text, isId) {
   let done = 0;
   for (let i = 0; i < words.length; i++) {
     const { found, index } = words[i];
-    let last = Math.min(words.length, i + MAX_PIECES) - 1;
-    while (last >= i && !isId(text.slice(index, words[last].end))) last--;
-    if (last < i && !found.endsWith('₸')) continue;
+    let last = Math.min(words.length, i + MAX_PIECES) - 1, whole = null;
+    while (last >= i && !(whole = withEdges(text, index, words[last].end).find(edge => isId(text.slice(...edge)))))
+      last--;
+    if (!whole && !found.endsWith('₸')) continue;
     last = Math.max(last, i);
-    parts.push({ text: text.slice(done, index) }, { text: text.slice(index, words[last].end), secret: true });
-    done = words[last].end;
+    const [from, until] = whole ?? [index, words[last].end];
+    parts.push({ text: text.slice(done, from) }, { text: text.slice(from, until), secret: true });
+    done = until;
     i = last;
   }
   return [...parts, { text: text.slice(done) }].filter(part => part.text);
+}
+
+/** Кусок текста сам по себе и вместе со скобками по краям: номер бывает и таким, «KZ 12 (78)». */
+function withEdges(text, from, until) {
+  const mark = at => /[^\p{L}\d\s]/u.test(text[at] ?? ' '), before = mark(from - 1), after = mark(until);
+  return [
+    before && after && [from - 1, until + 1], after && [from, until + 1], before && [from - 1, until], [from, until],
+  ].filter(Boolean);
 }

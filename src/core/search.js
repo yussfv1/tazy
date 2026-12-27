@@ -3,7 +3,9 @@
 import { channelName, dayAndClock, money } from './words.js';
 
 // Буквы, которые в русском и в латинице выглядят одинаково. Номер счёта часто набирают, забыв сменить раскладку.
-const TWINS = { а: 'a', в: 'b', с: 'c', е: 'e', ё: 'e', н: 'h', к: 'k', м: 'm', о: 'o', р: 'p', т: 't', х: 'x', у: 'y', і: 'i' };
+const TWINS = {
+  а: 'a', в: 'b', с: 'c', е: 'e', ё: 'e', н: 'h', к: 'k', м: 'm', о: 'o', р: 'p', т: 't', х: 'x', у: 'y', і: 'i',
+};
 const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 
 const DAY_MONTH = new RegExp(`(\\d{1,2}) (${MONTHS.join('|')})[а-я]*`, 'g');
@@ -37,7 +39,9 @@ export function search(list, query, partsOf) {
 }
 
 /** По этим словам ищем перевод и в таблице, и в списке рисков. */
-export const rowParts = row => [row.id, row.from, row.to, row.city, channelName(row.channel), money(row.amount), dayAndClock(row.time)];
+export const rowParts = row => [
+  row.id, row.from, row.to, row.city, channelName(row.channel), money(row.amount), dayAndClock(row.time),
+];
 
 /** Номер счёта из файла по тому, что набрал человек. null, если такого нет. */
 export function findAccount(accounts, text) {

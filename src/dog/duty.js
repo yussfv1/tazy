@@ -15,7 +15,10 @@ export class Duty {
     this.known = new Set(past.map(printOf));
   }
 
-  /** Файл прочитали заново, rows это он весь. Что из него убрали или исправили, забываем, а новое обнюхиваем как обычно. */
+  /**
+   * Файл прочитали заново, rows это он весь. Что из него убрали или исправили, забываем, а новое обнюхиваем
+   * как обычно.
+   */
   reread(rows) {
     const now = new Set(rows.map(printOf)), stays = row => now.has(printOf(row));
     this.rows = this.rows.filter(stays);
@@ -25,7 +28,8 @@ export class Duty {
 
   /**
    * Пришли новые переводы. Возвращает, на что лаять, самое опасное первым:
-   * [{ item: дело, row: новый перевод, trail: след до этого места, next: когда ждать следующий шаг, accounts: счета, какими пёс их знает сейчас }]
+   * [{ item: дело, row: новый перевод, trail: след до этого места, next: когда ждать следующий шаг, accounts:
+   * счета, какими пёс их знает сейчас }]
    */
   add(rows) {
     const fresh = rows.filter(row => !this.known.has(printOf(row))).map(copy);
@@ -35,17 +39,20 @@ export class Duty {
     this.rows = [...this.rows, ...fresh].sort((a, b) => a.time - b.time).slice(-MEMORY);
 
     const { cases, accounts } = analyze(this.rows);
-    const waits = cases.filter(item => item.kind === 'chain' && !item.rows.some(row => isNew.has(row.id))).map(item => usualWait(item.rows));
+    const waits = cases.filter(item =>
+      item.kind === 'chain' && !item.rows.some(row => isNew.has(row.id))).map(item => usualWait(item.rows));
     const spare = waits.length ? waits.reduce((sum, wait) => sum + wait) / waits.length : null;
 
     return cases
-      .filter(item => item.score >= this.threshold && item.rows.some(row => isNew.has(row.id)) && !mayBePayday(item, accounts))
+      .filter(item =>
+        item.score >= this.threshold && item.rows.some(row => isNew.has(row.id)) && !mayBePayday(item, accounts))
       .map(item => {
         const row = item.rows.filter(({ id }) => isNew.has(id)).at(-1);
         const trail = MOVING.has(item.kind) ? trailTo(row, this.rows) : item.rows;
         return { item, row, trail, next: MOVING.has(item.kind) ? nextStep(trail, spare) : null, accounts };
       })
-      .filter(({ item, trail }) => ![...item.rows, ...trail].some(row => this.trusted.has(row.from))); // путь начали свои, значит и дальше идут их деньги
+      // путь начали свои, значит и дальше идут их деньги
+      .filter(({ item, trail }) => ![...item.rows, ...trail].some(row => this.trusted.has(row.from)));
   }
 
   trust(ids) { for (const id of ids) this.trusted.add(id); }
@@ -55,7 +62,8 @@ export class Duty {
 const MOVING = new Set(['chain', 'amount', 'mixed']); // схемы, где деньги идут дальше и за ними можно успеть
 
 /**
- * Давний счёт днём отправил с сайта крупную сумму, а сравнить её не с чем. Чаще всего так начинается зарплата, поэтому пёс ждёт следующих переводов.
+ * Давний счёт днём отправил с сайта крупную сумму, а сравнить её не с чем. Чаще всего так начинается зарплата,
+ * поэтому пёс ждёт следующих переводов.
  * В списке дел такой перевод всё равно будет, а если деньги пойдут дальше, пёс залает на цепочку.
  */
 function mayBePayday({ kind, rows: [row] }, accounts) {
@@ -65,4 +73,6 @@ function mayBePayday({ kind, rows: [row] }, accounts) {
 }
 
 /** Оценки пишутся прямо в перевод, поэтому работаем с копиями: на экранах приложения ничего не поменяется. */
-const copy = ({ id, time, from, to, amount, channel, city, age }) => ({ id, time, from, to, amount, channel, city, age });
+const copy = ({ id, time, from, to, amount, channel, city, age }) => ({
+  id, time, from, to, amount, channel, city, age,
+});

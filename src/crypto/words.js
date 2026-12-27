@@ -1,4 +1,5 @@
-// Что сказать про кошелёк: история, совет и строки для карточек. Везде «похоже», потому что это только совпадение суммы и времени.
+// Что сказать про кошелёк: история, совет и строки для карточек. Везде «похоже», потому что это только совпадение
+// суммы и времени.
 import { distinct, total } from '../core/ledger.js';
 import { DAY, after, day, money, period, plural, times, transfers } from '../core/words.js';
 import { daysIn } from './match.js';
@@ -7,7 +8,11 @@ const countWallets = count => plural(count, 'кошелёк', 'кошелька'
 
 export function aboutWallet({ id, links, cases, amount, tries, lucky }) {
   const [{ coin, row, delay }] = links, one = links.length === 1;
-  const check = cases.length > 1 ? 'Проверьте эти дела вместе' : one ? 'Совпадение только одно, поэтому перепроверьте его' : 'Проверьте это дело';
+  const check = cases.length > 1
+    ? 'Проверьте эти дела вместе'
+    : one
+    ? 'Совпадение только одно, поэтому перепроверьте его'
+    : 'Проверьте это дело';
   const same = one
     ? `После банковского перевода на ${money(row.amount)} сюда ${after(delay)} пришло почти столько же: ${money(coin.amount)}.`
     : `Сюда ${times(links.length)} приходило почти столько же, сколько незадолго до этого ушло из банка. Всего ${money(amount)}.`;
@@ -25,12 +30,14 @@ export function aboutWallet({ id, links, cases, amount, tries, lucky }) {
 
 /**
  * Продолжение следа для карточки и отчёта: текст до номера кошелька и после него.
- * stays: тенге ещё на счёте. Одно другому не мешает: криптовалюту продаёт другой человек, он берёт тенге себе, а монеты отправляет.
+ * stays: тенге ещё на счёте. Одно другому не мешает: криптовалюту продаёт другой человек, он берёт тенге себе, а
+ * монеты отправляет.
  */
 export function trace(links, { bought = 'эти деньги', stays = false } = {}) {
   const [{ coin, delay }] = links;
   const start = stays ? 'Но криптовалюту за них, похоже, уже отдали: ' : `Похоже, на ${bought} купили криптовалюту: `;
-  if (links.length === 1) return [`${start}${after(delay)} на кошелёк `, ` пришло почти столько же, ${money(coin.amount)}.`];
+  if (links.length === 1)
+    return [`${start}${after(delay)} на кошелёк `, ` пришло почти столько же, ${money(coin.amount)}.`];
   const sum = money(total(links.map(link => link.coin)));
   return [`${start}на кошелёк `, ` пришло ${transfers(links.length)}, вместе ${sum}.`];
 }

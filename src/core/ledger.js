@@ -39,7 +39,8 @@ function scaleOf(sorted) {
   if (sorted.length < NOSE.scale.enough) return 1;
   const ratio = sorted[sorted.length >> 1] / NOSE.scale.usual, power = 10 ** Math.floor(Math.log10(ratio));
   const away = step => Math.abs(Math.log(ratio / step));
-  return Math.min(1, [1, 2, 5, 10].map(step => step * power).reduce((best, step) => (away(step) < away(best) ? step : best)));
+  return Math.min(1,
+    [1, 2, 5, 10].map(step => step * power).reduce((best, step) => (away(step) < away(best) ? step : best)));
 }
 
 /** Магазин сам не отправляет, а платят ему много разных людей в разные дни. */
@@ -72,7 +73,8 @@ export function usualAmount(account, row) {
 
 /**
  * Строки списка со временем в промежутке (after, until]. Список уже отсортирован по времени.
- * Чтобы взять и саму минуту after, передают after - 1: время в файле бывает без секунд, и что было раньше, оно не говорит.
+ * Чтобы взять и саму минуту after, передают after - 1: время в файле бывает без секунд, и что было раньше, оно
+ * не говорит.
  */
 export const between = (list, after, until) => list.slice(...range(list, after, until));
 
@@ -93,7 +95,8 @@ export function lowerBound(list, target, key) {
 
 /**
  * Двигаем по списку окно длиной period и для каждой операции смотрим, что было сразу после неё.
- * visit(start, end, ...counts): в окне строки с номерами от start до end, counts это сколько в нём разных значений у каждого из keys.
+ * visit(start, end, ...counts): в окне строки с номерами от start до end, counts это сколько в нём разных значений
+ * у каждого из keys.
  * Если visit вернул номер, окно сразу переезжает туда. Список проходим один раз, поэтому большой файл не тормозит.
  */
 export function eachWindow(list, period, keys, visit) {
@@ -139,8 +142,12 @@ export function countBy(list, key) {
   return counts;
 }
 
-/** По этой строчке узнаём тот же самый перевод. Одного номера мало: в новом файле с него могли начать другой день, а сумму исправить. */
-export const printOf = ({ id, time, from, to, amount, channel, city, age }) => [id, time, from, to, amount, channel, city, age].join('|');
+/**
+ * По этой строчке узнаём тот же самый перевод. Одного номера мало: в новом файле с него могли начать другой день,
+ * а сумму исправить.
+ */
+export const printOf = ({ id, time, from, to, amount, channel, city, age }) =>
+  [id, time, from, to, amount, channel, city, age].join('|');
 
 /** Быстрая сумма любого куска списка: sums(list)(from, to). */
 export function sums(list) {

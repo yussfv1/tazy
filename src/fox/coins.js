@@ -10,7 +10,10 @@ import { randomFrom } from './town.js';
  */
 export function coinsFor(rows, truth, seed) {
   const { whole, between, chance, pick, spread } = randomFrom(seed);
-  const coins = [], answers = new Map(), first = rows[0].time, days = Math.max(1, Math.floor((rows.at(-1).time - first) / DAY));
+  const coins = [];
+  const answers = new Map();
+  const first = rows[0].time;
+  const days = Math.max(1, Math.floor((rows.at(-1).time - first) / DAY));
   let last = 0;
   const wallet = () => `W${String(++last).padStart(4, '0')}`;
   const put = (id, time, amount, from) => {
@@ -25,7 +28,8 @@ export function coinsFor(rows, truth, seed) {
 
   // Мошенники: у шайки от одного до трёх кошельков, туда уходит то, что осталось в конце схемы.
   // Картой платят в магазине, оттуда деньги на кошелёк не уходят
-  const hot = rows.filter(row => truth.has(row.id) && row.channel !== 'card'), senders = new Set(hot.map(row => row.from));
+  const hot = rows.filter(row => truth.has(row.id) && row.channel !== 'card');
+  const senders = new Set(hot.map(row => row.from));
   const purses = Array.from({ length: whole(1, 3) }, wallet);
   for (const row of hot) if (!senders.has(row.to) && chance(0.6)) follow(pick(purses), row);
 
@@ -37,7 +41,8 @@ export function coinsFor(rows, truth, seed) {
   }
   for (let i = whole(10, 40); i > 0; i--) {
     const own = wallet();
-    for (let n = whole(1, 9); n > 0; n--) put(own, first + whole(0, days - 1) * DAY + between(0, 24) * HOUR, spread(40_000, 1.1));
+    for (let n = whole(1, 9); n > 0; n--)
+      put(own, first + whole(0, days - 1) * DAY + between(0, 24) * HOUR, spread(40_000, 1.1));
   }
   return { coins: coins.sort((a, b) => a.time - b.time), answers };
 }
@@ -56,4 +61,6 @@ export function checkCoins({ seed, town, result }) {
 }
 
 /** Сложить проверки многих городов. */
-export const addCoins = list => Object.fromEntries(['real', 'said', 'right'].map(key => [key, list.reduce((sum, item) => sum + item[key], 0)]));
+export const addCoins = list => Object.fromEntries(['real', 'said', 'right'].map(key => [
+  key, list.reduce((sum, item) => sum + item[key], 0),
+]));

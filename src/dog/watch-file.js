@@ -9,7 +9,9 @@ export const canWatch = () => 'showOpenFilePicker' in window;
 /** Человек выбирает файл. null, если передумал. */
 export async function pickFile() {
   try {
-    const [handle] = await window.showOpenFilePicker({ types: [{ description: 'Таблица с переводами', accept: { 'text/csv': ['.csv'] } }] });
+    const [handle] = await window.showOpenFilePicker({
+      types: [{ description: 'Таблица с переводами', accept: { 'text/csv': ['.csv'] } }],
+    });
     return handle;
   } catch (problem) {
     if (problem.name === 'AbortError') return null;
@@ -33,7 +35,9 @@ export function watchFile(handle, { onRows, onTrouble, clock = window }) {
       }
     } catch (problem) {
       const gone = problem.name === 'NotFoundError';
-      if (!over) onTrouble(gone ? 'Файл пропал: его удалили или переименовали.' : 'Файл сейчас не открывается. Попробую ещё раз.');
+      if (!over)
+        onTrouble(
+          gone ? 'Файл пропал: его удалили или переименовали.' : 'Файл сейчас не открывается. Попробую ещё раз.');
     }
     if (!over) timer = clock.setTimeout(look, PAUSE);
   };

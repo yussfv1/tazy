@@ -9,9 +9,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const MAX_PAGES = 5; // больше по условию нельзя
 const path = name => fileURLToPath(new URL(`../${name}`, import.meta.url));
 const BROWSERS = [
-  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
-  'C:/Program Files/Google/Chrome/Application/chrome.exe', `${process.env.LOCALAPPDATA}/Google/Chrome/Application/chrome.exe`,
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  `${process.env.LOCALAPPDATA}/Google/Chrome/Application/chrome.exe`,
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
   '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/microsoft-edge',
 ];
 
@@ -21,12 +24,15 @@ function build() {
   writeFileSync(page, pageOf(text));
   if (!browser) return console.log(`Не нашёл Edge или Chrome. Откройте ${page} и сохраните её как PDF.`);
 
-  execFileSync(browser, ['--headless=new', '--disable-gpu', '--no-first-run', '--disable-extensions', '--no-pdf-header-footer',
+  execFileSync(browser, ['--headless=new', '--disable-gpu', '--no-first-run',
+    '--disable-extensions',
+    '--no-pdf-header-footer',
     `--user-data-dir=${profile}`, `--print-to-pdf=${result}`, pathToFileURL(page).href], { stdio: 'ignore' });
   rmSync(page);
   rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 
-  const pages = readFileSync(result, 'latin1').match(/\/Type\s*\/Page\b/g).length, empty = text.match(/\*вписать[^*]*\*/g) ?? [];
+  const pages = readFileSync(result, 'latin1').match(/\/Type\s*\/Page\b/g).length;
+  const empty = text.match(/\*вписать[^*]*\*/g) ?? [];
   console.log(`docs/tazy.pdf готов, страниц ${pages}`);
   if (pages > MAX_PAGES) console.log(`Можно не больше ${MAX_PAGES}: сократите текст в docs/pdf.md`);
   if (empty.length) console.log(`Ещё не вписано: ${empty.join(', ')}`);
@@ -41,22 +47,30 @@ ${text.replace(/<!--[\s\S]*?-->/g, '').trim().split(/^(?=# )/m).map(part => `<se
 /** Самая нужная часть Markdown: заголовки, абзацы, списки, таблицы, картинки и команды. */
 export function html(text) {
   return text.trim().split(/\n{2,}/).map(block => {
-    const lines = block.split('\n'), [first] = lines, title = /^(#+) (.+)$/.exec(first), picture = /^!\[(.*)\]\((.+)\)$/.exec(first);
+    const lines = block.split('\n');
+    const [first] = lines;
+    const title = /^(#+) (.+)$/.exec(first);
+    const picture = /^!\[(.*)\]\((.+)\)$/.exec(first);
     if (title) return `<h${title[1].length}>${inline(title[2])}</h${title[1].length}>`;
-    if (picture) return `<figure class="${/(\w+)\.\w+$/.exec(picture[2])[1]}"><img src="${picture[2]}" alt=""><figcaption>${inline(picture[1])}</figcaption></figure>`;
+    if (picture)
+      return `<figure class="${/(\w+)\.\w+$/.exec(picture[2])[1]}"><img src="${picture[2]}" alt=""><figcaption>${inline(picture[1])}</figcaption></figure>`;
     if (first.startsWith('```')) return `<pre><code>${escape(lines.slice(1, -1).join('\n'))}</code></pre>`;
     if (first.startsWith('| ') || first.startsWith('|')) return tableOf(lines);
     if (first.startsWith('- ')) return `<ul>${lines.map(line => `<li>${inline(line.slice(2))}</li>`).join('')}</ul>`;
-    if (/^\d+\. /.test(first)) return `<ol>${lines.map(line => `<li>${inline(line.replace(/^\d+\. /, ''))}</li>`).join('')}</ol>`;
+    if (/^\d+\. /.test(first))
+      return `<ol>${lines.map(line => `<li>${inline(line.replace(/^\d+\. /, ''))}</li>`).join('')}</ol>`;
     return `<p>${inline(lines.join(' '))}</p>`;
   }).join('\n');
 }
 
 function tableOf([head, , ...rows]) {
   const cells = line => line.slice(1, -1).split('|').map(cell => cell.trim()), body = rows.map(cells);
-  const number = cells(head).map((_, i) => body.every(row => /^[\d\s,.]+₸?$/.test(row[i]))); // числа ставим по правому краю
-  const line = (tag, list) => `<tr>${list.map((cell, i) => `<${tag}${number[i] ? ' class="number"' : ''}>${inline(cell)}</${tag}>`).join('')}</tr>`;
-  const narrow = number.filter(Boolean).length === number.length - 1; // название и числа: такой таблице вся ширина не нужна
+  // числа ставим по правому краю
+  const number = cells(head).map((_, i) => body.every(row => /^[\d\s,.]+₸?$/.test(row[i])));
+  const line = (tag, list) =>
+    `<tr>${list.map((cell, i) => `<${tag}${number[i] ? ' class="number"' : ''}>${inline(cell)}</${tag}>`).join('')}</tr>`;
+  // название и числа: такой таблице вся ширина не нужна
+  const narrow = number.filter(Boolean).length === number.length - 1;
   return `<table${narrow ? ' class="narrow"' : ''}><thead>${line('th', cells(head))}</thead><tbody>${body.map(row => line('td', row)).join('')}</tbody></table>`;
 }
 

@@ -19,8 +19,14 @@ const CALM = new Set(['doze', 'note', 'quiet']);
 export function dogWindow({ data, home, on = {}, still = false }) {
   const scene = steppe(), strip = showStrip(on);
   const say = el('div.say', { role: 'status' }), stage = el('div.stage'), act = el('div.do');
-  const input = el('input', { type: 'text', placeholder: 'Вставьте номер счёта', 'aria-label': 'Номер счёта', autocomplete: 'off', spellcheck: 'false' });
-  const eyes = el('button.link', { type: 'button', onclick: () => (data.looking ? on.blind() : show(view.kind === 'eyes' ? home() : { kind: 'eyes' })) });
+  const input = el('input', {
+    type: 'text', placeholder: 'Вставьте номер счёта', 'aria-label': 'Номер счёта', autocomplete: 'off',
+    spellcheck: 'false',
+  });
+  const eyes = el('button.link', {
+    type: 'button',
+    onclick: () => (data.looking ? on.blind() : show(view.kind === 'eyes' ? home() : { kind: 'eyes' })),
+  });
   const send = el('button', { type: 'submit', hidden: true }, 'Спросить');
   const ask = el('form.ask', { onsubmit: event => { event.preventDefault(); sniff(input.value); } }, input, send, eyes);
   const root = el('div.dogbox', { tabindex: -1, onkeydown: event => { if (event.key === 'Escape') show(home()); } },
@@ -36,7 +42,9 @@ export function dogWindow({ data, home, on = {}, still = false }) {
     event.stopPropagation();
     if (event.dataTransfer.files.length) on.file?.(event); else sniff(event.dataTransfer.getData('text'));
   });
-  scene.svg.addEventListener('click', event => { if (now?.actions?.[0].id === 'path' && event.target.closest('.trail, .nodes')) on.press('path', view); });
+  scene.svg.addEventListener('click', event => {
+    if (now?.actions?.[0].id === 'path' && event.target.closest('.trail, .nodes')) on.press('path', view);
+  });
 
   /** Дали понюхать текст. Где в нём номера, решает хозяин окошка. */
   function sniff(text) {
@@ -56,7 +64,9 @@ export function dogWindow({ data, home, on = {}, still = false }) {
     root.dataset.view = view.kind;
     root.dataset.mood = now.picture.mood;
     root.toggleAttribute('data-hide', Boolean(data.hide));
-    fill(say, now.close && el('button.close', { type: 'button', 'aria-label': 'Закрыть', onclick: () => show(home()) }, '×'), ...speech(now));
+    fill(say,
+      now.close && el('button.close', { type: 'button', 'aria-label': 'Закрыть', onclick: () => show(home()) }, '×'),
+      ...speech(now));
     fill(stage, now.seen?.length > 0 && el('div.seen', null, seenList(now.seen), el('p', null, now.note)));
     fill(act, (now.actions ?? []).map(actionButton));
     act.hidden = !now.actions;
@@ -66,25 +76,42 @@ export function dogWindow({ data, home, on = {}, still = false }) {
 
   /** Слова пса: заголовок с оценкой, фраза и маленькие ссылки в конце. */
   function speech({ title, score, level, text, links = [], short }) {
-    const badge = score !== undefined && el(`span.score.${levelOf(score).id}`, { title: 'Оценка риска' }, String(score));
-    const link = ({ id, title: name }, style = '') => [' ', el('button.link', { type: 'button', class: style, onclick: () => on.press(id, view) }, name)];
+    const badge = score !== undefined
+      && el(`span.score.${levelOf(score).id}`, { title: 'Оценка риска' }, String(score));
+    const link = ({ id, title: name }, style = '') => [
+      ' ', el('button.link', { type: 'button', class: style, onclick: () => on.press(id, view) }, name),
+    ];
     return [
       title && el('h2', null, badge, el('span', null, words(title))),
       text && el('p', null, !title && badge, level && el('b', null, `${level} `),
-        text.map(part => (typeof part === 'string' ? words(part) : el(part.strong ? 'b' : 'span.wide', null, words(part.strong ?? part.wide)))),
+        text.map(part => (
+          typeof part === 'string'
+            ? words(part)
+            : el(part.strong ? 'b' : 'span.wide', null, words(part.strong ?? part.wide)))),
         links.map(item => link(item)), short && link(short, 'narrow'))];
   }
 
   function actionButton({ id, title, rest, main, tight, about }) {
     const marked = id === 'mark' && data.isMarked?.(view), name = rest ? `${title}${rest}` : about;
-    return el('button', { type: 'button', class: `${main ? 'main' : ''} ${marked ? 'marked' : ''}`, 'aria-label': name, title: name, onclick: () => { on.press(id, view); draw(); } },
+    return el('button',
+      {
+        type: 'button', class: `${main ? 'main' : ''} ${marked ? 'marked' : ''}`, 'aria-label': name, title: name,
+        onclick: () => { on.press(id, view); draw(); },
+      },
       marked ? 'Отмечено' : [title, rest && el(tight ? 'span.wide' : 'span.roomy', null, rest)]);
   }
 
   /** Список счетов, которые пёс узнал. Серые полоски вокруг номера это то, что он прочитать не может. */
-  const seenList = accounts => el('ul', { tabindex: accounts.length > 3 ? 0 : null }, accounts.map(({ id, risk, role }, i) => el('li', null,
-    el('button', { type: 'button', title: role, 'aria-label': `${id}, ${role}, риск ${risk.score}`, onclick: () => show({ kind: 'account', id }) },
-      el('i.bar', { style: `width:${[26, 40, 18][i % 3]}px` }), el('span', null, words(id)), el('i.bar', { style: `flex:${[3, 1.6, 4][i % 3]}` }), el('i.bar', { style: 'flex:1' }),
+  const seenList = accounts => el('ul', { tabindex: accounts.length > 3 ? 0 : null }, accounts.map(({ id, risk, role }, i) => el(
+    'li',
+    null,
+    el('button',
+      {
+        type: 'button', title: role, 'aria-label': `${id}, ${role}, риск ${risk.score}`,
+        onclick: () => show({ kind: 'account', id }),
+      },
+      el('i.bar', { style: `width:${[26, 40, 18][i % 3]}px` }), el('span', null, words(id)),
+      el('i.bar', { style: `flex:${[3, 1.6, 4][i % 3]}` }), el('i.bar', { style: 'flex:1' }),
       el(`span.score.${risk.level.id}`, null, String(risk.score))))));
 
   /** Суммы и номера кладём отдельно: их может закрыть снег. */
@@ -95,11 +122,17 @@ export function dogWindow({ data, home, on = {}, still = false }) {
   function layout() {
     const W = root.clientWidth, H = root.clientHeight;
     if (!W || !H || !now) return;
-    scene.paint({ W, H, top: say.offsetTop + say.offsetHeight, bottom: act.offsetHeight ? act.offsetTop : ask.offsetTop }, now.picture, motionless);
+    scene.paint(
+      { W, H, top: say.offsetTop + say.offsetHeight, bottom: act.offsetHeight ? act.offsetTop : ask.offsetTop },
+      now.picture,
+      motionless);
     if (motionless) scene.tick(0, 0);
   }
 
-  /** Переезд на новое место: страница или отдельное окно. Кадры просим у того окна, где стоим: у свёрнутого сайта они останавливаются. */
+  /**
+   * Переезд на новое место: страница или отдельное окно. Кадры просим у того окна, где стоим: у свёрнутого сайта
+   * они останавливаются.
+   */
   function mount(host) {
     const place = host.ownerDocument.defaultView;
     tidy();
@@ -109,7 +142,8 @@ export function dogWindow({ data, home, on = {}, still = false }) {
     draw();
 
     let visible = true, before = 0, over = false;
-    const size = new place.ResizeObserver(layout), sight = new place.IntersectionObserver(([entry]) => { visible = entry.isIntersecting; });
+    const size = new place.ResizeObserver(layout);
+    const sight = new place.IntersectionObserver(([entry]) => { visible = entry.isIntersecting; });
     tidy = () => { over = true; size.disconnect(); sight.disconnect(); };
     size.observe(root);
     sight.observe(root);
@@ -139,7 +173,8 @@ export function dogWindow({ data, home, on = {}, still = false }) {
 function showStrip(on) {
   const face = el('b'), done = el('i'), pause = el('button.link', { type: 'button', onclick: () => on.pause() });
   const node = el('div.strip', { hidden: true },
-    el('span', null, 'Показ', el('span.roomy', null, `, в ${SPEED} раз быстрее`)), pause, el('button.link', { type: 'button', onclick: () => on.finish() }, 'закрыть'), face, done);
+    el('span', null, 'Показ', el('span.roomy', null, `, в ${SPEED} раз быстрее`)), pause,
+    el('button.link', { type: 'button', onclick: () => on.finish() }, 'закрыть'), face, done);
   return {
     node,
     set({ time, part, button }) {

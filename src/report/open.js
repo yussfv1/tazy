@@ -18,8 +18,13 @@ export function openReport() {
 
 /** Отчёт по одному счёту: лист для печати и таблица его переводов. */
 export function openAccountReport(id) {
-  const report = buildAccountReport({ result: app.result, id, file: app.file, crypto: app.crypto }), account = app.result.accounts.get(id);
-  const table = { title: 'Скачать таблицу', onclick: () => download(`tazy-${fileName(id)}.csv`, reasonsCsv([...account.in, ...account.out], app.crypto?.wallets)) };
+  const report = buildAccountReport({ result: app.result, id, file: app.file, crypto: app.crypto });
+  const account = app.result.accounts.get(id);
+  const table = {
+    title: 'Скачать таблицу',
+    onclick: () => download(`tazy-${fileName(id)}.csv`,
+      reasonsCsv([...account.in, ...account.out], app.crypto?.wallets))
+  };
   return show(report.pdfName, handlers => accountPage(report, handlers), [PRINT, table]);
 }
 
@@ -33,7 +38,9 @@ function show(name, draw, buttons) {
     watcher.disconnect();
     page.remove();
     document.body.classList.remove('reporting');
-    [...document.querySelectorAll('#main button')].find(button => button.textContent === pressed)?.focus({ preventScroll: true });
+    [
+      ...document.querySelectorAll('#main button'),
+    ].find(button => button.textContent === pressed)?.focus({ preventScroll: true });
   });
   watcher.observe(document.getElementById('main'), { childList: true });
 

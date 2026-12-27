@@ -9,7 +9,10 @@ const span = rows => took(rows[0].time, rows.at(-1).time);
 
 /** Схемы, где деньги уже дошли. В окошке помещается две строки, поэтому рассказ короче, чем в карточке дела. */
 const SHORT = {
-  ring: ({ amount, rows }) => [{ strong: `${money(amount)} прошли по кругу` }, ` и через ${span(rows)} вернулись`, { wide: ' на тот же счёт' }, '.'],
+  ring: ({ amount, rows }) => [
+    { strong: `${money(amount)} прошли по кругу` }, ` и через ${span(rows)} вернулись`, { wide: ' на тот же счёт' },
+    '.',
+  ],
   diamond: ({ amount, rows }) => [
     { strong: `${money(amount)} разделили на части` },
     `, а через ${span(rows)} собрали`,
@@ -23,8 +26,13 @@ const SHORT = {
     ];
   },
   bait: ({ amount, rows, hub }) => {
-    const back = rows.filter(row => row.to === hub), given = rows.filter(row => row.from === hub && back.some(({ from }) => from === row.to));
-    return [`Счёт раздал ${money(total(given))}, а `, { strong: `${people(distinct(back, 'from'))} вернули ${money(amount)}` }, '.', { wide: ' Похоже на обман с «инвестициями».' }];
+    const back = rows.filter(row => row.to === hub);
+    const given = rows.filter(row => row.from === hub && back.some(({ from }) => from === row.to));
+    return [
+      `Счёт раздал ${money(total(given))}, а `,
+      { strong: `${people(distinct(back, 'from'))} вернули ${money(amount)}` }, '.',
+      { wide: ' Похоже на обман с «инвестициями».' },
+    ];
   },
   pyramid: ({ amount, rows, hub }) => [
     { strong: `${people(distinct(rows.filter(row => row.to === hub), 'from'))} принесли ${money(amount)}` },
@@ -62,7 +70,9 @@ export function alarmText({ item, trail, next }) {
   if (SHORT[item.kind]) return SHORT[item.kind](item);
   const first = trail[0], last = trail.at(-1), passed = trail.length - 1;
   if (!passed) {
-    return [{ strong: `${first.from} отправил ${money(first.amount)}` }, `. ${item.odd ?? 'Это часть суммы, которую разделили по дороге.'}`,
+    return [
+      { strong: `${first.from} отправил ${money(first.amount)}` },
+      `. ${item.odd ?? 'Это часть суммы, которую разделили по дороге.'}`,
       next && { wide: ` Если это обман, дальше их отправят около ${clock(next.time)}.` }].filter(Boolean);
   }
   if (last.channel === 'atm') {
@@ -101,19 +111,24 @@ export function eyesText({ file, watching, looking }) {
 }
 
 const PRIVATE = /\d[\d\u00A0]*\u00A0₸|[\p{L}\d][\p{L}\d_-]*/gu;
-const pieces = new WeakMap(); // разбор файла → номера, которые состоят из нескольких слов, по кусочкам: «KZ75 125K ZT10»
+// разбор файла → номера, которые состоят из нескольких слов, по кусочкам: «KZ75 125K ZT10»
+const pieces = new WeakMap();
 
 /** Это слово номер счёта или операции из открытого файла? */
 export function isNumber(word, result) {
   if (!result || !/\d/.test(word)) return false;
   if (!pieces.has(result)) {
     const ids = [...result.accounts.keys(), ...result.rows.map(({ id }) => id)];
-    pieces.set(result, new Set(ids.flatMap(id => [id, ...(id.match(PRIVATE) ?? []).filter(piece => piece.length > 3)])));
+    pieces.set(result,
+      new Set(ids.flatMap(id => [id, ...(id.match(PRIVATE) ?? []).filter(piece => piece.length > 3)])));
   }
   return pieces.get(result).has(word);
 }
 
-/** Делим текст на обычное и личное (суммы и номера), чтобы личное можно было засыпать снегом. isId(слово): это номер? */
+/**
+ * Делим текст на обычное и личное (суммы и номера), чтобы личное можно было засыпать снегом. isId(слово):
+ * это номер?
+ */
 export function splitSecrets(text, isId) {
   const parts = [];
   let done = 0;

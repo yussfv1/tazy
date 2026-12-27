@@ -23,15 +23,20 @@ export default {
       if (alibi.has(row.id)) continue;
       const big = row.amount >= bigAmount;
       if (big && row.age !== null && row.age < newAccountDays) {
-        report.note(row, 'new', newAccount, `Счёту всего ${plural(row.age, 'день', 'дня', 'дней')}, а сумма уже ${money(row.amount)}`);
+        report.note(row, 'new', newAccount,
+          `Счёту всего ${plural(row.age, 'день', 'дня', 'дней')}, а сумма уже ${money(row.amount)}`);
       }
       if (big && row.channel === 'atm') report.note(row, 'cash', cash, 'Крупная сумма ушла через банкомат');
-      if (isFirst && report.reasons.has(row.id)) report.note(row, 'first', firstTime, 'Первый в файле перевод этому получателю');
+      if (isFirst && report.reasons.has(row.id))
+        report.note(row, 'first', firstTime, 'Первый в файле перевод этому получателю');
     }
   },
 };
 
-/** Зарплату платят один раз. Если вместе со всеми кому-то заплатили трижды, это стоит проверить: возможно, такого работника нет. */
+/**
+ * Зарплату платят один раз. Если вместе со всеми кому-то заплатили трижды, это стоит проверить: возможно, такого
+ * работника нет.
+ */
 function extraWages(book, report, alibi) {
   const { period, extra } = CALM.salary;
   for (const { out } of book.accounts.values()) {

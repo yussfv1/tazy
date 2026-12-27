@@ -19,7 +19,10 @@ function bigFile(count) {
     for (const row of new Town(seed).rows) {
       if (lines.length > count) break;
       const id = `T${String(lines.length).padStart(7, '0')}`;
-      lines.push([id, stamp(row.time), `${seed}-${row.from}`, `${seed}-${row.to}`, row.amount, row.channel, row.city, row.age].join(','));
+      lines.push(
+        [
+          id, stamp(row.time), `${seed}-${row.from}`, `${seed}-${row.to}`, row.amount, row.channel, row.city, row.age,
+        ].join(','));
     }
   }
   return lines.join('\n') + '\n';
@@ -36,4 +39,5 @@ console.log(`Файл: ${path}, ${(statSync(path).size / 1e6).toFixed(1).replace
 const { rows, problemCount, error } = measure('Чтение', () => readTransactions(decodeFile(readFileSync(path))));
 if (error) throw new Error(error);
 const { summary } = measure('Разбор', () => analyze(rows));
-console.log(`Переводов ${number(summary.count)}, счетов ${number(summary.accounts)}, дел ${number(summary.cases)}, плохих строк ${problemCount}`);
+console.log(
+  `Переводов ${number(summary.count)}, счетов ${number(summary.accounts)}, дел ${number(summary.cases)}, плохих строк ${problemCount}`);

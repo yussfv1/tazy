@@ -23,21 +23,29 @@ export default {
     // К одним и тем же деньгам могут вести два следа. Верим тому, что длиннее и быстрее, а второй раз их не считаем
     const paths = starts.map(row => follow([row], next)).sort((a, b) => b.length - a.length || lasted(a) - lasted(b));
     const pairs = paths.filter(path => !openTrail(path, next, report));
-    for (const { kind, path } of findFans(book, next)) if (!path.some(row => report.isTaken(row))) noteTrail(kind, path, next, report);
+    for (const { kind, path } of findFans(book, next))
+      if (!path.some(row => report.isTaken(row))) noteTrail(kind, path, next, report);
     for (const path of pairs) notePair(path, report);
   },
 };
 
 /**
  * Один и тот же счёт отправил деньги трём и больше людям, и все они сразу передали их дальше.
- * Если дальше деньги пришли к одному, это ромб, а если разошлись, то цепочка с ветками. Откуда деньги у первого, в файле не видно.
+ * Если дальше деньги пришли к одному, это ромб, а если разошлись, то цепочка с ветками. Откуда деньги у первого, в
+ * файле не видно.
  */
 function findFans(book, next) {
   const passed = book.rows.filter(row => next.has(row.id) && next.get(row.id).every(({ to }) => to !== row.from));
-  const enough = rows => new Set(rows.map(row => row.to)).size >= NOSE.chain.minSteps && rows.at(-1).time - rows[0].time <= NOSE.chain.wait;
-  const fans = (rows, key, kind) => [...groupBy(rows, key).values()].filter(enough).map(list => ({ kind, path: follow(list, next) }));
+  const enough = rows => new Set(rows.map(row => row.to)).size >= NOSE.chain.minSteps
+    && rows.at(-1).time - rows[0].time <= NOSE.chain.wait;
+  const fans = (rows, key, kind) => [...groupBy(rows, key).values()]
+    .filter(enough)
+    .map(list => ({ kind, path: follow(list, next) }));
   return [
-    ...fans(passed.filter(row => next.get(row.id).length === 1), row => `${row.from}\n${next.get(row.id)[0].to}`, 'diamond'),
+    ...fans(
+      passed.filter(row => next.get(row.id).length === 1),
+      row => `${row.from}\n${next.get(row.id)[0].to}`,
+      'diamond'),
     ...fans(passed, row => row.from, 'chain'),
   ];
 }
@@ -60,8 +68,11 @@ function linkTransfers(book, report, alibi) {
 
   for (const income of book.rows) {
     const account = book.get(income.to);
-    if (account.shop || account.hub || !usable(income) || (income.amount < minAmount && !pieces.has(income.id))) continue;
-    const left = between(account.out, income.time - 1, income.time + wait).filter(row => usable(row) && !book.get(row.to).shop);
+    if (account.shop || account.hub || !usable(income) || (income.amount < minAmount && !pieces.has(income.id)))
+      continue;
+    const left = between(account.out, income.time - 1,
+      income.time + wait)
+      .filter(row => usable(row) && !book.get(row.to).shop);
     const whole = left.find(row => row.amount <= income.amount && row.amount >= income.amount * share);
     if (whole) { next.set(income.id, [whole]); continue; }
 
@@ -82,10 +93,14 @@ function follow(starts, next) {
   return [...found].sort((a, b) => a.time - b.time);
 }
 
-/** Сколько раз подряд деньги переходили дальше: самый длинный путь по следу. Строки идут по времени, поэтому хватает одного прохода. */
+/**
+ * Сколько раз подряд деньги переходили дальше: самый длинный путь по следу. Строки идут по времени, поэтому
+ * хватает одного прохода.
+ */
 function countSteps(path, next) {
   const steps = new Map([[path[0].id, 1]]);
-  for (const row of path) for (const { id } of onward(row, next)) steps.set(id, Math.max(steps.get(id) ?? 0, steps.get(row.id) + 1));
+  for (const row of path)
+    for (const { id } of onward(row, next)) steps.set(id, Math.max(steps.get(id) ?? 0, steps.get(row.id) + 1));
   return Math.max(...steps.values());
 }
 
@@ -104,8 +119,11 @@ function notePair(path, report) {
 
 function noteTrail(kind, path, next, report) {
   const straight = path.every(row => onward(row, next).length < 2);
-  report.open(kind, path, { next: Object.fromEntries(path.map(row => [row.id, onward(row, next).map(item => item.id)])) });
-  report.note(path[0], kind, NOSE.chain.weight, `Отсюда пошёл след: ${transfers(path.length)} друг за другом за ${took(path[0].time, path.at(-1).time)}`);
+  report.open(kind, path, {
+    next: Object.fromEntries(path.map(row => [row.id, onward(row, next).map(item => item.id)])),
+  });
+  report.note(path[0], kind, NOSE.chain.weight,
+    `Отсюда пошёл след: ${transfers(path.length)} друг за другом за ${took(path[0].time, path.at(-1).time)}`);
   path.slice(1).forEach((row, i) => {
     const text = kind === 'diamond' ? 'Деньги разделили на части, провели через разные счета и снова собрали'
       : straight ? `Шаг ${i + 2} из ${path.length}: деньги пришли и ${after(gap(path[i].time, row.time))} ушли дальше`

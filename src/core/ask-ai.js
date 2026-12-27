@@ -27,7 +27,8 @@ export function askAbout(account) {
   mark('account', account.id);
   const near = new Set(account.cases.flatMap(item => item.accounts));
   const hide = text => hideIds(text, [account.id, ...near], id => mark('account', id));
-  const line = ({ text, rows }) => `- ${hide(text)}${rows.slice(0, MAX_ROWS).map(row => ` ${mark('row', row.id)}`).join('')}`;
+  const line = ({ text, rows }) =>
+    `- ${hide(text)}${rows.slice(0, MAX_ROWS).map(row => ` ${mark('row', row.id)}`).join('')}`;
   const text = [
     'Помоги сотруднику банка разобраться в счёте. Ниже всё, что посчитала программа.',
     'Объясни простыми словами, что здесь странно, что говорит в пользу владельца и с чего начать проверку.', '',
@@ -41,13 +42,16 @@ export function askAbout(account) {
 
 /** Номер из одной-двух цифр не меняем: его не отличить от обычного числа, и человека по нему не узнать. */
 function hideIds(text, ids, toMark) {
-  const list = [...new Set(ids)].filter(id => /\p{L}|\d{5}/u.test(id) && text.includes(id)).sort((a, b) => b.length - a.length);
+  const list = [...new Set(ids)]
+    .filter(id => /\p{L}|\d{5}/u.test(id) && text.includes(id))
+    .sort((a, b) => b.length - a.length);
   if (!list.length) return text;
   const pattern = list.map(id => id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
   return text.replace(new RegExp(`(?<![\\p{L}\\d])(${pattern})(?![\\p{L}\\d])`, 'gu'), toMark);
 }
 
-const LOOKALIKE = { C: 'С', c: 'С', с: 'С', P: 'П', п: 'П' }; // нейросеть может написать метку латиницей или с маленькой буквы
+// нейросеть может написать метку латиницей или с маленькой буквы
+const LOOKALIKE = { C: 'С', c: 'С', с: 'С', P: 'П', п: 'П' };
 const BLAME = /(?:винов(?:ен|на|ат|ны)|мошенни|преступн|заблокир|арест)\p{L}*/giu;
 const PIECES = new RegExp([
   '(?<mark>\\[[СCсcПPп]\\d+\\]|(?<![\\p{L}\\d])[СCсcПPп]\\d+(?![\\p{L}\\d]))', `(?<blame>${BLAME.source})`,
@@ -56,10 +60,12 @@ const PIECES = new RegExp([
 
 /**
  * Сверить ответ с вопросом: каждая метка и каждое число должны быть в том, что посчитал пёс.
- * @returns {{ parts: object[], wrong: string[], right: number }} parts: текст кусками, { text, type, id } ссылка, { text, wrong: true } не сошлось
+ * @returns {{ parts: object[], wrong: string[], right: number }} parts: текст кусками, { text, type, id } ссылка,
+ * { text, wrong: true } не сошлось
  */
 export function checkAnswer(answer, { text: question, marks }) {
-  const numbers = new Set([...question.matchAll(PIECES)].filter(({ groups }) => groups.number).map(([found]) => plain(found)));
+  const numbers = new Set([...question.matchAll(PIECES)].filter(({ groups }) => groups.number).map(([found]) => plain(
+    found)));
   const text = answer.trim(), parts = [], wrong = new Set();
   let done = 0, right = 0;
   const put = (from, to, piece) => {
@@ -70,7 +76,8 @@ export function checkAnswer(answer, { text: question, marks }) {
   for (const { 0: found, index, groups } of text.matchAll(PIECES)) {
     const end = index + found.length;
     if (groups.mark) {
-      const name = found.replace(/[[\]]/g, ''), target = marks.get((LOOKALIKE[name[0]] ?? name[0]) + name.slice(1)); // скобки вокруг метки в готовом тексте не нужны
+      // скобки вокруг метки в готовом тексте не нужны
+      const name = found.replace(/[[\]]/g, ''), target = marks.get((LOOKALIKE[name[0]] ?? name[0]) + name.slice(1));
       if (target) right++; else wrong.add(name);
       put(index, end, target ? { text: target.id, ...target } : { text: name, wrong: true });
     } else if (groups.blame || !isKnown(found, numbers)) {

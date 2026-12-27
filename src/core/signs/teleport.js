@@ -42,14 +42,18 @@ export default {
   find(book, report) {
     const { weight, firstWeight, seriesWeight } = NOSE.teleport, seriesTotal = book.scaled(NOSE.teleport.seriesTotal);
     for (const account of book.accounts.values()) {
-      for (const { home, away } of findJumps(account.out.filter(row => IN_PERSON.has(row.channel) && place(row.city)))) {
+      for (const { home, away } of findJumps(account.out.filter(row =>
+        IN_PERSON.has(row.channel) && place(row.city)))) {
         const [after] = away, km = distance(home.city, after.city);
         report.open('teleport', [home, ...away], { km });
-        report.note(home, 'teleport', firstWeight, `Через ${took(home.time, after.time)} с этого же счёта заплатили в городе ${after.city}`);
+        report.note(home, 'teleport', firstWeight,
+          `Через ${took(home.time, after.time)} с этого же счёта заплатили в городе ${after.city}`);
         for (const row of away) {
           const road = `${home.city} → ${row.city}: ${number(distance(home.city, row.city))} км за ${took(home.time, row.time)}`;
           report.note(row, 'teleport', weight, `${road}, так быстро не доехать`);
-          if (away.length > 1 && total(away) >= seriesTotal) report.note(row, 'series', seriesWeight, `Там прошло ${operations(away.length)} подряд на ${money(total(away))}`);
+          if (away.length > 1 && total(away) >= seriesTotal)
+            report.note(row, 'series', seriesWeight,
+              `Там прошло ${operations(away.length)} подряд на ${money(total(away))}`);
         }
       }
     }

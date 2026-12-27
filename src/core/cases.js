@@ -13,13 +13,15 @@ export function describeCases(found, book) {
     return {
       ...item, ...card, accounts, score, now: moneyNow(rows, book),
       name: `${card.title}, ${day(rows[0].time)}`,
-      top: rows.find(row => row.risk.score === score), // самый подозрительный перевод: его причины объясняют оценку дела
+      // самый подозрительный перевод: его причины объясняют оценку дела
+      top: rows.find(row => row.risk.score === score),
       start: rows[0].time, end: rows.at(-1).time,
       amount: card.amount ?? highest(rows, row => row.amount),
       when: `${day(rows[0].time)}, ${clock(rows[0].time)}`,
     };
   });
-  cases.sort((a, b) => b.score - a.score || b.accounts.length - a.accounts.length || b.amount - a.amount); // риск одинаковый: выше то дело, где больше счетов
+  // риск одинаковый: выше то дело, где больше счетов
+  cases.sort((a, b) => b.score - a.score || b.accounts.length - a.accounts.length || b.amount - a.amount);
   cases.forEach((item, i) => { item.number = i + 1; for (const row of item.rows) (row.cases ??= []).push(item); });
   return cases;
 }
@@ -33,7 +35,9 @@ function longestStop({ next }, rows) {
   if (stuck) return `Часть денег осталась на счёте ${stuck.to}.`;
   const times = new Map(rows.map(row => [row.id, row.time]));
   const longest = highest(rows, row => Math.max(0, ...next[row.id].map(id => gap(row.time, times.get(id)))));
-  return longest > NOSE.chain.pairWait ? `Дольше всего они пролежали на одном счёте ${duration(longest)}.` : 'Нигде деньги не задержались.';
+  return longest > NOSE.chain.pairWait
+    ? `Дольше всего они пролежали на одном счёте ${duration(longest)}.`
+    : 'Нигде деньги не задержались.';
 }
 
 const cashOut = rows => (rows.at(-1).channel === 'atm' ? ' В конце деньги ушли через банкомат.' : '');
@@ -41,7 +45,8 @@ export const askOwner = row => `Спросите владельца ${row.from},
 
 const TEXT = {
   chain: (item, rows) => {
-    const branches = distinct(rows.filter(row => row.from === rows[0].from), 'to'), passed = plural(middlemen(rows), 'счёт', 'счёта', 'счетов');
+    const branches = distinct(rows.filter(row => row.from === rows[0].from), 'to');
+    const passed = plural(middlemen(rows), 'счёт', 'счёта', 'счетов');
     const way = branches > 1 ? `разошлись на ${branches} части и прошли через ${passed}` : `прошли через ${passed}`;
     return {
       title: `Цепочка: ${transfers(rows.length)}`,
@@ -68,13 +73,17 @@ const TEXT = {
     return {
       title: `Сборщик: ${payers}`,
       story: `На счёт ${hub} за ${span(income)} прислали деньги ${payers}, всего ${money(total(income))}. `
-        + (out.length ? `Потом ${share(total(out), total(income))} ушло дальше.${cashOut(rows)}` : 'Суммы для них крупные, а шли друг за другом, будто по команде.'),
+        + (
+          out.length
+            ? `Потом ${share(total(out), total(income))} ушло дальше.${cashOut(rows)}`
+            : 'Суммы для них крупные, а шли друг за другом, будто по команде.'),
       ask: `Спросите тех, кто платил на ${hub}, за что они платили`,
       amount: total(income),
     };
   },
   bait: ({ hub }, rows) => {
-    const back = rows.filter(row => row.to === hub), given = rows.filter(row => row.from === hub && back.some(({ from }) => from === row.to));
+    const back = rows.filter(row => row.to === hub);
+    const given = rows.filter(row => row.from === hub && back.some(({ from }) => from === row.to));
     const caught = people(distinct(back, 'from'));
     return {
       title: `Наживка: ${caught}`,
@@ -110,14 +119,19 @@ const TEXT = {
       story: one
         ? `С ${plural(senders, 'карты', 'карт', 'карт')} за ${span(rows)} заплатили в одном месте одно и то же: ${steps(rows)}. Так проверяют, работают ли украденные карты.`
         : `${people(senders)} отправили одни и те же суммы одним и тем же счетам: ${steps(rows)}. Так тянут «предоплату»: каждый раз просят всё больше.`,
-      ask: one ? `Спросите владельца ${rows[0].from}, где сейчас его карта` : `Спросите владельца ${rows[0].from}, за что он платил и что ему обещали`,
+      ask: one
+        ? `Спросите владельца ${rows[0].from}, где сейчас его карта`
+        : `Спросите владельца ${rows[0].from}, за что он платил и что ему обещали`,
       amount: total(rows),
     };
   },
   split: (item, rows) => ({
     title: `Дробление: ${transfers(rows.length)}`,
     story: `${money(total(rows))} отправили кусками чуть ниже круглой суммы за ${span(rows)}, `
-      + (distinct(rows, 'to') > 1 ? `на ${plural(distinct(rows, 'to'), 'счёт', 'счёта', 'счетов')}.` : `и всё на один счёт ${rows[0].to}.`),
+      + (
+        distinct(rows, 'to') > 1
+          ? `на ${plural(distinct(rows, 'to'), 'счёт', 'счёта', 'счетов')}.`
+          : `и всё на один счёт ${rows[0].to}.`),
     ask: `Узнайте у владельца ${rows[0].from}, почему сумму разделили`,
     amount: total(rows),
   }),
@@ -136,12 +150,17 @@ const TEXT = {
     amount: total(rows.slice(1)),
   }),
   amount: (item, rows, book) => {
-    const row = rows.reduce((best, other) => (other.amount > best.amount ? other : best)), { out } = book.get(row.from), before = out.slice(0, out.indexOf(rows[0]));
-    const odd = highest(before, item => item.amount) < row.amount ? 'Раньше он таких сумм не отправлял.' : 'Обычно он отправляет намного меньше.';
+    const row = rows.reduce((best, other) => (other.amount > best.amount ? other : best));
+    const { out } = book.get(row.from);
+    const before = out.slice(0, out.indexOf(rows[0]));
+    const odd = highest(before, item => item.amount) < row.amount
+      ? 'Раньше он таких сумм не отправлял.'
+      : 'Обычно он отправляет намного меньше.';
     const many = rows.length > 1, how = many ? ` за ${span(rows)}, ${transfers(rows.length)} на один счёт` : '';
     return {
       title: many ? `Необычно крупная сумма: ${transfers(rows.length)}` : 'Необычно крупный перевод',
-      story: `Со счёта ${row.from} ушло ${money(total(rows))}${how}. ${odd}`, odd, ask: askOwner(row), amount: total(rows),
+      story: `Со счёта ${row.from} ушло ${money(total(rows))}${how}. ${odd}`, odd, ask: askOwner(row),
+      amount: total(rows),
     };
   },
   mixed: (item, [row]) => ({

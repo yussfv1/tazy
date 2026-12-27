@@ -1,5 +1,6 @@
 // СВОЙ ПРИЗНАК. Под копирку: разные люди повторяют одни и те же платежи, шаг за шагом, и суммы растут.
-// Так проверяют украденные карты: сначала списывают копейки, потом больше. И так тянут «предоплату», которая всё растёт.
+// Так проверяют украденные карты: сначала списывают копейки, потом больше. И так тянут «предоплату», которая
+// всё растёт.
 import { money, people } from '../words.js';
 import { distinct } from '../ledger.js';
 import { NOSE } from '../nose.js';
@@ -62,7 +63,8 @@ function findPairs(book, free) {
 /** Проба карт: одно и то же место, на каждую карту два списания за несколько минут, и все карты друг за другом. */
 function cardTests(couples) {
   const { quick, cards, burst } = NOSE.copy;
-  const fast = couples.filter(([a, b]) => a.channel === 'card' && b.channel === 'card' && a.to === b.to && b.time - a.time <= quick)
+  const fast = couples.filter(([a, b]) =>
+    a.channel === 'card' && b.channel === 'card' && a.to === b.to && b.time - a.time <= quick)
     .sort(([a], [b]) => a.time - b.time);
   return fast.length >= cards && fast.at(-1)[0].time - fast[0][0].time <= burst ? fast.flat() : [];
 }

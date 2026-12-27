@@ -1,5 +1,7 @@
-// Экзамен: переводы придумал не наш код, а чужой. Его написала GPT-6.3 Astra по условию кейса, нашего «мозга» она не видела.
-// Первый набор: половину его файлов мы разбирали, когда исправляли ошибки. Второй: другие схемы, их пёс встречает почти впервые.
+// Экзамен: переводы придумал не наш код, а чужой. Его написала GPT-6.3 Astra по условию кейса, нашего «мозга»
+// она не видела.
+// Первый набор: половину его файлов мы разбирали, когда исправляли ошибки. Второй: другие схемы, их пёс встречает
+// почти впервые.
 // Запуск: npm run exam. Нужен Python 3, он строит файлы во временной папке. Подробности в tests/exam/README.md
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -13,11 +15,14 @@ import { addUp, compare } from '../src/fox/check.js';
 const FIRST = 21, COUNT = 40; // файлы с 21 по 60: их мы открыли один раз, когда «мозг» был уже готов
 const EXAMS = [{ name: 'first', title: 'Первый экзамен' }, { name: 'second', title: 'Второй экзамен, новые схемы' }];
 const NAMES = {
-  mule_chain: 'цепочка посредников', split_merge: 'разделили и собрали', ring: 'кольцо', structuring: 'чуть ниже круглой суммы',
+  mule_chain: 'цепочка посредников', split_merge: 'разделили и собрали', ring: 'кольцо',
+  structuring: 'чуть ниже круглой суммы',
   cloned_cards: 'копия карты', takeover: 'взломанный счёт', scam_pool: 'сбор с обманутых', dormant: 'проснувшийся счёт',
   bait_payments: 'наживка', coordinated: 'счета заодно',
-  split_tree: 'деньги разошлись ветками', shadow_exchange: 'подпольный обменник', double_refund: 'двойной возврат', web_takeover: 'взлом через сайт',
-  advance_fee: 'предоплата, которая растёт', ponzi: 'пирамида', card_testing: 'проба чужих карт', ghost_pay: 'зарплата несуществующим',
+  split_tree: 'деньги разошлись ветками', shadow_exchange: 'подпольный обменник', double_refund: 'двойной возврат',
+  web_takeover: 'взлом через сайт',
+  advance_fee: 'предоплата, которая растёт', ponzi: 'пирамида', card_testing: 'проба чужих карт',
+  ghost_pay: 'зарплата несуществующим',
   atm_pool: 'сбор через банкоматы', split_invoice: 'счёт, разбитый на части',
 };
 
@@ -25,13 +30,16 @@ const NAMES = {
 export function runExam(name, first = FIRST, count = COUNT) {
   const folder = mkdtempSync(join(tmpdir(), 'tazy-exam-'));
   try {
-    execFileSync('python3', [fileURLToPath(new URL(`../tests/exam/${name}.py`, import.meta.url)), String(first), String(count), folder], { stdio: ['ignore', 'ignore', 'inherit'] });
+    execFileSync('python3',
+      [fileURLToPath(new URL(`../tests/exam/${name}.py`, import.meta.url)), String(first), String(count), folder],
+      { stdio: ['ignore', 'ignore', 'inherit'] });
     const read = file => decodeFile(readFileSync(join(folder, file)));
     return addUp(Array.from({ length: count }, (_, i) => {
       const { rows } = readTransactions(read(`exam-${first + i}.csv`));
       const answers = read(`exam-${first + i}-labels.csv`).trim().split(/\r?\n/).slice(1).map(line => line.split(','));
       analyze(rows);
-      return compare(rows, new Map(answers.filter(([, label]) => label === '1').map(([id, , kind]) => [id, NAMES[kind] ?? kind])));
+      return compare(rows,
+        new Map(answers.filter(([, label]) => label === '1').map(([id, , kind]) => [id, NAMES[kind] ?? kind])));
     }));
   } finally { rmSync(folder, { recursive: true, force: true }); }
 }

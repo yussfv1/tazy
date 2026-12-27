@@ -6,7 +6,8 @@ import { analyze } from '../src/core/analyze.js';
 import { readTransactions } from '../src/core/csv.js';
 import { pay, study, usualLife } from './help.js';
 
-const alarm = rows => rows.every(row => row.risk.score >= 70), medium = rows => rows.every(row => row.risk.level.id === 'medium');
+const alarm = rows => rows.every(row => row.risk.score >= 70);
+const medium = rows => rows.every(row => row.risk.level.id === 'medium');
 
 test('цепочка: деньги прошли через три счёта за час', () => {
   const path = [
@@ -22,16 +23,24 @@ test('цепочка: деньги прошли через три счёта з�
 });
 
 test('деньги полежали два дня: это уже не цепочка', () => {
-  const rows = [pay('2026-11-10 12:00', 'A', 'B', 90_000), pay('2026-11-12 12:20', 'B', 'C', 88_000), pay('2026-11-14 12:50', 'C', 'D', 86_000)];
+  const rows = [
+    pay('2026-11-10 12:00', 'A', 'B', 90_000), pay('2026-11-12 12:20', 'B', 'C', 88_000),
+    pay('2026-11-14 12:50', 'C', 'D', 86_000),
+  ];
   assert.deepEqual(study(rows).kinds, []);
 });
 
 test('цепочка из небольших сумм, деньги лежали по полдня', () => {
-  const path = [pay('2026-11-10 08:00', 'A', 'B', 25_000), pay('2026-11-10 18:30', 'B', 'C', 24_000), pay('2026-11-11 05:30', 'C', 'D', 23_000)];
+  const path = [
+    pay('2026-11-10 08:00', 'A', 'B', 25_000), pay('2026-11-10 18:30', 'B', 'C', 24_000),
+    pay('2026-11-11 05:30', 'C', 'D', 23_000),
+  ];
   const { kinds, cases } = study(path);
   assert.deepEqual(kinds, ['chain']);
   assert.ok(alarm(path));
-  assert.match(cases[0].story, /Дольше всего они пролежали на одном счёте 11.часов/, 'не говорим, что деньги не задержались');
+  assert.match(cases[0].story,
+    /Дольше всего они пролежали на одном счёте 11.часов/,
+    'не говорим, что деньги не задержались');
 });
 
 test('пришли и ушли один раз: за час это средний риск, за полдня обычное дело', () => {
@@ -64,7 +73,10 @@ test('сумму разделили, но не собрали: это не ро�
 });
 
 test('кольцо: деньги вернулись к началу', () => {
-  const path = [pay('2026-11-10 10:00', 'A', 'B', 200_000), pay('2026-11-10 15:00', 'B', 'C', 198_000), pay('2026-11-11 09:00', 'C', 'A', 196_000)];
+  const path = [
+    pay('2026-11-10 10:00', 'A', 'B', 200_000), pay('2026-11-10 15:00', 'B', 'C', 198_000),
+    pay('2026-11-11 09:00', 'C', 'A', 196_000),
+  ];
   assert.deepEqual(study(path).kinds, ['ring']);
   assert.ok(alarm(path));
 });
@@ -79,7 +91,8 @@ test('дробление: четыре раза чуть меньше кругл
 
 test('дробление на разных людей: порог у всех частей один и тот же', () => {
   const send = amounts => amounts.map((amount, i) => pay(`2026-11-10 1${i}:00`, 'A', `R${i}`, amount));
-  const same = send([99_900, 98_500, 97_000, 99_000]), { kinds, accounts } = study([...usualLife('A', 60_000), ...same]);
+  const same = send([99_900, 98_500, 97_000, 99_000]);
+  const { kinds, accounts } = study([...usualLife('A', 60_000), ...same]);
   assert.deepEqual(kinds, ['split']);
   assert.ok(alarm(same));
   assert.ok(accounts.get('R1').risk.score < 70, 'кто получил часть суммы, может ничего не знать');
@@ -134,7 +147,8 @@ test('один перевод ночью: просто не спится', () =>
 });
 
 test('телепорт: Актобе и Алматы за двадцать минут', () => {
-  const before = pay('2026-11-10 12:00', 'A', 'M', 4000, { channel: 'card' }), after = pay('2026-11-10 12:20', 'A', 'M', 9000, { channel: 'card', city: 'Алматы' });
+  const before = pay('2026-11-10 12:00', 'A', 'M', 4000, { channel: 'card' });
+  const after = pay('2026-11-10 12:20', 'A', 'M', 9000, { channel: 'card', city: 'Алматы' });
   const { kinds } = study([...usualLife('A', 4000), before, after]);
   assert.deepEqual(kinds, ['teleport']);
   assert.ok(after.risk.score >= 70 && before.risk.score < 70);
@@ -150,13 +164,19 @@ test('телепорт без других странностей: средни�
     assert.deepEqual(kinds, ['teleport']);
     assert.ok(medium([after]), `вышло ${after.risk.score}`);
   }
-  assert.deepEqual(trip('card', '14:30').kinds, ['teleport'], 'за два с половиной часа до Алматы не успеть: лететь два часа и ещё аэропорт');
+  assert.deepEqual(trip('card', '14:30').kinds, ['teleport'],
+    'за два с половиной часа до Алматы не успеть: лететь два часа и ещё аэропорт');
   assert.deepEqual(trip('card', '15:30').kinds, []);
-  for (const channel of ['mobile', 'web']) assert.deepEqual(trip(channel, '12:20').kinds, [], 'с телефона и с сайта платят откуда угодно');
+  for (const channel of ['mobile', 'web'])
+    assert.deepEqual(trip(channel, '12:20').kinds, [], 'с телефона и с сайта платят откуда угодно');
 });
 
 test('на следующий день в Алматы можно и долететь', () => {
-  const card = { channel: 'card' }, rows = [...usualLife('A', 4000), pay('2026-11-10 12:00', 'A', 'M', 4000, card), pay('2026-11-11 12:20', 'A', 'M', 4500, { ...card, city: 'Алматы' })];
+  const card = { channel: 'card' };
+  const rows = [
+    ...usualLife('A', 4000), pay('2026-11-10 12:00', 'A', 'M', 4000, card),
+    pay('2026-11-11 12:20', 'A', 'M', 4500, { ...card, city: 'Алматы' })
+  ];
   assert.deepEqual(study(rows).kinds, []);
 });
 
@@ -167,14 +187,18 @@ test('скачок: в сорок раз больше обычного', () => {
 });
 
 test('крупная покупка в магазине: тревоги нет', () => {
-  const customers = Array.from({ length: 20 }, (_, i) => pay(`2026-11-${String(2 + i % 10).padStart(2, '0')} 13:${10 + i}`, `K${i}`, 'SHOP', 7000 + i * 100));
+  const customers = Array.from(
+    { length: 20 },
+    (_, i) => pay(`2026-11-${String(2 + i % 10).padStart(2, '0')} 13:${10 + i}`, `K${i}`, 'SHOP', 7000 + i * 100));
   const row = pay('2026-11-10 12:00', 'A', 'SHOP', 200_000);
   assert.deepEqual(study([...customers, ...usualLife('A'), row]).kinds, []);
   assert.ok(row.risk.score < 40 && row.risk.alibi === 'purchase');
 });
 
 test('зарплата: одна фирма днём платит двадцати людям', () => {
-  const salary = Array.from({ length: 20 }, (_, i) => pay(`2026-11-10 10:${10 + i}`, 'FIRM', `W${i}`, 200_000 + i * 5000, { age: 1500 }));
+  const salary = Array.from(
+    { length: 20 },
+    (_, i) => pay(`2026-11-10 10:${10 + i}`, 'FIRM', `W${i}`, 200_000 + i * 5000, { age: 1500 }));
   assert.deepEqual(study(salary).kinds, []);
   assert.ok(salary.every(row => row.risk.score < 40 && row.risk.alibi === 'salary'));
 });
@@ -186,7 +210,10 @@ test('город, новый счёт и банкомат сами по себе
 });
 
 test('перевод самому себе не делает ни кольца, ни цепочки, ни дробления', () => {
-  const ring = [pay('2026-11-10 10:00', 'A', 'B', 100_000), pay('2026-11-10 10:20', 'B', 'B', 99_000), pay('2026-11-10 10:40', 'B', 'A', 98_000)];
+  const ring = [
+    pay('2026-11-10 10:00', 'A', 'B', 100_000), pay('2026-11-10 10:20', 'B', 'B', 99_000),
+    pay('2026-11-10 10:40', 'B', 'A', 98_000),
+  ];
   assert.ok(!study(ring).kinds.includes('ring'));
   const split = ['10:00', '10:40', '11:30'].map(time => pay(`2026-11-10 ${time}`, 'A', 'A', 49_900));
   assert.deepEqual(study(split).kinds, []);
@@ -203,9 +230,14 @@ test('города понимает на казахском и латинице�
 });
 
 test('счёт, на который за два дня пришло 20 000 платежей, не вешает разбор', () => {
-  const minute = Date.parse('2026-11-10T08:00:00Z'), row = (i, from, to, amount) => ({ id: `B${i}`, time: minute + i * 8000, from, to, amount, channel: 'mobile', city: 'Актобе', age: 900 });
+  const minute = Date.parse('2026-11-10T08:00:00Z');
+  const row = (i, from, to, amount) => ({
+    id: `B${i}`, time: minute + i * 8000, from, to, amount, channel: 'mobile', city: 'Актобе', age: 900,
+  });
   const income = Array.from({ length: 20_000 }, (_, i) => row(i, `P${i % 9000}`, 'BANK', 3000 + i % 7000));
-  const both = Array.from({ length: 20_000 }, (_, i) => (i % 2 ? row(i, `P${i % 9000}`, 'BANK', 100_000) : row(i, 'BANK', `Q${i % 7000}`, 99_000)));
+  const both = Array.from(
+    { length: 20_000 },
+    (_, i) => (i % 2 ? row(i, `P${i % 9000}`, 'BANK', 100_000) : row(i, 'BANK', `Q${i % 7000}`, 99_000)));
   for (const rows of [[...income, row(20_000, 'BANK', 'Z', 5000)], both]) {
     const began = performance.now();
     study(rows);
@@ -216,7 +248,10 @@ test('счёт, на который за два дня пришло 20 000 пл�
 
 test('масштаб файла: суммы в десять раз меньше, а тревоги те же самые', () => {
   const rows = readTransactions(readFileSync(new URL('../data/transactions.csv', import.meta.url), 'utf8')).rows;
-  const alarms = scale => analyze(rows.map(row => ({ ...row, amount: row.amount * scale }))).rows.filter(row => row.risk.score >= 70).map(row => row.id);
+  const alarms = scale =>
+    analyze(rows.map(row => ({
+      ...row, amount: row.amount * scale,
+    }))).rows.filter(row => row.risk.score >= 70).map(row => row.id);
   const usual = alarms(1);
   for (const scale of [0.01, 0.1, 0.5, 2, 10, 100]) assert.deepEqual(alarms(scale), usual, `суммы × ${scale}`);
 });

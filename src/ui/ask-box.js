@@ -9,7 +9,10 @@ const answers = new WeakMap(); // счёт → ответ, который к н�
 
 export function askBox(account) {
   const question = askAbout(account), result = el('div', { role: 'status' });
-  const show = text => { answers.set(account, text); fill(result, text.trim() && answerView(checkAnswer(text, question))); };
+  const show = text => {
+    answers.set(account, text);
+    fill(result, text.trim() && answerView(checkAnswer(text, question)));
+  };
   const input = el('textarea', { id: 'answer', oninput: event => show(event.target.value) });
   const copy = el('button', { type: 'button', onclick: async () => {
     const done = await navigator.clipboard.writeText(question.text).then(() => true, () => false);
@@ -20,7 +23,8 @@ export function askBox(account) {
 
   return el('details.ask', { open: Boolean(input.value) },
     el('summary', null, 'Спросить нейросеть'),
-    el('p.hint', null, 'Скопируйте вопрос в ChatGPT, Claude или другую нейросеть, а ответ вставьте сюда. Вместо номеров счетов и переводов в вопросе метки. Само приложение ничего не отправляет.'),
+    el('p.hint', null,
+      'Скопируйте вопрос в ChatGPT, Claude или другую нейросеть, а ответ вставьте сюда. Вместо номеров счетов и переводов в вопросе метки. Само приложение ничего не отправляет.'),
     el('details', null, el('summary', null, 'Что в вопросе'), el('pre', null, question.text)),
     copy,
     el('label', { for: 'answer' }, 'Ответ нейросети'), input, result);
@@ -29,9 +33,18 @@ export function askBox(account) {
 function answerView({ parts, wrong, right }) {
   const facts = plural(right, 'число или номер', 'числа и номера', 'чисел и номеров');
   return [
-    el('p.answer', null, parts.map(part => (part.id ? el('button.link', { type: 'button', onclick: () => open(part.type, part.id) }, part.id) : part.wrong ? el('mark', null, part.text) : part.text))),
-    el(wrong.length ? 'p.trouble' : 'p', null, wrong.length ? `Осторожно: ${wrong.map(text => `«${text}»`).join(', ')}. Этого пёс не считал.`
-      : right ? `Сверено с разбором: ${facts}, лишнего нет.` : 'В ответе нет ни номеров, ни чисел, поэтому сверить его не с чем.'),
+    el('p.answer', null,
+      parts.map(part => (
+        part.id
+          ? el('button.link', { type: 'button', onclick: () => open(part.type, part.id) }, part.id)
+          : part.wrong
+          ? el('mark', null, part.text)
+          : part.text))),
+    el(wrong.length ? 'p.trouble' : 'p', null,
+      wrong.length ? `Осторожно: ${wrong.map(text => `«${text}»`).join(', ')}. Этого пёс не считал.`
+      : right
+        ? `Сверено с разбором: ${facts}, лишнего нет.`
+        : 'В ответе нет ни номеров, ни чисел, поэтому сверить его не с чем.'),
     el('p.hint', null, 'Это черновик нейросети. Решает человек.'),
   ];
 }

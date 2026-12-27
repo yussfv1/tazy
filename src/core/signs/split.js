@@ -13,7 +13,8 @@ export default {
 
   find(book, report, alibi) {
     const above = row => roundAbove(row.amount, book.scale);
-    const free = row => !alibi.has(row.id) && !report.isTaken(row) && !book.get(row.to).shop; // в магазине цена 49 990 обычная
+    // в магазине цена 49 990 обычная
+    const free = row => !alibi.has(row.id) && !report.isTaken(row) && !book.get(row.to).shop;
     for (const account of book.accounts.values()) {
       const near = account.out.filter(row => above(row) && free(row));
       if (near.length < NOSE.split.count) continue;
@@ -28,7 +29,8 @@ function openCases(list, report) {
   const { count, period, weight } = NOSE.split;
   eachWindow(list, period, [], (start, end) => {
     if (end - start < count) return;
-    const batch = list.slice(start, end), where = distinct(batch, 'to') > 1 ? 'на разные счета' : 'на один и тот же счёт';
+    const batch = list.slice(start, end);
+    const where = distinct(batch, 'to') > 1 ? 'на разные счета' : 'на один и тот же счёт';
     const text = `${transfers(batch.length)} чуть ниже круглой суммы ${where}, вместе ${money(total(batch))}`;
     report.open('split', batch);
     for (const row of batch) report.note(row, 'split', weight, text);

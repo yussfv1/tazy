@@ -18,20 +18,32 @@ import { el, fill, keepFocus, narrow, shown } from './ui/dom.js';
 import { openReport } from './report/open.js';
 import { firstTime, startTour } from './tour/tour.js';
 
-const SCREENS = { cases: work, accounts: work, rows: rowsScreen, dog: dogScreen, check: checkScreen, rules: rulesScreen };
-const rail = document.getElementById('rail'), main = document.getElementById('main'), doors = () => ({ onTour: startTour, install: install() });
+const SCREENS = {
+  cases: work, accounts: work, rows: rowsScreen, dog: dogScreen, check: checkScreen, rules: rulesScreen,
+};
+const rail = document.getElementById('rail');
+const main = document.getElementById('main');
+const doors = () => ({ onTour: startTour, install: install() });
 
 /** Дела и счета: слева список, справа то, что в нём выбрано. */
 function work() {
   const marked = markedWords();
-  return el('div.work', { class: app.inside ? 'inside' : '' }, listPane(), detail(), marked && el('div.marked-bar', { 'data-tour': 'report' },
-    el('span', null, 'Отмечено: ', el('b', null, marked)), el('button.main', { type: 'button', onclick: openReport }, icon('report'), 'Отчёт')));
+  return el('div.work', { class: app.inside ? 'inside' : '' }, listPane(), detail(), marked && el(
+    'div.marked-bar',
+    { 'data-tour': 'report' },
+    el('span', null, 'Отмечено: ', el('b', null, marked)),
+    el('button.main', { type: 'button', onclick: openReport }, icon('report'), 'Отчёт')));
 }
 
 const screen = () => {
   if (app.busy) return reading();
   if (!app.result && ['cases', 'accounts', 'rows'].includes(app.tab)) return welcome(doors());
-  return [app.error && el('div.notice', null, errorBox(), el('button.icon.quiet', { type: 'button', 'aria-label': 'Закрыть', onclick: closeError }, icon('close'))), SCREENS[app.tab]()];
+  return [
+    app.error
+      && el('div.notice', null, errorBox(),
+        el('button.icon.quiet', { type: 'button', 'aria-label': 'Закрыть', onclick: closeError }, icon('close'))),
+    SCREENS[app.tab](),
+  ];
 };
 
 let before = {}; // что было на экране до этого
@@ -42,7 +54,11 @@ onChange(part => {
     before.focus = JSON.stringify(app.focus);
     return;
   }
-  const { tab, inside } = app, focus = JSON.stringify(app.focus), sameTab = before.tab === tab, same = sameTab && before.focus === focus, opened = inside && !before.inside;
+  const { tab, inside } = app;
+  const focus = JSON.stringify(app.focus);
+  const sameTab = before.tab === tab;
+  const same = sameTab && before.focus === focus;
+  const opened = inside && !before.inside;
   const scroll = same && main.querySelector('.detail, .page')?.scrollTop;
   document.title = app.result ? `${titleOf(tab)}, Тазы` : 'Тазы';
   document.body.classList.toggle('bare', !app.result && ['cases', 'accounts', 'rows'].includes(tab));
@@ -64,13 +80,19 @@ window.addEventListener('popstate', event => openFromAddress(event.state));
 
 onLosingMarks(async () => {
   const answer = await ask('Отметки сотрутся', `Отмечено: ${markedWords()}. В отчёт это ещё не попало.`,
-    [{ id: '', title: 'Отмена' }, { id: 'go', title: 'Продолжить без отчёта' }, { id: 'report', title: 'Сначала отчёт', main: true }]);
+    [
+      { id: '', title: 'Отмена' }, { id: 'go', title: 'Продолжить без отчёта' },
+      { id: 'report', title: 'Сначала отчёт', main: true },
+    ]);
   if (answer === 'report') openReport();
   return answer === 'go';
 });
 
-// Отметки живут только в этой вкладке. Если они не попали в отчёт, перед закрытием браузер переспросит. С нашим примером терять нечего
-window.addEventListener('beforeunload', event => { if (app.marked.size && !app.saved && !app.example) event.preventDefault(); });
+// Отметки живут только в этой вкладке. Если они не попали в отчёт, перед закрытием браузер переспросит. С нашим
+// примером терять нечего
+window.addEventListener('beforeunload', event => {
+  if (app.marked.size && !app.saved && !app.example) event.preventDefault();
+});
 
 // Файл можно бросить на любой экран
 let inside = 0;

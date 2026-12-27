@@ -69,7 +69,9 @@ test('windows-1251.csv: русские буквы целые', () => {
 });
 
 test('date-dots.csv: день и месяц не перепутаны', () => {
-  assert.deepEqual(open('date-dots.csv').rows.map(row => stamp(row.time)), ['2026-11-14 03:12:00', '2026-11-14 03:47:00', '2026-12-01 23:59:58']);
+  assert.deepEqual(open('date-dots.csv').rows.map(row => stamp(row.time)), [
+    '2026-11-14 03:12:00', '2026-11-14 03:47:00', '2026-12-01 23:59:58',
+  ]);
 });
 
 test('quotes.csv: запятая и кавычки внутри поля остались на месте', () => {
@@ -100,10 +102,19 @@ test('excel.csv: метка в начале, точка с запятой и п�
 
 // Часть строк плохая: хорошие прочитаны, про плохие сказано, в какой строке файла и что не так
 const PARTLY = {
-  'amount-bad.csv': { good: 'T000001', bad: { 3: /T000002.*«0»/, 4: /T000003.*«-49900»/, 5: /T000004.*«много»/, 6: /T000005.*сумм/ } },
-  'bad-dates.csv': { good: 'T000001', bad: { 3: /«30\.02\.2026 10:05»/, 4: /«2026-11-14 25:47:32»/, 5: /«11\/14\/2026 1:20 PM»/, 6: /«вчера вечером»/ } },
+  'amount-bad.csv': {
+    good: 'T000001',
+    bad: { 3: /T000002.*«0»/, 4: /T000003.*«-49900»/, 5: /T000004.*«много»/, 6: /T000005.*сумм/ },
+  },
+  'bad-dates.csv': {
+    good: 'T000001',
+    bad: { 3: /«30\.02\.2026 10:05»/, 4: /«2026-11-14 25:47:32»/, 5: /«11\/14\/2026 1:20 PM»/, 6: /«вчера вечером»/ },
+  },
   'repeated-id.csv': { good: 'T000001 T000002 T000003', bad: { 4: /T000002 уже встречался/ } },
-  'no-receiver.csv': { good: 'T000001', bad: { 3: /T000002.*получателя/, 4: /T000003.*отправителя/, 5: /нет номера операции/ } },
+  'no-receiver.csv': {
+    good: 'T000001',
+    bad: { 3: /T000002.*получателя/, 4: /T000003.*отправителя/, 5: /нет номера операции/ },
+  },
 };
 
 for (const [name, { good, bad }] of Object.entries(PARTLY)) {
@@ -142,7 +153,8 @@ test('файл организаторов прочитан без потерь',
 
 test('README.md рассказывает про каждый файл', () => {
   const list = readFileSync(new URL('README.md', FILES), 'utf8');
-  for (const name of readdirSync(FILES).filter(file => file.endsWith('.csv'))) assert.ok(list.includes(`\`${name}\``), `нет в списке: ${name}`);
+  for (const name of readdirSync(FILES).filter(file => file.endsWith('.csv')))
+    assert.ok(list.includes(`\`${name}\``), `нет в списке: ${name}`);
 });
 
 // Эти поломки уже чинили (issue #10, #11 и #12). Тесты следят, чтобы они не вернулись
@@ -175,7 +187,8 @@ test('all-bad.csv: у каждой строки названа причина', 
 });
 
 test('amount-bad.csv: про ноль и минус не говорим «не похожа на число»', () => {
-  for (const { line, text } of open('amount-bad.csv').problems) if (line < 5) assert.doesNotMatch(text, /не похожа на число/, text);
+  for (const { line, text } of open('amount-bad.csv').problems)
+    if (line < 5) assert.doesNotMatch(text, /не похожа на число/, text);
 });
 
 test('self-ring.csv: перевод самому себе не делает кольцо из двух счетов', () => {
@@ -185,7 +198,10 @@ test('self-ring.csv: перевод самому себе не делает ко
 
 test('пояс времени: «Z» и «+03:00» переводим на время Казахстана, без пояса время уже местное', () => {
   const local = Date.UTC(2026, 10, 14, 15, 30);
-  for (const text of ['2026-11-14 15:30:00', '2026-11-14T10:30:00Z', '2026-11-14T13:30+03:00', '2026-11-14T15:30:00+0500', '14.11.2026 15:30']) {
+  for (const text of [
+    '2026-11-14 15:30:00', '2026-11-14T10:30:00Z', '2026-11-14T13:30+03:00', '2026-11-14T15:30:00+0500',
+    '14.11.2026 15:30',
+  ]) {
     assert.equal(parseTime(text), local, text);
   }
 });

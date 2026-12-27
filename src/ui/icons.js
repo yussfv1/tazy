@@ -30,4 +30,6 @@ const ICONS = {
   wallet: 'M3 6.500C3 5.400 3.900 4.500 5 4.500H14.500V7M3 6.500V14C3 15.100 3.900 16 5 16H15.500C16.300 16 17 15.300 17 14.500V8.500C17 7.700 16.300 7 15.500 7H4.500M13.500 11.500V11.510',
 };
 
-export const icon = name => el('svg.i', { viewBox: '0 0 20 20', 'aria-hidden': 'true' }, el('path', { d: ICONS[name] }));
+export const icon = name => el('svg.i',
+  { viewBox: '0 0 20 20', 'aria-hidden': 'true' },
+  el('path', { d: ICONS[name] }));

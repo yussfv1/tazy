@@ -21,30 +21,45 @@ function checkScene(scene, name) {
       assert.ok(gap > 2, `${name}: ${node.id} и ${other.id} налезли друг на друга`);
     }
   }
-  for (const link of scene.links) for (const point of link.curve) assert.ok(Number.isFinite(point.x) && Number.isFinite(point.y), `${name}: сломанная стрелка`);
+  for (const link of scene.links)
+    for (const point of link.curve)
+      assert.ok(Number.isFinite(point.x) && Number.isFinite(point.y), `${name}: сломанная стрелка`);
 }
 
 test('все дела рисуются без наложений, с соседями и без', () => {
   for (const item of result.cases) {
-    for (const neighbours of [false, true]) checkScene(layout(caseGraph(result, item, neighbours), 880), `дело ${item.number}, соседи ${neighbours}`);
+    for (const neighbours of [false, true])
+      checkScene(layout(caseGraph(result, item, neighbours), 880), `дело ${item.number}, соседи ${neighbours}`);
   }
 });
 
 test('любой счёт рисуется на один и на два шага', () => {
-  for (const id of result.accounts.keys()) for (const steps of [1, 2]) checkScene(layout(accountGraph(result, id, { steps }), 880), `${id}, шагов ${steps}`);
+  for (const id of result.accounts.keys())
+    for (const steps of [1, 2]) checkScene(layout(accountGraph(result, id, { steps }), 880), `${id}, шагов ${steps}`);
 });
 
 test('номер счёта и роль не ложатся на соседние кружки', () => {
-  const inside = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
-  const scenes = [...result.cases.map(item => [`дело ${item.number}`, caseGraph(result, item)]), ...[...result.accounts.keys()].map(id => [id, accountGraph(result, id)])];
+  const inside = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2
+    && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
+  const scenes = [
+    ...result.cases.map(item => [`дело ${item.number}`, caseGraph(result, item)]),
+    ...[...result.accounts.keys()].map(id => [id, accountGraph(result, id)])
+  ];
   for (const [name, picture] of scenes) {
-    const boxes = layout(picture, 880).nodes.map(node => ({ id: node.id, circle: nodeBoxes(node)[0], words: nodeBoxes(node).slice(1) }));
-    for (const { id, words } of boxes) for (const other of boxes) if (other.id !== id) for (const box of words) assert.ok(!inside(box, other.circle), `${name}: подпись ${id} на кружке ${other.id}`);
+    const boxes = layout(picture, 880).nodes.map(node => ({
+      id: node.id, circle: nodeBoxes(node)[0], words: nodeBoxes(node).slice(1),
+    }));
+    for (const { id, words } of boxes)
+      for (const other of boxes)
+        if (other.id !== id)
+          for (const box of words)
+            assert.ok(!inside(box, other.circle), `${name}: подпись ${id} на кружке ${other.id}`);
   }
 });
 
 test('много соседей: граф всё равно помещается на экран, а суммы стоят у номеров счетов', () => {
-  const [busy] = [...result.accounts.values()].sort((a, b) => b.risk.score - a.risk.score), picture = accountGraph(result, busy.id);
+  const [busy] = [...result.accounts.values()].sort((a, b) => b.risk.score - a.risk.score);
+  const picture = accountGraph(result, busy.id);
   assert.ok(picture.nodes.length > 12, 'нужен счёт, у которого много соседей');
   for (const [width, most] of [[960, 450], [770, 360], [358, 420]]) {
     const { height, width: total, nodes, links } = layout(picture, width, { least: 300, most });
@@ -52,7 +67,9 @@ test('много соседей: граф всё равно помещается
     assert.ok(total <= width * 1.25, `при ширине ${width} граф шириной ${total}`);
     for (const node of nodes.filter(({ aside, place }) => aside && place === 'main')) {
       const { label } = links.find(({ from, to, hot }) => hot.length && (from === node.id || to === node.id));
-      assert.ok(label.beside && Math.abs(label.y - node.y) < 20 && label.left >= 0 && label.right <= total, `${node.id}: сумма не рядом`);
+      assert.ok(
+        label.beside && Math.abs(label.y - node.y) < 20 && label.left >= 0 && label.right <= total,
+        `${node.id}: сумма не рядом`);
     }
   }
 });

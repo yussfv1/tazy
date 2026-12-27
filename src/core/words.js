@@ -5,7 +5,9 @@ export const HOUR = 60 * MINUTE;
 export const DAY = 24 * HOUR;
 
 const NBSP = '\u00A0';
-const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+const MONTHS = [
+  'января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря',
+];
 const two = value => String(value).padStart(2, '0');
 
 const split = value => String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
@@ -30,7 +32,9 @@ export const people = count => plural(count, 'человек', 'человека
 export function times(ratio) {
   if (ratio >= 10) return plural(Math.round(ratio), 'раз', 'раза', 'раз');
   const rounded = Math.round(ratio * 10) / 10;
-  return Number.isInteger(rounded) ? plural(rounded, 'раз', 'раза', 'раз') : `${String(rounded).replace('.', ',')}${NBSP}раза`;
+  return Number.isInteger(rounded)
+    ? plural(rounded, 'раз', 'раза', 'раз')
+    : `${String(rounded).replace('.', ',')}${NBSP}раза`;
 }
 
 /** Промежуток времени: 81 минута, 2 ч 29 мин, 3 часа, 2 дня */
@@ -59,7 +63,10 @@ export const clock = time => { const d = new Date(time); return `${two(d.getUTCH
 export const day = time => { const d = new Date(time); return `${d.getUTCDate()}${NBSP}${MONTHS[d.getUTCMonth()]}`; };
 export const dayAndClock = time => `${day(time)}, ${clock(time)}`;
 /** «24 ноя»: для узких списков */
-export const shortDay = time => { const d = new Date(time); return `${d.getUTCDate()}${NBSP}${MONTHS[d.getUTCMonth()].slice(0, 3)}`; };
+export const shortDay = time => {
+  const d = new Date(time);
+  return `${d.getUTCDate()}${NBSP}${MONTHS[d.getUTCMonth()].slice(0, 3)}`;
+};
 
 /** «1–30 ноября» или «28 октября – 3 ноября» */
 export function period(from, to) {
@@ -87,7 +94,8 @@ const CHANNELS = { mobile: 'телефон', atm: 'банкомат', card: 'к�
 export const channelName = channel => CHANNELS[channel] ?? channel;
 
 /** Начало списка: «ACC0001, ACC0002 и ещё 7» */
-export const few = (list, most) => list.slice(0, most).join(', ') + (list.length > most ? ` и ещё ${list.length - most}` : '');
+export const few = (list, most) => list.slice(0, most).join(', ')
+  + (list.length > most ? ` и ещё ${list.length - most}` : '');
 
 export const lowerFirst = text => text[0].toLowerCase() + text.slice(1);
 

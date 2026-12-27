@@ -12,8 +12,10 @@ import { Town } from '../src/fox/town.js';
 const TOWNS = Number(process.argv[2] ?? 10);
 
 /**
- * @param truth номера переводов, на которые лаять надо. Если правильных ответов нет, берём дела, которые пёс нашёл бы по всему файлу сразу
- * @returns barks: перевод → тревога в ту самую минуту, extra: сколько раз залаял зря, chains: успел ли до конца цепочек, misses: ошибки прогнозов
+ * @param truth номера переводов, на которые лаять надо. Если правильных ответов нет, берём дела, которые пёс нашёл
+ * бы по всему файлу сразу
+ * @returns barks: перевод → тревога в ту самую минуту, extra: сколько раз залаял зря, chains: успел ли до конца
+ * цепочек, misses: ошибки прогнозов
  */
 export function liveMonth(rows, truth = null) {
   const duty = new Duty(), barks = new Map();
@@ -63,6 +65,8 @@ function show(title, months) {
   const { barks, extra, chains, left, misses } = addMonths(months);
   console.log(`\n=== ${title}`);
   console.log(`Залаял ${times(barks)}, из них зря ${times(extra)}.`);
-  console.log(`Цепочек: ${chains}. Залаял с первого же перевода: ${left.length}. До последнего перевода оставалось от ${left[0]} до ${left.at(-1)} мин.`);
-  console.log(`Предсказал ${times(misses.length)}, когда деньги уйдут дальше. Обычно ошибался на ${middle(misses)} мин, сильнее всего на ${misses.at(-1)} мин.`);
+  console.log(
+    `Цепочек: ${chains}. Залаял с первого же перевода: ${left.length}. До последнего перевода оставалось от ${left[0]} до ${left.at(-1)} мин.`);
+  console.log(
+    `Предсказал ${times(misses.length)}, когда деньги уйдут дальше. Обычно ошибался на ${middle(misses)} мин, сильнее всего на ${misses.at(-1)} мин.`);
 }

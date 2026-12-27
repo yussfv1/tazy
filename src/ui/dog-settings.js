@@ -1,6 +1,7 @@
 // Настройки пса. Только эти три и лежат в браузере, данных там нет.
 const STORE = 'tazy-pes';
-export const DEFAULTS = { limit: 70, sound: false, hide: false }; // с какой оценки лаять, лаять ли вслух, прятать ли суммы и номера
+// с какой оценки лаять, лаять ли вслух, прятать ли суммы и номера
+export const DEFAULTS = { limit: 70, sound: false, hide: false };
 
 export function savedSettings() {
   try {

@@ -1,5 +1,6 @@
 // Собирает всё приложение в один файл tazy.html. Его открывают двойным щелчком: ни установки, ни сервера, ни интернета.
-// Запуск: npm run build, после любой правки в index.html, src, styles, data или icons/icon.svg. Тест следит, чтобы сборка не отставала.
+// Запуск: npm run build, после любой правки в index.html, src, styles, data или icons/icon.svg. Тест следит, чтобы
+// сборка не отставала.
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { posix } from 'node:path';
@@ -34,8 +35,12 @@ export function bundle(entry) {
   const parts = [...list].map(([path, code]) => {
     const names = [];
     const body = code.replace(IMPORT, (_, whole, some, link) => {
-      const from = beside(path, link), wanted = whole ? [['standard', whole]] : some.split(',').filter(name => name.trim()).map(name => name.trim().split(' as '));
-      for (const [name] of wanted) if (!given.get(from).includes(name)) throw new Error(`${path} просит ${name}, а в ${from} его нет`);
+      const from = beside(path, link);
+      const wanted = whole
+        ? [['standard', whole]]
+        : some.split(',').filter(name => name.trim()).map(name => name.trim().split(' as '));
+      for (const [name] of wanted)
+        if (!given.get(from).includes(name)) throw new Error(`${path} просит ${name}, а в ${from} его нет`);
       return `const { ${wanted.map(([name, own]) => (own ? `${name}: ${own}` : name)).join(', ')} } = ${nameOf(from)};`;
     }).replace(EXPORT, (_, standard, kind, name) => {
       names.push(standard ? 'standard' : name);
@@ -54,7 +59,8 @@ export const print = code => `'sha256-${createHash('sha256').update(code, 'utf8'
 
 /** Любая вставка внутрь <script> должна дойти до браузера буква в букву. */
 function script(text, marks = '') {
-  if (/<\/script|<!--/i.test(text)) throw new Error('Внутри скрипта есть </script или <!--, браузер оборвёт его раньше времени');
+  if (/<\/script|<!--/i.test(text))
+    throw new Error('Внутри скрипта есть </script или <!--, браузер оборвёт его раньше времени');
   return `<script${marks}>${text}</script>`;
 }
 
@@ -67,11 +73,14 @@ export function build() {
     script(code),
   ];
   return read('index.html')
-    .replace('<!doctype html>\n', '<!doctype html>\n<!-- Собрано командой npm run build, руками не править. Исходники: index.html, src и styles. -->\n')
+    .replace('<!doctype html>\n',
+      '<!doctype html>\n<!-- Собрано командой npm run build, руками не править. Исходники: index.html, src и styles. -->\n')
     .replace(/ *<!-- Только для исходников[\s\S]*?<!-- конец -->\n/g, '')
     .replace(/(Content-Security-Policy" content=")[^"]*/, (_, start) => start + rule)
-    .replace(/href="icons\/icon\.svg"/, () => `href="data:image/svg+xml,${encodeURIComponent(read('icons/icon.svg').trim())}"`)
-    .replace(/<link rel="stylesheet" href="([^"]+)">/g, (_, path) => `<style data-file="${path}">\n${read(path)}</style>`)
+    .replace(/href="icons\/icon\.svg"/,
+      () => `href="data:image/svg+xml,${encodeURIComponent(read('icons/icon.svg').trim())}"`)
+    .replace(/<link rel="stylesheet" href="([^"]+)">/g,
+      (_, path) => `<style data-file="${path}">\n${read(path)}</style>`)
     .replace('</body>', () => `${inside.join('\n')}\n</body>`);
 }
 

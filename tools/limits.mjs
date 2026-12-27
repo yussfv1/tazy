@@ -23,7 +23,8 @@ export const LIMITS = [
 ];
 
 const file = decodeFile(readFileSync(new URL('../data/transactions.csv', import.meta.url)));
-export const alarms = () => analyze(readTransactions(file).rows).rows.filter(row => row.risk.score >= SUSPICIOUS).map(row => row.id);
+export const alarms = () =>
+  analyze(readTransactions(file).rows).rows.filter(row => row.risk.score >= SUSPICIOUS).map(row => row.id);
 
 /** Временно ставит другую границу, считает и возвращает прежнюю. */
 export function withLimit([, box, key, , unit], value, count) {
@@ -37,7 +38,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const show = value => {
     const found = alarms(), same = found.length === usual.size && found.every(id => usual.has(id));
     const { recall, extra } = addUp(Array.from({ length: 60 }, (_, i) => checkTown(5000 + i)));
-    console.log(`  ${String(value).padEnd(14)} файл: ${transfers(found.length)}${same ? ', те же самые' : ', ДРУГИЕ'}. 60 городов: нашёл ${(recall * 100).toFixed(1).replace('.', ',')}%, зря залаял ${extra}`);
+    console.log(
+      `  ${String(value).padEnd(14)} файл: ${transfers(found.length)}${same ? ', те же самые' : ', ДРУГИЕ'}. 60 городов: нашёл ${(recall * 100).toFixed(1).replace('.', ',')}%, зря залаял ${extra}`);
   };
   console.log('Границы как сейчас');
   show('');

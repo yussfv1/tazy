@@ -1,5 +1,6 @@
 // Переходы между экранами и открытие файлов.
-// Номера счетов в адресную строку не пишем: выбор лежит в памяти вкладки, поэтому «Назад» работает, а в истории браузера чисто.
+// Номера счетов в адресную строку не пишем: выбор лежит в памяти вкладки, поэтому «Назад» работает, а в истории
+// браузера чисто.
 import { analyze } from '../core/analyze.js';
 import { COLUMNS, decodeFile, readTransactions } from '../core/csv.js';
 import { printOf } from '../core/ledger.js';
@@ -52,7 +53,8 @@ export function go(tab, changes = {}) {
 function settle(list) {
   const kinds = KINDS[app.tab];
   if (!kinds || !app.result) return;
-  if (!kinds.includes(app.focus?.type)) Object.assign(app, { focus: app.last[app.tab] ?? first(app.tab), selected: null });
+  if (!kinds.includes(app.focus?.type))
+    Object.assign(app, { focus: app.last[app.tab] ?? first(app.tab), selected: null });
   app.last[app.tab] = app.focus;
   if (app.tab === 'cases') app.list = list ?? app.focus?.type ?? 'case'; // открыли группу, и слева тоже группы
 }
@@ -63,7 +65,10 @@ function first(tab) {
   return top ? { type: 'account', id: top.id } : null;
 }
 
-/** Список слева сузили, и открытого дела в нём больше нет. Справа ставим первое из найденных, а сам список не трогаем: в нём ещё печатают. */
+/**
+ * Список слева сузили, и открытого дела в нём больше нет. Справа ставим первое из найденных, а сам список не
+ * трогаем: в нём ещё печатают.
+ */
 export function follow(type, id) {
   Object.assign(app, { focus: { type, id }, selected: null, path: [] });
   app.last[app.tab] = app.focus;
@@ -72,7 +77,9 @@ export function follow(type, id) {
 }
 
 /** Выбрать строку в списке. */
-export const choose = (type, id) => go(type === 'account' ? 'accounts' : 'cases', { focus: { type, id }, selected: null, inside: true });
+export const choose = (type, id) => go(type === 'account' ? 'accounts' : 'cases', {
+  focus: { type, id }, selected: null, inside: true,
+});
 
 /** Объяснить счёт или перевод с открытого графа. null: снова всё дело. */
 export const select = target => go(app.tab, { selected: target, path: app.path, inside: true });
@@ -80,11 +87,17 @@ export const select = target => go(app.tab, { selected: target, path: app.path, 
 /** Открыть что угодно и откуда угодно. Дорогу запоминаем, поэтому сверху появится «назад». */
 export function open(type, id) {
   const focus = graphTarget(type, id);
-  const changes = { focus, selected: focus.type === type ? null : { type, id }, inside: true, path: [...app.path, place()].slice(-MAX_PATH) };
+  const changes = {
+    focus, selected: focus.type === type ? null : { type, id }, inside: true,
+    path: [...app.path, place()].slice(-MAX_PATH)
+  };
   go(focus.type === 'account' ? 'accounts' : 'cases', changes);
 }
 
-export const goBack = () => { const { tab, ...before } = app.path.at(-1); go(tab, { ...before, path: app.path.slice(0, -1) }); };
+export const goBack = () => {
+  const { tab, ...before } = app.path.at(-1);
+  go(tab, { ...before, path: app.path.slice(0, -1) });
+};
 
 /** На чьём графе это видно: у перевода это его дело, а если дела нет, то счёт отправителя. */
 export function graphTarget(type, id) {
@@ -128,12 +141,16 @@ export async function connect(handle, tab) {
 
 export async function openExample(changes) {
   const text = await ownFile('data/transactions.csv').catch(() => null);
-  return text === null ? showError('Не нашёл файл с примером: data/transactions.csv') : openText(text, 'transactions.csv', { example: true, ...changes });
+  return text === null
+    ? showError('Не нашёл файл с примером: data/transactions.csv')
+    : openText(text, 'transactions.csv', { example: true, ...changes });
 }
 
 export async function openText(text, name, { handle = null, tab = 'cases', example = false, ...changes } = {}) {
   if (looksLikeCoins(text)) {
-    return app.result ? calmly(name, () => openCoins(text, name)) : showError('Это файл с кошельками. Сначала откройте банковские переводы, а его добавьте вторым.', name);
+    return app.result
+      ? calmly(name, () => openCoins(text, name))
+      : showError('Это файл с кошельками. Сначала откройте банковские переводы, а его добавьте вторым.', name);
   }
   if (!example && !(await mayReplace())) return;
   await calmly(name, () => {
@@ -158,17 +175,26 @@ async function calmly(name, work) {
 function openCoins(text, name, example = false) {
   const { rows: coins, error, problemCount, problems } = readCoins(text);
   app.busy = false;
-  if (error && app.crypto?.coins) return showError(`${error} Прежний файл с кошельками на месте.`, name, problems, COIN_COLUMNS);
+  if (error && app.crypto?.coins)
+    return showError(`${error} Прежний файл с кошельками на месте.`, name, problems, COIN_COLUMNS);
   forgetMarks('wallet:');
   forgetTexts();
-  app.crypto = error ? { file: name, error, problems: problems.slice(0, 3) } : { file: name, coins, wallets: findWallets(app.result, coins), problemCount, example };
+  app.crypto = error
+    ? { file: name, error, problems: problems.slice(0, 3) }
+    : { file: name, coins, wallets: findWallets(app.result, coins), problemCount, example };
   const [best] = app.crypto.wallets ?? [];
-  go('cases', { list: 'wallet', ...(best ? { focus: { type: 'wallet', id: best.id }, selected: null } : { focus: app.last.cases ?? null }) });
+  go('cases', {
+    list: 'wallet',
+    ...(best ? { focus: { type: 'wallet', id: best.id }, selected: null } : { focus: app.last.cases ?? null }),
+  });
 }
 
 /** Файл точно с кошельками: если колонок не хватает, так и скажем. */
 export const openCoinsText = (text, name, example) => calmly(name, () => openCoins(text, name, example));
-export const openCoinsExample = async () => openCoinsText(await ownFile('data/crypto.csv').catch(() => ''), 'crypto.csv', true);
+export const openCoinsExample = async () => openCoinsText(
+  await ownFile('data/crypto.csv').catch(() => ''),
+  'crypto.csv',
+  true);
 const forgetMarks = start => { for (const key of [...app.marked]) if (key.startsWith(start)) app.marked.delete(key); };
 
 /** Убрать второй файл. Если смотрели на кошелёк, показывать больше нечего. */
@@ -187,7 +213,8 @@ export function openRows(rows, name, { tab = 'cases', focus = null, ...rest } = 
   fresh = null;
   Object.assign(app, EMPTY, rest, { file: name, result: analyze(rows), marked: new Set(), last: {} });
   opened();
-  go(tab === 'cases' && !app.result.cases.length ? 'rows' : tab, { focus, selected: null }); // дел нет: показываем сразу все переводы
+  // дел нет: показываем сразу все переводы
+  go(tab === 'cases' && !app.result.cases.length ? 'rows' : tab, { focus, selected: null });
 }
 
 /** На время обучения откладываем файл человека вместе с отметками, а потом возвращаем. */
@@ -207,7 +234,10 @@ export function forgetFile() {
   go('cases');
 }
 
-/** В файл дописали строки. Если человек сейчас работает с экраном, не дёргаем его: пересчитаем при следующем нажатии. */
+/**
+ * В файл дописали строки. Если человек сейчас работает с экраном, не дёргаем его: пересчитаем при
+ * следующем нажатии.
+ */
 export function updateRows(rows) {
   fresh = rows;
   if ((!document.hidden && app.tab !== 'dog') || covered()) return;
@@ -220,7 +250,8 @@ export function applyRows() {
   if (!fresh) return;
   const old = app.result, now = analyze(fresh), wallets = app.crypto?.coins ? findWallets(now, app.crypto.coins) : [];
   fresh = null;
-  const move = movedTo(old, now, wallets), step = item => ({ ...item, focus: move(item.focus), selected: move(item.selected) });
+  const move = movedTo(old, now, wallets);
+  const step = item => ({ ...item, focus: move(item.focus), selected: move(item.selected) });
   const marks = [...app.marked].map(key => move(fromKey(key)));
   Object.assign(app, step(app), {
     result: now, crypto: app.crypto?.coins ? { ...app.crypto, wallets } : app.crypto,

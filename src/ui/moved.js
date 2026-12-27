@@ -9,7 +9,8 @@ export function movedTo(old, now, wallets) {
   const MOVES = {
     case: ({ id }) => {
       const { kind, rows } = old.cases.find(item => item.number === id), first = rows.find(stays);
-      const same = first && (now.cases.find(item => item.kind === kind && has(item, first)) ?? now.cases.find(item => has(item, first)));
+      const same = first
+        && (now.cases.find(item => item.kind === kind && has(item, first)) ?? now.cases.find(item => has(item, first)));
       return same && { type: 'case', id: same.number };
     },
     group: ({ id }) => {
@@ -36,7 +37,10 @@ export function byKey({ type, id, key }, { cases, groups }) {
   return { type, id: same ? same.number : id };
 }
 
-/** Отметка обратно в цель: «case:6» это дело №6. В номере кошелька двоеточие бывает своё, поэтому режем только по первому. */
+/**
+ * Отметка обратно в цель: «case:6» это дело №6. В номере кошелька двоеточие бывает своё, поэтому режем только
+ * по первому.
+ */
 export function fromKey(key) {
   const cut = key.indexOf(':'), type = key.slice(0, cut), id = key.slice(cut + 1);
   return { type, id: type === 'case' || type === 'group' ? Number(id) : id };

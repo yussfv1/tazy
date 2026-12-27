@@ -46,7 +46,9 @@ function rush(account, free, onward, minTotal, report) {
     while (end < moves.length && moves[end].time - moves[end - 1].time <= pause) end++;
     const visit = moves.slice(start, end), first = visit.findIndex(row => row.to === account.id);
     const last = visit.findLastIndex(row => row.from === account.id);
-    const run = visit.slice(Math.max(0, first), last + 1), income = run.filter(row => row.to === account.id), out = run.filter(row => row.from === account.id);
+    const run = visit.slice(Math.max(0, first), last + 1);
+    const income = run.filter(row => row.to === account.id);
+    const out = run.filter(row => row.from === account.id);
     const came = total(income), gone = total(out);
     if (distinct(income, 'from') < payers || came < minTotal || gone < came * least || gone > came) continue;
     openCase(income, out, report);
@@ -71,21 +73,25 @@ function quietNotes(account, free, report) {
   eachWindow(income, NOSE.collector.period, ['from'], (start, end, payers) => {
     if (payers < NOSE.collector.payers) return;
     for (noted = Math.max(noted, start); noted < end; noted++) {
-      report.note(income[noted], 'collector', NOSE.collector.quietWeight, `На этот счёт за двое суток прислали деньги ${people(payers)}`);
+      report.note(income[noted], 'collector', NOSE.collector.quietWeight,
+        `На этот счёт за двое суток прислали деньги ${people(payers)}`);
     }
   });
 }
 
 /** Какими переводами собранное ушло дальше. null, если деньги остались на счёте. */
 function whereItWent({ out }, last, sum, onward) {
-  const large = between(out, last - 1, last + NOSE.collector.drain).filter(row => row.amount >= sum * 0.2 && onward(row));
+  const large = between(out, last - 1, last + NOSE.collector.drain).filter(row =>
+    row.amount >= sum * 0.2 && onward(row));
   const gone = fitting(large, sum * 1.05);
   return total(gone) >= sum * NOSE.collector.share ? gone : null;
 }
 
 function openCase(batch, out, report) {
   const who = `${people(distinct(batch, 'from'))} за ${took(batch[0].time, batch.at(-1).time)}`;
-  const text = out.length ? `Деньги прислали ${who}, потом ${share(total(out), total(batch))} ушло дальше` : `Крупные суммы на один счёт прислали ${who}`;
+  const text = out.length
+    ? `Деньги прислали ${who}, потом ${share(total(out), total(batch))} ушло дальше`
+    : `Крупные суммы на один счёт прислали ${who}`;
   report.open('collector', [...batch, ...out], { hub: batch[0].to });
   for (const row of [...batch, ...out]) report.note(row, 'collector', NOSE.collector.weight, text);
 }

@@ -18,8 +18,11 @@ import { runExam } from '../tools/exam.mjs';
 const file = path => new URL(`../${path}`, import.meta.url);
 const plain = text => String(text).replace(/[\u00A0\u202F]/g, ' ');
 const textOf = path => plain(readFileSync(file(path), 'utf8'));
-const has = (path, text) => assert.ok(textOf(path).includes(plain(text)), `${path}: теперь должно быть «${plain(text)}»`);
-const hasLine = (path, start, end) => assert.ok(textOf(path).split(/\r?\n/).some(row => row.startsWith(plain(start)) && row.endsWith(plain(end))), `${path}: нет строки «${plain(start)} … ${plain(end)}»`);
+const has = (path, text) => assert.ok(textOf(path).includes(plain(text)),
+  `${path}: теперь должно быть «${plain(text)}»`);
+const hasLine = (path, start, end) => assert.ok(
+  textOf(path).split(/\r?\n/).some(row => row.startsWith(plain(start)) && row.endsWith(plain(end))),
+  `${path}: нет строки «${plain(start)} … ${plain(end)}»`);
 const line = (...cells) => `| ${cells.join(' | ')} |`;
 const percent = share => `${(share * 100).toFixed(1).replace('.', ',')}%`;
 
@@ -30,12 +33,14 @@ const score = id => rows.find(row => row.id === id).risk.score;
 
 test('docs/data.md: все дела с теми же оценками и суммами', () => {
   assert.equal(cases.length, 27);
-  for (const item of cases) has('docs/data.md', line(item.number, item.score, item.title, item.when, money(item.amount)));
+  for (const item of cases)
+    has('docs/data.md', line(item.number, item.score, item.title, item.when, money(item.amount)));
 });
 
 test('таблица схем в docs/data.md и docs/pdf.md', () => {
   for (const kind of new Set(cases.map(item => item.kind))) {
-    const same = cases.filter(item => item.kind === kind), count = same.reduce((sum, item) => sum + item.rows.length, 0);
+    const same = cases.filter(item => item.kind === kind);
+    const count = same.reduce((sum, item) => sum + item.rows.length, 0);
     for (const path of ['docs/data.md', 'docs/pdf.md']) has(path, line(nameOf(kind), same.length, count));
   }
   for (const path of ['docs/data.md', 'docs/pdf.md']) has(path, `тревог ${summary.suspicious}`);
@@ -45,7 +50,8 @@ test('примеры операций в docs/pdf.md', () => {
   has('docs/pdf.md', `у T000744 оценка ${score('T000744')}`);
   for (const [id, city] of [['T000178', 'Актобе'], ['T000181', 'Алматы']]) {
     const row = rows.find(item => item.id === id);
-    for (const cells of [[row.to], [row.from, row.to]]) has(cells.length > 1 ? 'docs/data.md' : 'docs/pdf.md', line(id, ...cells, money(row.amount), city, score(id)));
+    for (const cells of [[row.to], [row.from, row.to]])
+      has(cells.length > 1 ? 'docs/data.md' : 'docs/pdf.md', line(id, ...cells, money(row.amount), city, score(id)));
   }
 });
 
@@ -56,22 +62,29 @@ test('docs/pdf.md: пример группы', () => {
 });
 
 test('docs/data.md: группы', () => {
-  for (const { shared: [{ id }], cases: linked, amount } of groups) hasLine('docs/data.md', `| ${id} | ${linked.map(item => item.number).join(' и ')}, `, ` | ${money(amount)} |`);
+  for (const { shared: [{ id }], cases: linked, amount } of groups)
+    hasLine('docs/data.md', `| ${id} | ${linked.map(item => item.number).join(' и ')}, `, ` | ${money(amount)} |`);
 });
 
 test('живой месяц в docs/data.md и docs/pdf.md', () => {
-  const month = liveMonth(read()), { barks, extra, chains, left, misses } = addMonths([month]), quiet = new Set(cases.flatMap(item => item.rows.map(row => row.id)));
+  const month = liveMonth(read());
+  const { barks, extra, chains, left, misses } = addMonths([month]);
+  const quiet = new Set(cases.flatMap(item => item.rows.map(row => row.id)));
   assert.deepEqual([extra, left.length], [1, chains]); // зря один раз, а на все цепочки залаял с первого перевода
   has('docs/data.md', `он залаял ${times(barks)}`);
   has('docs/data.md', `на перевод ${[...month.barks.keys()].find(id => !quiet.has(id))}`);
   has('docs/data.md', `До последнего оставалось от ${left[0]} до ${left.at(-1)} минут`);
-  has('docs/data.md', `${times(misses.length)} предсказал, когда деньги уйдут дальше. Обычно ошибался на ${middle(misses)} минут, сильнее всего на ${misses.at(-1)}`);
+  has('docs/data.md',
+    `${times(misses.length)} предсказал, когда деньги уйдут дальше. Обычно ошибался на ${middle(misses)} минут, сильнее всего на ${misses.at(-1)}`);
   has('docs/pdf.md', `за ${left[0]}–${left.at(-1)} минуты до последнего`);
 });
 
 test('кошельки в docs/data.md и docs/pdf.md', () => {
-  const coins = readCoins(readFileSync(file('data/crypto.csv'), 'utf8')).rows, wallets = findWallets(result, coins), { real, said, right } = usual.coins;
-  has('docs/data.md', `${transfers(coins.length)} на ${plural(new Set(coins.map(coin => coin.wallet)).size, 'кошелёк', 'кошелька', 'кошельков')}`);
+  const coins = readCoins(readFileSync(file('data/crypto.csv'), 'utf8')).rows;
+  const wallets = findWallets(result, coins);
+  const { real, said, right } = usual.coins;
+  has('docs/data.md',
+    `${transfers(coins.length)} на ${plural(new Set(coins.map(coin => coin.wallet)).size, 'кошелёк', 'кошелька', 'кошельков')}`);
   for (const { id, amount } of wallets) hasLine('docs/data.md', `| ${id} | `, ` | ${money(amount)} |`);
   has('docs/pdf.md', `пёс ${times(wallets[0].tries)} сдвинул эти переводы`);
   for (const path of ['docs/data.md', 'docs/pdf.md']) {
@@ -81,7 +94,9 @@ test('кошельки в docs/data.md и docs/pdf.md', () => {
 });
 
 test('docs/video.md: кадры идут подряд и вместе короче пяти минут', () => {
-  const frames = [...textOf('docs/video.md').matchAll(/^\| \d+ \| .+ \| (\d):(\d\d)–(\d):(\d\d) \| (\d+) \|$/gm)].map(([, ...numbers]) => numbers.map(Number));
+  const frames = [
+    ...textOf('docs/video.md').matchAll(/^\| \d+ \| .+ \| (\d):(\d\d)–(\d):(\d\d) \| (\d+) \|$/gm)
+  ].map(([, ...numbers]) => numbers.map(Number));
   let end = 0;
   for (const [m1, s1, m2, s2, long] of frames) {
     assert.deepEqual([m1 * 60 + s1, m2 * 60 + s2], [end, end + long]);
@@ -105,7 +120,8 @@ test('без телепорта у обоих платежей оценка бы
   has('docs/video.md', 'без телепорта оценка была бы ноль');
 });
 
-const checkLine = (name, { recall, precision, extra }) => has('docs/pdf.md', line(name, percent(recall), percent(precision), extra));
+const checkLine = (name, { recall, precision, extra }) => has('docs/pdf.md',
+  line(name, percent(recall), percent(precision), extra));
 
 test('docs/pdf.md: проверка на 60 городах и сравнение с простыми способами', () => {
   checkLine('60 городов, обычные мошенники', usual);
@@ -124,7 +140,8 @@ test('docs/pdf.md: чужой экзамен', { skip: noPython }, () => {
 });
 
 test('docs/pdf.md: телепорт простые правила не видят совсем', () => {
-  const fired = simpleRules(rows), inJump = new Set(cases.filter(item => item.kind === 'teleport').flatMap(item => item.rows));
+  const fired = simpleRules(rows);
+  const inJump = new Set(cases.filter(item => item.kind === 'teleport').flatMap(item => item.rows));
   assert.ok(rows.every((row, i) => !inJump.has(row) || fired[i] === 0));
   has('docs/pdf.md', 'простые правила из условия не заметили в них ничего');
   has('docs/data.md', `подняли бы ${plural(fired.filter(Boolean).length, 'тревогу', 'тревоги', 'тревог')}, и половина`);
@@ -133,18 +150,23 @@ test('docs/pdf.md: телепорт простые правила не видя�
 });
 
 test('docs/pdf.md: где пёс ошибается', () => {
-  has('docs/pdf.md', `из ${plural(usual.extra, 'ложной тревоги', 'ложных тревог', 'ложных тревог')} ${usual.traps['обычный перевод']} пришлись на обычные переводы`);
-  has('docs/pdf.md', `нашёл ${plural(careful.kinds['цепочка'].found, 'перевод', 'перевода', 'переводов')} из цепочек, а было ${careful.kinds['цепочка'].all}`);
+  has('docs/pdf.md',
+    `из ${plural(usual.extra, 'ложной тревоги', 'ложных тревог', 'ложных тревог')} ${usual.traps['обычный перевод']} пришлись на обычные переводы`);
+  has('docs/pdf.md',
+    `нашёл ${plural(careful.kinds['цепочка'].found, 'перевод', 'перевода', 'переводов')} из цепочек, а было ${careful.kinds['цепочка'].all}`);
 });
 
 test('число признаков в текстах', () => {
-  const words = { 13: 'тринадцат', 7: 'сем' }, all = words[FINDS.length], own = words[FINDS.filter(sign => sign.own).length];
+  const words = { 13: 'тринадцат', 7: 'сем' };
+  const all = words[FINDS.length];
+  const own = words[FINDS.filter(sign => sign.own).length];
   assert.ok(all && own, `признаков ${FINDS.length}: поправьте слова в этом тесте и в текстах`);
   has('README.md', `${all}ь признаков, ${own}ь наших`);
   has('docs/pdf.md', `${all}и признакам. Семь из них придумали мы`);
 });
 
 test('README.md: последняя проверка', () => {
-  has('README.md', `нашёл ${percent(usual.recall)} подозрительных переводов, ложных тревог ${usual.extra} на ${Math.round(usual.count / 1000)} тысяч`);
+  has('README.md',
+    `нашёл ${percent(usual.recall)} подозрительных переводов, ложных тревог ${usual.extra} на ${Math.round(usual.count / 1000)} тысяч`);
   has('README.md', `находит в ${percent(careful.recall)} случаев`);
 });

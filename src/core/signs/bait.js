@@ -21,7 +21,8 @@ export default {
         end = start + 1;
         while (end < bites.length && bites[end].given.time - bites[start].given.time <= NOSE.bait.period) end++;
         const caught = bites.slice(start, end);
-        if (new Set(caught.map(({ given }) => given.to)).size >= NOSE.bait.people) openCase(account, caught, free, report);
+        if (new Set(caught.map(({ given }) => given.to)).size >= NOSE.bait.people)
+          openCase(account, caught, free, report);
       }
     }
   },
@@ -43,10 +44,12 @@ function findBites(account, free) {
 function openCase(account, caught, free, report) {
   const given = caught.map(bite => bite.given), back = caught.map(bite => bite.back), rows = [...given, ...back];
   const last = back.reduce((time, row) => Math.max(time, row.time), 0);
-  const later = between(account.out, last - 1, last + NOSE.collector.drain).filter(row => !rows.includes(row) && row.amount >= total(back) * 0.2 && free(row));
+  const later = between(account.out, last - 1, last + NOSE.collector.drain).filter(row =>
+    !rows.includes(row) && row.amount >= total(back) * 0.2 && free(row));
   const gone = fitting(later, total(back) * 1.05);
   report.open('bait', [...rows, ...gone], { hub: account.id });
   const text = `Счёт раздал ${money(total(given))}, а ${people(distinct(back, 'from'))} вернули ему ${money(total(back))}`;
   for (const row of rows) report.note(row, 'bait', NOSE.bait.weight, text);
-  for (const row of gone) report.note(row, 'bait', NOSE.bait.weight, `${text}, и ${share(total(gone), total(back))} ушло дальше`);
+  for (const row of gone)
+    report.note(row, 'bait', NOSE.bait.weight, `${text}, и ${share(total(gone), total(back))} ушло дальше`);
 }

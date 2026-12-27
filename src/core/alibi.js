@@ -35,24 +35,36 @@ function salary({ in: income, out }, book, alibi) {
   });
 }
 
-/** Настоящую зарплату люди тратят каждый по-своему. Если трое и больше сразу передали её одному и тому же человеку, это не зарплата. */
+/**
+ * Настоящую зарплату люди тратят каждый по-своему. Если трое и больше сразу передали её одному и тому же человеку,
+ * это не зарплата.
+ */
 function handedOver(rows, book) {
   const { wait, share } = NOSE.chain;
   return sameHands(rows, ({ to, time, amount }) =>
-    between(book.get(to).out, time - 1, time + wait).find(row => row.amount <= amount && row.amount >= amount * share && !book.get(row.to).shop)?.to);
+    between(book.get(to).out, time - 1, time + wait).find(row =>
+      row.amount <= amount && row.amount >= amount * share && !book.get(row.to).shop)?.to);
 }
 
-/** На подарок люди скидываются из своих денег. Если трём и больше эти деньги только что прислал один и тот же человек, это не подарок. */
+/**
+ * На подарок люди скидываются из своих денег. Если трём и больше эти деньги только что прислал один и тот же
+ * человек, это не подарок.
+ */
 function givenBefore(rows, book) {
   const { wait, share } = NOSE.chain;
   return sameHands(rows, ({ from, time, amount }) =>
-    between(book.get(from).in, time - wait, time + 1).find(row => amount <= row.amount && amount >= row.amount * share)?.from);
+    between(book.get(from).in, time - wait, time + 1).find(row =>
+      amount <= row.amount && amount >= row.amount * share)?.from);
 }
 
-/** Отвечает, есть ли между двумя строками деньги, которые у трёх и больше людей прошли через одни и те же руки. Считает один раз на весь счёт. */
+/**
+ * Отвечает, есть ли между двумя строками деньги, которые у трёх и больше людей прошли через одни и те же руки.
+ * Считает один раз на весь счёт.
+ */
 function sameHands(rows, personOf) {
   const hands = rows.map(row => ({ person: personOf(row) })), times = countBy(hands, 'person'), until = [0];
-  for (const { person } of hands) until.push(until.at(-1) + (person !== undefined && times.get(person) >= NOSE.chain.minSteps ? 1 : 0));
+  for (const { person } of hands)
+    until.push(until.at(-1) + (person !== undefined && times.get(person) >= NOSE.chain.minSteps ? 1 : 0));
   return (start, end) => until[end] > until[start];
 }
 
@@ -61,11 +73,13 @@ function gift(account, book, alibi) {
   const { payers, period, drain, share } = NOSE.collector;
   const income = account.in.filter(row => !alibi.has(row.id)), came = sums(income);
   if (income.length < payers) return;
-  const passed = account.out.filter(row => !book.get(row.to).shop), spent = sums(passed); // покупка в магазине это и есть подарок
+  // покупка в магазине это и есть подарок
+  const passed = account.out.filter(row => !book.get(row.to).shop), spent = sums(passed);
   const isPassed = givenBefore(income, book);
   let told = 0; // до этого места переводы уже объяснили
   eachWindow(income, period, ['from', 'amount'], (start, end, friends, amounts) => {
-    if (friends < payers || amounts > 2 || income[start].channel === 'card') return; // картой платят в магазине, а не другу
+    // картой платят в магазине, а не другу
+    if (friends < payers || amounts > 2 || income[start].channel === 'card') return;
     const last = income[end - 1].time;
     if (spent(...range(passed, last, last + drain)) >= came(start, end) * share) return;
     if (isPassed(start, end)) return;

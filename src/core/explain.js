@@ -25,8 +25,14 @@ export function explainAccount(account) {
 /** О чём спросить владельца. Если счёт могли взломать, начинаем с этого: тогда и остальное сделал не он. */
 function questionsFor({ id, shop, notes }) {
   if (shop || !notes.length) return [];
-  const main = notes.find(({ role }) => HACKED.has(role)) ?? notes[0], next = notes.find(note => note.role !== main.role);
-  const ask = ({ role, item }) => { const rows = ownRows(id, item); return QUESTIONS[role](rows, { came: rows.filter(row => row.to === id), sent: rows.filter(row => row.from === id) }); };
+  const main = notes.find(({ role }) => HACKED.has(role)) ?? notes[0];
+  const next = notes.find(note => note.role !== main.role);
+  const ask = ({ role, item }) => {
+    const rows = ownRows(id, item);
+    return QUESTIONS[role](rows, {
+      came: rows.filter(row => row.to === id), sent: rows.filter(row => row.from === id),
+    });
+  };
   return [...new Set([...ask(main), ...(next ? ask(next).slice(0, 1) : [])])];
 }
 
@@ -52,7 +58,8 @@ export function adviceFor(account) {
 /** Что сделать с переводом: совет его дела, а если дела нет, то спросить владельца. */
 export function adviceForRow(row) {
   if (row.cases.length) return row.cases[0].ask;
-  if (row.risk.alibi === 'purchase') return `Похоже на покупку. Если сумма смущает, спросите владельца ${row.from}, что он купил`;
+  if (row.risk.alibi === 'purchase')
+    return `Похоже на покупку. Если сумма смущает, спросите владельца ${row.from}, что он купил`;
   return row.risk.score >= 40 ? askOwner(row) : null;
 }
 
@@ -73,7 +80,8 @@ function calmFacts({ in: income, out, cases, age: days }) {
     if (rows.length) facts.push({ text: text(rows), rows });
   }
   const usual = quiet.filter(row => !row.risk.alibi);
-  if (usual.length) facts.push({ text: `${transfers(usual.length)} на ${money(total(usual))} выглядят обычно.`, rows: [] });
+  if (usual.length)
+    facts.push({ text: `${transfers(usual.length)} на ${money(total(usual))} выглядят обычно.`, rows: [] });
   if (days >= 365) facts.push({ text: `Счёт открыт давно: ${age(days)} назад.`, rows: [] });
   return facts;
 }
@@ -92,7 +100,9 @@ const RECEIVED = (rows, { came, sent }) => [
   ...(sent.length ? ['Почему деньги сразу ушли дальше и кому?'] : []),
   FROM_WHOM[1],
 ];
-const BIG = ([row]) => [...OWN_HANDS(row), 'За что вы платили и знаете ли вы получателя лично?', 'Перед переводом вам кто-нибудь звонил?'];
+const BIG = ([row]) => [
+  ...OWN_HANDS(row), 'За что вы платили и знаете ли вы получателя лично?', 'Перед переводом вам кто-нибудь звонил?',
+];
 const OWN_HANDS = row => [`Это вы отправили ${money(row.amount)} ${when(row)}?`];
 
 const PAID = ([row]) => [
@@ -121,7 +131,10 @@ const QUESTIONS = {
   ],
   payer: PAID,
   lured: PAID,
-  tested: rows => [`Это вы заплатили ${sum(rows)} ${when(rows[0])}?`, 'Карта сейчас у вас?', 'Говорили ли вы кому-нибудь номер карты или код из СМС?'],
+  tested: rows => [
+    `Это вы заплатили ${sum(rows)} ${when(rows[0])}?`, 'Карта сейчас у вас?',
+    'Говорили ли вы кому-нибудь номер карты или код из СМС?',
+  ],
   ring: (rows, { sent: [row] }) => [
     `Кому и за что вы отправили ${money(row.amount)} ${when(row)}?`,
     'Знаете ли вы, что эти деньги прошли по кругу и вернулись?',
@@ -135,9 +148,17 @@ const QUESTIONS = {
     `Вам прислали ${sum(came)}. За что платили эти люди?`,
     'Откуда деньги, которые вы вернули им с прибылью?', FROM_WHOM[1],
   ],
-  pack: (rows, { sent }) => [`Кому и за что вы отправили ${sum(sent)}?`, 'Знаете ли вы людей, которые платили туда же в это же время?', ...FROM_WHOM],
+  pack: (rows, { sent }) => [
+    `Кому и за что вы отправили ${sum(sent)}?`, 'Знаете ли вы людей, которые платили туда же в это же время?',
+    ...FROM_WHOM,
+  ],
   splitter: rows => [`Почему ${sum(rows)} отправили частями, а не одним переводом?`, FROM_WHOM[0]],
   target: RECEIVED,
-  burst: rows => [`Ночью ${day(rows[0].time)} с вашего счёта ушло ${sum(rows)}. Это были вы?`, 'Карта и телефон сейчас у вас?', 'Говорили ли вы кому-нибудь код из СМС?'],
-  card: rows => [`Карта сейчас у вас? Где вы были ${day(rows[0].time)}?`, 'Говорили ли вы кому-нибудь номер карты или код из СМС?'],
+  burst: rows => [
+    `Ночью ${day(rows[0].time)} с вашего счёта ушло ${sum(rows)}. Это были вы?`, 'Карта и телефон сейчас у вас?',
+    'Говорили ли вы кому-нибудь код из СМС?',
+  ],
+  card: rows => [
+    `Карта сейчас у вас? Где вы были ${day(rows[0].time)}?`, 'Говорили ли вы кому-нибудь номер карты или код из СМС?',
+  ],
 };

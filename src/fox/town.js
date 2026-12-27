@@ -108,16 +108,22 @@ export class Town {
     repeat(whole(1, 3), () => { // зарплата
       const company = this.account(whole(400, 3000)), time = this.moment(9, 16), base = between(90, 300) * 1000;
       repeat(whole(9, 40), () => {
-        const moment = time + between(0, 90) * MINUTE, worker = pick(this.people), amount = round(base * between(0.8, 1.9), 500);
+        const moment = time + between(0, 90) * MINUTE;
+        const worker = pick(this.people);
+        const amount = round(base * between(0.8, 1.9), 500);
         this.pay(moment, company, worker, amount, { channel: 'web', trap: 'зарплата' });
       });
     });
     repeat(whole(0, 2), () => { // сбор на подарок
       const hero = pick(this.settled), time = this.moment(), sum = pick([1000, 2000, 3000, 5000, 10000]);
-      for (const guest of this.crowd(whole(6, 18), hero)) this.pay(time + between(0, 30) * HOUR, guest, hero, sum, { trap: 'подарок' });
+      for (const guest of this.crowd(whole(6, 18), hero))
+        this.pay(time + between(0, 30) * HOUR, guest, hero, sum, { trap: 'подарок' });
     });
     repeat(whole(1, 5), () => { // крупная покупка
-      const moment = this.moment(), person = pick(this.settled), shop = pick(this.shops), amount = between(300, 5000) * 1000;
+      const moment = this.moment();
+      const person = pick(this.settled);
+      const shop = pick(this.shops);
+      const amount = between(300, 5000) * 1000;
       this.pay(moment, person, shop, amount, { channel: pick(['card', 'web']), trap: 'покупка' });
     });
     repeat(whole(0, 3), () => { // вернул долг другу
@@ -128,16 +134,27 @@ export class Town {
 
   hour() {
     const { next, between } = this.random, dice = next();
-    return dice < 0.05 ? between(0, 6) : dice < 0.12 ? between(6, 9) : dice < 0.95 ? between(9, 21.5) : between(21.5, 24);
+    return dice < 0.05
+      ? between(0, 6)
+      : dice < 0.12
+      ? between(6, 9)
+      : dice < 0.95
+      ? between(9, 21.5)
+      : between(21.5, 24);
   }
 
   /** Сколько деньги лежат на счёте посредника и сколько он оставляет себе. */
   pause() { return (this.hard ? 4 * 700 ** this.random.next() : this.random.between(4, 90)) * MINUTE; }
   fee() { return this.random.between(0.005, this.hard ? 0.28 : 0.12); }
-  moment(from = 8.5, to = 21) { return START + this.random.whole(1, this.days - 3) * DAY + this.random.between(from, to) * HOUR; }
+  moment(from = 8.5, to = 21) {
+    return START + this.random.whole(1, this.days - 3) * DAY + this.random.between(from, to) * HOUR;
+  }
   other(person) { let found = person; while (found === person) found = this.random.pick(this.people); return found; }
   /** Обычный мошенник держится первого числа, а осторожный второго. */
   dare(bold, careful) { return this.hard ? careful : bold; }
   mule() { return this.random.chance(0.75) ? this.account(this.random.whole(2, 45)) : this.random.pick(this.people); }
-  crowd(size, except) { const found = new Set(); while (found.size < size) { const person = this.other(except); found.add(person); } return found; }
+  crowd(size, except) {
+    const found = new Set();
+    while (found.size < size) { const person = this.other(except); found.add(person); } return found;
+  }
 }

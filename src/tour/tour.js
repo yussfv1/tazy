@@ -22,12 +22,18 @@ const remember = () => { try { localStorage.setItem(STORE, 'да'); } catch { /*
 export async function startTour() {
   if (busy) return;
   busy = true;
-  const story = await readStory().catch(problem => { console.warn('Вступление не показать:', problem.message); return null; });
+  const story = await readStory().catch(problem => {
+    console.warn('Вступление не показать:', problem.message);
+    return null;
+  });
   if (!story) return finish();
   const own = app.result && !app.example;
   film = playFilm(story, {
     onClose: finish,
-    actions: [{ title: 'Попробовать самому', main: true, onclick: practice }, own ? { title: 'Вернуться к моему файлу' } : { title: 'Открыть свой файл', onclick: () => chooseFile() }].map(action => ({ onclick: () => {}, ...action })),
+    actions: [
+      { title: 'Попробовать самому', main: true, onclick: practice },
+      own ? { title: 'Вернуться к моему файлу' } : { title: 'Открыть свой файл', onclick: () => chooseFile() },
+    ].map(action => ({ onclick: () => {}, ...action })),
   });
 }
 

@@ -21,7 +21,8 @@ for (const row of rows) for (const bark of duty.add([row])) barks.set(row.id, ba
 test('на каждую цепочку пёс лает с первого же перевода', () => {
   const chains = cases.filter(item => item.kind === 'chain');
   assert.equal(chains.length, 5);
-  for (const item of chains) for (const row of item.rows) assert.ok(barks.has(row.id), `дело ${item.number}: промолчал на ${row.id}`);
+  for (const item of chains)
+    for (const row of item.rows) assert.ok(barks.has(row.id), `дело ${item.number}: промолчал на ${row.id}`);
 });
 
 test('до банкомата остаётся больше часа', () => {
@@ -33,11 +34,13 @@ test('до банкомата остаётся больше часа', () => {
 test('в спокойный перевод пёс почти не лает: за месяц зря только один раз', () => {
   assert.ok(barks.size <= 90, `лаял ${barks.size} раз`);
   const suspicious = new Set(cases.flatMap(item => item.rows.map(row => row.id)));
-  assert.deepEqual([...barks.keys()].filter(id => !suspicious.has(id)), ['T000357']); // крупная покупка: что это магазин, видно только по следующим дням
+  // крупная покупка: что это магазин, видно только по следующим дням
+  assert.deepEqual([...barks.keys()].filter(id => !suspicious.has(id)), ['T000357']);
 });
 
 test('зарплата только началась: пёс ждёт, а не лает', () => {
-  const barksAt = (when, options) => new Duty([...usualLife('Аня'), ...usualLife('Болат')]).add([pay(when, 'фирма', 'Вера', 400_000, options)]).length;
+  const barksAt = (when, options) =>
+    new Duty([...usualLife('Аня'), ...usualLife('Болат')]).add([pay(when, 'фирма', 'Вера', 400_000, options)]).length;
   assert.equal(barksAt('2026-11-10 11:00', { channel: 'web', age: 900 }), 0);
   assert.equal(barksAt('2026-11-10 11:00', { channel: 'mobile', age: 900 }), 1, 'с телефона зарплату не платят');
   assert.equal(barksAt('2026-11-10 11:00', { channel: 'web', age: 20 }), 1, 'новый счёт на фирму не похож');
@@ -54,7 +57,9 @@ test('след: откуда пришли деньги и где они сейч
 
 test('у первого перевода срок берётся из прошлых цепочек, а в самом начале его нет', () => {
   assert.equal(barks.get('T000743').next.own, false);
-  assert.equal(barks.get(cases.filter(item => item.kind === 'chain').sort((a, b) => a.start - b.start)[0].rows[0].id).next, null);
+  assert.equal(
+    barks.get(cases.filter(item => item.kind === 'chain').sort((a, b) => a.start - b.start)[0].rows[0].id).next,
+    null);
 });
 
 test('деньги ушли через банкомат: ждать больше нечего', () => {
@@ -75,7 +80,12 @@ test('человек сказал «это свои»: дальше пёс мо�
   const [bark] = watch.add([rows[start]]);
   assert.equal(bark.item.kind, 'amount');
   watch.trust(bark.trail.map(row => row.from)); // так же делает кнопка в окошке: она знает только тех, кто уже отправил
-  assert.deepEqual(rows.slice(start + 1).filter(row => row.time < rows[start].time + 90 * MINUTE).flatMap(row => watch.add([row])).filter(({ trail }) => trail[0].id === 'T000743'), []);
+  assert.deepEqual(
+    rows.slice(start + 1)
+      .filter(row => row.time < rows[start].time + 90 * MINUTE)
+      .flatMap(row => watch.add([row]))
+      .filter(({ trail }) => trail[0].id === 'T000743'),
+    []);
 });
 
 test('порог: чем он выше, тем реже лай', () => {
@@ -84,7 +94,9 @@ test('порог: чем он выше, тем реже лай', () => {
 });
 
 test('те же строки второй раз не считаются новыми, а переводы приложения не меняются', () => {
-  const past = usualLife('A'), fresh = pay('2026-11-20 12:00', 'A', 'B', 900_000), before = JSON.stringify([past, fresh]);
+  const past = usualLife('A');
+  const fresh = pay('2026-11-20 12:00', 'A', 'B', 900_000);
+  const before = JSON.stringify([past, fresh]);
   const watch = new Duty(past);
   assert.equal(watch.add([...past, fresh]).length, 1);
   assert.deepEqual(watch.add([...past, fresh]), []);
@@ -94,7 +106,9 @@ test('те же строки второй раз не считаются нов�
 test('показ: берём цепочку до банкомата, а прошлое пёс знает только до её начала', () => {
   const show = pickShow({ rows, cases });
   assert.equal(show.item.rows[0].id, 'T000743');
-  assert.ok(show.past.every(row => row.time < show.from) && show.rows.every(row => row.time >= show.from && row.time <= show.to));
+  assert.ok(
+    show.past.every(row => row.time < show.from)
+      && show.rows.every(row => row.time >= show.from && row.time <= show.to));
   assert.ok(show.rows.length > 5 && show.past.length + show.rows.length < rows.length);
 });
 
@@ -119,10 +133,15 @@ test('вставленный текст: находим счета и опера
 });
 
 test('номер счёта могут написать с пробелами или русскими буквами, а сумма за номер не сойдёт', () => {
-  const file = analyze([pay('2026-11-10 12:00', 'KZ75125KZT1000000162', 'ACC0148', 5000), pay('2026-11-10 13:00', 'ACC0148', '476000', 5000)]);
+  const file = analyze([
+    pay('2026-11-10 12:00', 'KZ75125KZT1000000162', 'ACC0148', 5000),
+    pay('2026-11-10 13:00', 'ACC0148', '476000', 5000),
+  ]);
   assert.deepEqual(sniff('Счёт KZ75 125K ZT10 0000 0162, сумма 476 000 ₸', file).accounts, ['KZ75125KZT1000000162']);
   assert.deepEqual(sniff('асс0148', file).accounts, ['ACC0148']);
-  assert.deepEqual(sniff('KZ75 125K ZT10 0000 9999', file), { accounts: [], rows: [], strangers: ['KZ75125KZT1000009999'] });
+  assert.deepEqual(sniff('KZ75 125K ZT10 0000 9999', file), {
+    accounts: [], rows: [], strangers: ['KZ75125KZT1000009999'],
+  });
 });
 
 test('очередь тревог: знакомый след обновляется, а чужая тревога ждёт своей очереди', () => {
@@ -143,7 +162,8 @@ test('очередь тревог: знакомый след обновляет�
 
 test('слова тревоги: каждый шаг цепочки пёс рассказывает по-новому, а у банкомата называет сумму', () => {
   const show = pickShow({ rows, cases }), duty = new Duty(show.past);
-  const said = show.rows.flatMap(row => duty.add([row])).map(alarm => alarmText(alarm).map(part => part.strong ?? part.wide ?? part).join('').replaceAll('\u00A0', ' '));
+  const said = show.rows.flatMap(row => duty.add([row])).map(alarm =>
+    alarmText(alarm).map(part => part.strong ?? part.wide ?? part).join('').replaceAll('\u00A0', ' '));
   assert.deepEqual(said, [
     'ACC0158 отправил 476 000 ₸. Раньше он таких сумм не отправлял. Если это обман, дальше их отправят около 12:16.',
     'Через 22 минуты 98% ушло дальше, на счёт ACC0162. Деньги не задержались.',

@@ -6,7 +6,8 @@ export function trailTo(row, rows) {
   const { wait, share } = NOSE.chain, trail = [row];
   for (;;) {
     const [first] = trail;
-    const before = rows.findLast(item => item.to === first.from && item.time <= first.time && first.time - item.time <= wait
+    const before = rows.findLast(
+      item => item.to === first.from && item.time <= first.time && first.time - item.time <= wait
       && first.amount <= item.amount && first.amount >= item.amount * share && !trail.includes(item));
     if (!before) return trail;
     trail.unshift(before);

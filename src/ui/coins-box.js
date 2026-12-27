@@ -1,4 +1,5 @@
-// Список «Кошельки» на экране «Дела». Он появляется из второго файла: переводов на крипто-кошельки. Оценки этот файл не меняет.
+// Список «Кошельки» на экране «Дела». Он появляется из второго файла: переводов на крипто-кошельки. Оценки этот
+// файл не меняет.
 import { decodeFile } from '../core/csv.js';
 import { plural } from '../core/words.js';
 import { COIN_COLUMNS } from '../crypto/read.js';
@@ -32,7 +33,9 @@ const failure = ({ file, error, problems }) => [
   el('div', { role: 'alert' },
     el('h3', null, `${file} не открылся`), el('p', null, error),
     problems.map(({ line, text }) => el('p.hint', null, `Строка ${line}: ${text}`)),
-    el('p.hint', null, 'Нужны колонки: ', COIN_COLUMNS.map(({ key }, i) => [i > 0 && ', ', el('code', null, key)]), '.')),
+    el('p.hint', null, 'Нужны колонки: ',
+      COIN_COLUMNS.map(({ key }, i) => [i > 0 && ', ', el('code', null, key)]),
+      '.')),
   el('button', { type: 'button', onclick: chooseCoins }, 'Выбрать другой файл'),
   el('button.link', { type: 'button', onclick: forgetCoins }, 'Убрать'),
 ];
@@ -40,7 +43,9 @@ const failure = ({ file, error, problems }) => [
 function loaded(crypto) {
   const { size, found } = aboutCoins(crypto, app.result.rows);
   return [
-    el('p.hint', null, `${crypto.file}: ${size}. ${found}`, crypto.problemCount > 0 && ` Не прочитал ${plural(crypto.problemCount, 'строку', 'строки', 'строк')}.`, crypto.example && ' Файл учебный, его придумали мы.'),
+    el('p.hint', null, `${crypto.file}: ${size}. ${found}`,
+      crypto.problemCount > 0 && ` Не прочитал ${plural(crypto.problemCount, 'строку', 'строки', 'строк')}.`,
+      crypto.example && ' Файл учебный, его придумали мы.'),
     el('button.link', { type: 'button', onclick: forgetCoins }, 'Убрать этот файл'),
   ];
 }

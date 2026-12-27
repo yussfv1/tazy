@@ -9,7 +9,8 @@ export function answer(text) {
   const ids = [...new Set([...accounts, ...rows.flatMap(item => [item.from, item.to])])];
   if (ids.length > 1) return { kind: 'seen', ids, pasted: true };
   if (ids.length) return { kind: 'account', id: ids[0] };
-  return { kind: 'missing', text: strangers[0] ?? null }; // чужой текст на экран не выводим: вдруг человек случайно вставил пароль
+  // чужой текст на экран не выводим: вдруг человек случайно вставил пароль
+  return { kind: 'missing', text: strangers[0] ?? null };
 }
 
 /** Состояние окошка → дело, перевод или счёт в приложении: { type, id } */

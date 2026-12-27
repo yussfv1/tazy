@@ -30,9 +30,11 @@ export default {
 
 function nightSeries(rows, report, minTotal) {
   const { count, period, pause, weight } = NOSE.night;
-  const nights = sums(rows.map(row => ({ amount: Number(isNight(row.time)) }))); // сколько ночных переводов в любом куске списка
+  // сколько ночных переводов в любом куске списка
+  const nights = sums(rows.map(row => ({ amount: Number(isNight(row.time)) })));
   eachWindow(rows, period, ['to'], (start, end, receivers) => {
-    if (receivers < count || nights(start, end) * 2 < end - start) return; // серия могла начаться ночью, а закончиться утром
+    // серия могла начаться ночью, а закончиться утром
+    if (receivers < count || nights(start, end) * 2 < end - start) return;
     // Серия длиннее часа: добираем хвост, пока паузы между переводами короткие
     while (end < rows.length && rows[end].time - rows[end - 1].time <= pause) end++;
     const batch = rows.slice(start, end), large = total(batch) >= minTotal;

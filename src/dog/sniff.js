@@ -1,7 +1,9 @@
 // Человек вставил кусок текста. Ищем в нём номера счетов и операций из открытого файла.
 import { twins } from '../core/search.js';
 
-const LONG = 10; // такие номера часто пишут кусками: «KZ75 125K ZT10 0000 0162». Короткие не склеиваем, иначе за номер сойдёт любая сумма
+// такие номера часто пишут кусками: «KZ75 125K ZT10 0000 0162». Короткие не склеиваем, иначе за номер сойдёт
+// любая сумма
+const LONG = 10;
 const shapeOf = word => word.replace(/\p{L}/gu, 'A').replace(/\d/g, '0');
 const keyOf = word => twins(word.toLowerCase());
 
@@ -10,9 +12,12 @@ const keyOf = word => twins(word.toLowerCase());
  * strangers: слова, которые похожи на номер счёта, но в файле их нет
  */
 export function sniff(text, { accounts, rows }) {
-  const names = new Map([...accounts.keys()].map(id => [keyOf(id), id])), operations = new Map(rows.map(row => [keyOf(row.id), row]));
-  const shapes = new Set([...names.keys()].map(shapeOf)), longest = [...names.keys()].reduce((most, { length }) => Math.max(most, length), 0);
-  const words = text.split(/[^\p{L}\d_-]+/u).filter(Boolean), found = { accounts: new Set(), rows: new Set(), strangers: new Set() };
+  const names = new Map([...accounts.keys()].map(id => [keyOf(id), id]));
+  const operations = new Map(rows.map(row => [keyOf(row.id), row]));
+  const shapes = new Set([...names.keys()].map(shapeOf));
+  const longest = [...names.keys()].reduce((most, { length }) => Math.max(most, length), 0);
+  const words = text.split(/[^\p{L}\d_-]+/u).filter(Boolean);
+  const found = { accounts: new Set(), rows: new Set(), strangers: new Set() };
 
   for (let i = 0; i < words.length; i++) {
     const tries = [{ key: keyOf(words[i]), end: i }, ...glued(words, i, longest)];

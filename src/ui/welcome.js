@@ -19,7 +19,8 @@ export function welcome({ onTour, install }) {
         el('button', { type: 'button', onclick: () => openExample() }, 'Попробовать на примере')),
       el('p.hint', null, icon('lock'), 'Файл остаётся на вашем компьютере')),
     el('nav.welcome-links', { 'aria-label': 'Ещё' },
-      link('Обучение', 'play', onTour), link('Точность', 'check', () => go('check')), link('Как считает', 'help', () => go('rules')),
+      link('Обучение', 'play', onTour), link('Точность', 'check', () => go('check')),
+      link('Как считает', 'help', () => go('rules')),
       install && link('Установить', 'save', install)));
 }
 
@@ -32,9 +33,14 @@ export function errorBox() {
     el('p', null, error.text),
     error.problems.length > 0 && problemList(error.problems),
     el('details', null, el('summary', null, 'Какие колонки нужны'),
-      el('table', null, error.columns.map(column => el('tr', null, el('th', null, column.key), el('td', null, column.title), el('td', null, column.example))))));
+      el('table', null,
+        error.columns.map(column => el('tr', null, el('th', null, column.key),
+          el('td', null, column.title),
+          el('td', null, column.example))))));
 }
 
-export const problemList = problems => el('ul', null, problems.map(({ line, text }) => el('li', null, `Строка ${line}: ${text}`)));
+export const problemList = problems => el('ul', null,
+  problems.map(({ line, text }) => el('li', null, `Строка ${line}: ${text}`)));
 
-export const reading = () => el('section.welcome', null, el('div.welcome-middle', { role: 'status' }, hound('sniff'), el('p.lead', null, 'Читаю файл')));
+export const reading = () => el('section.welcome', null,
+  el('div.welcome-middle', { role: 'status' }, hound('sniff'), el('p.lead', null, 'Читаю файл')));

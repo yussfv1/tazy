@@ -21,7 +21,8 @@ export default {
       const senders = distinct(rows, 'from');
       if (senders < NOSE.pack.accounts || total(rows) < book.scaled(NOSE.pack.minTotal)) continue;
       if (isSavingsCircle(rows)) {
-        for (const row of rows) report.note(row, 'circle', 0, 'Похоже на кассу взаимопомощи: люди по очереди скидываются друг другу поровну');
+        for (const row of rows)
+          report.note(row, 'circle', 0, 'Похоже на кассу взаимопомощи: люди по очереди скидываются друг другу поровну');
         continue;
       }
       report.open('pack', rows);
@@ -31,7 +32,10 @@ export default {
   },
 };
 
-/** Касса взаимопомощи: все вносят одинаково, и почти каждый получатель сам тоже платит. У чужих посредников так не бывает. */
+/**
+ * Касса взаимопомощи: все вносят одинаково, и почти каждый получатель сам тоже платит. У чужих посредников так
+ * не бывает.
+ */
 function isSavingsCircle(rows) {
   const payers = new Set(rows.map(row => row.from)), receivers = [...new Set(rows.map(row => row.to))];
   return distinct(rows, 'amount') === 1 && receivers.filter(id => payers.has(id)).length > receivers.length / 2;

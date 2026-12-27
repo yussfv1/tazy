@@ -4,10 +4,13 @@ import { chains, findShapes, toGray, toGrid, waysToCut } from './shapes.js';
 
 const FAR = 0.11;          // если знак отличается от образца сильнее, это другой знак
 const SURE = 0.07;         // а в среднем по номеру отличие должно быть ещё меньше
-const DOUBT = 0.012;       // если другой знак подходит почти так же хорошо, пёс молчит: лучше пропустить, чем назвать чужой счёт
+// если другой знак подходит почти так же хорошо, пёс молчит: лучше пропустить, чем назвать чужой счёт
+const DOUBT = 0.012;
 const SHAPE_WEIGHT = 0.35; // насколько важна ширина знака
-const SPACE = { gap: 0.44, step: 1.02 }; // пробел это когда и промежуток широкий, и середины знаков далеко (в долях высоты)
-const REACH = { usual: 0.65, marks: 1.3 }; // как далеко стоит следующий знак. Если внутри номеров бывают чёрточки, то дальше: сами они не видны
+// пробел это когда и промежуток широкий, и середины знаков далеко (в долях высоты)
+const SPACE = { gap: 0.44, step: 1.02 };
+// как далеко стоит следующий знак. Если внутри номеров бывают чёрточки, то дальше: сами они не видны
+const REACH = { usual: 0.65, marks: 1.3 };
 const FONTS = 3;           // сколько шрифтов с этого экрана проверяем подробно
 
 /**
@@ -15,8 +18,10 @@ const FONTS = 3;           // сколько шрифтов с этого экр
  * Возвращает функцию: картинка → [{ id, x, y, width, height }]
  */
 export function reader(names, samples) {
-  const known = new Set(names), starts = new Set(names.flatMap(name => Array.from(name, (_, i) => name.slice(0, i + 1))));
-  const marks = [...new Set(names.join('').match(/[^\p{L}\d]/gu))]; // чёрточка или пробел внутри номера: на картинке это просто пустое место
+  const known = new Set(names);
+  const starts = new Set(names.flatMap(name => Array.from(name, (_, i) => name.slice(0, i + 1))));
+  // чёрточка или пробел внутри номера: на картинке это просто пустое место
+  const marks = [...new Set(names.join('').match(/[^\p{L}\d]/gu))];
 
   return image => {
     const picture = toGray(image), reach = marks.length ? REACH.marks : REACH.usual;
@@ -67,7 +72,9 @@ function readWord({ shapes, ways }, start, picture, sets, { starts, known, marks
       let text = id, total = sum, least = margin;
       for (const grid of way) {
         // Быстрый отсев: такого начала нет ни у одного счёта, дальше можно не смотреть
-        if (!text && !set.letters.some(sample => starts.has(sample.letter) && distance(grid, sample, FAR) < FAR)) { text = null; break; }
+        if (
+          !text && !set.letters.some(sample => starts.has(sample.letter) && distance(grid, sample, FAR) < FAR))
+          { text = null; break; }
         const { letter, near, second } = nearest(set, grid);
         text += letter;
         if (!letter || !starts.has(text)) { text = null; break; }
@@ -77,7 +84,8 @@ function readWord({ shapes, ways }, start, picture, sets, { starts, known, marks
       if (text) step(set, i + 1, text, total, least);
     }
   };
-  for (const set of sets) if (Math.abs(set.height - height) <= Math.max(1, height * 0.1)) step(set, start, '', 0, Infinity);
+  for (const set of sets)
+    if (Math.abs(set.height - height) <= Math.max(1, height * 0.1)) step(set, start, '', 0, Infinity);
   return best;
 }
 

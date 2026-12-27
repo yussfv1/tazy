@@ -60,7 +60,9 @@ export function readTable(text, columns, read) {
     const { cells, open } = splitLine(lines[i], delimiter);
     if (!cells.some(cell => cell.trim())) continue; // пустая строка или хвост «;;;;» из Excel
     const value = key => tidy(cells[place[key]]);
-    const broken = open ? `${value(first)}: кавычка открыта, но не закрыта` : wrongLength(cells, header.length, value(first));
+    const broken = open
+      ? `${value(first)}: кавычка открыта, но не закрыта`
+      : wrongLength(cells, header.length, value(first));
     const result = broken ? { problem: broken } : read(value, seen, i + 1);
     if (result.problem) {
       problemCount++;
@@ -72,7 +74,9 @@ export function readTable(text, columns, read) {
   }
 
   if (!rows.length) {
-    const why = problemCount ? 'Ни одну строку не получилось прочитать.' : 'В файле только названия колонок, а переводов нет.';
+    const why = problemCount
+      ? 'Ни одну строку не получилось прочитать.'
+      : 'В файле только названия колонок, а переводов нет.';
     return { ...fail(why), problems, problemCount };
   }
   rows.sort((a, b) => a.time - b.time || (a.id < b.id ? -1 : 1));
@@ -136,7 +140,11 @@ export function parseTime(text) {
   const [year, month, day] = iso ? [iso[1], iso[2], iso[3]] : [local[3], local[2], local[1]];
   const [hour, minute, second] = (iso ?? local).slice(4, 7).map(part => Number(part ?? 0));
   const time = Date.UTC(year, month - 1, day, hour, minute, second), check = new Date(time);
-  const real = check.getUTCMonth() === month - 1 && check.getUTCDate() === Number(day) && hour < 24 && minute < 60 && second < 60;
+  const real = check.getUTCMonth() === month - 1
+    && check.getUTCDate() === Number(day)
+    && hour < 24
+    && minute < 60
+    && second < 60;
   return real ? time + shiftHome((iso ?? local)[7]) : null;
 }
 
@@ -159,7 +167,9 @@ export function parseAmount(text) {
   // Точка или запятая через каждые три цифры разделяет тысячи: тиын бывает не больше двух цифр
   for (const [group, point] of [['.', ','], [',', '.']]) {
     const [whole, rest = '', extra] = digits.split(point), groups = whole.split(group);
-    const thousands = groups.length > 1 && /^[1-9]\d{0,2}$/.test(groups[0]) && groups.slice(1).every(part => /^\d{3}$/.test(part));
+    const thousands = groups.length > 1
+      && /^[1-9]\d{0,2}$/.test(groups[0])
+      && groups.slice(1).every(part => /^\d{3}$/.test(part));
     if (thousands && extra === undefined && /^\d{0,2}$/.test(rest)) return Number(`${groups.join('')}.${rest || 0}`);
   }
   const plain = digits.replace(',', '.');
@@ -196,7 +206,8 @@ export function chooseDelimiter(line) {
 
 /**
  * Режем одну строку на значения. Внутри кавычек разделитель считается обычным знаком.
- * Кавычка работает только в начале значения, а перенос строки её закрывает: одна опечатка портит одну строку, а не весь файл.
+ * Кавычка работает только в начале значения, а перенос строки её закрывает: одна опечатка портит одну строку, а
+ * не весь файл.
  */
 export function splitLine(line, delimiter) {
   if (!line.includes('"')) return { cells: line.split(delimiter), open: false };

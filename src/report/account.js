@@ -38,9 +38,14 @@ export function buildAccountReport({ result, id, file, crypto = null, now = new 
 
 /** Все переводы счёта по порядку. Если их очень много, оставляем самые рискованные. */
 function ownTransfers(rows) {
-  const shown = [...rows].sort((a, b) => b.risk.score - a.risk.score || b.time - a.time).slice(0, MAX_ROWS).sort((a, b) => a.time - b.time);
+  const shown = [...rows]
+    .sort((a, b) => b.risk.score - a.risk.score || b.time - a.time)
+    .slice(0, MAX_ROWS)
+    .sort((a, b) => a.time - b.time);
   return {
     transfers: shown.map(row => describeRow(row, [])),
-    more: rows.length > MAX_ROWS ? `Показаны ${MAX_ROWS} самых рискованных из ${rows.length}. Остальные есть в таблице.` : null,
+    more: rows.length > MAX_ROWS
+      ? `Показаны ${MAX_ROWS} самых рискованных из ${rows.length}. Остальные есть в таблице.`
+      : null,
   };
 }

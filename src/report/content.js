@@ -21,7 +21,8 @@ const texts = risk => risk.reasons.map(reason => reason.text);
 const byRisk = (a, b) => b.risk.score - a.risk.score;
 
 /**
- * @param marked что человек отметил для проверки: «case:3», «group:1», «row:T000743», «account:ACC0162», «wallet:WAL0007»
+ * @param marked что человек отметил для проверки: «case:3», «group:1», «row:T000743», «account:ACC0162»,
+ * «wallet:WAL0007»
  * @param crypto второй файл с кошельками, если его открыли
  * @param now когда собрали отчёт
  */
@@ -30,7 +31,8 @@ export function buildReport({ result, marked, file, crypto = null, now = new Dat
   const isMarked = (type, id) => marked.has(`${type}:${id}`);
   const groups = result.groups.filter(group => isMarked('group', group.number));
   const wallets = known.filter(wallet => isMarked('wallet', wallet.id));
-  const together = new Set([...groups, ...wallets].flatMap(item => item.cases)); // вместе с группой или кошельком печатаем и все их дела
+  // вместе с группой или кошельком печатаем и все их дела
+  const together = new Set([...groups, ...wallets].flatMap(item => item.cases));
   const cases = result.cases.filter(item => isMarked('case', item.number) || together.has(item));
   const rows = result.rows.filter(row => isMarked('row', row.id)).sort(byRisk);
   const accounts = [...result.accounts.values()].filter(account => isMarked('account', account.id)).sort(byRisk);
@@ -46,12 +48,14 @@ export function buildReport({ result, marked, file, crypto = null, now = new Dat
       { value: money(summary.amount), name: 'всего в файле' },
       fact(summary.cases, 'дело', 'дела', 'дел'),
       fact(summary.suspicious, 'подозрительный перевод', 'подозрительных перевода', 'подозрительных переводов'),
-      cases.length > 0 && { value: money(total(cases)), name: 'в отмеченных делах' }, // деньги цепочки считаем один раз, а не на каждом шаге
+      // деньги цепочки считаем один раз, а не на каждом шаге
+      cases.length > 0 && { value: money(total(cases)), name: 'в отмеченных делах' },
     ].filter(Boolean),
     scope: nothing ? aboutTop(result.cases.length) : aboutMarked(groups, wallets, cases, rows, accounts),
     groups: groups.map(describeGroup),
     wallets: wallets.map(wallet => describeWallet(result, wallet)),
-    cases: (nothing ? result.cases.slice(0, TOP) : cases).map(item => describeCase(result, item, walletsFrom(known, item.rows))),
+    cases: (nothing ? result.cases.slice(0, TOP) : cases).map(item => describeCase(result, item,
+      walletsFrom(known, item.rows))),
     transfers: rows.map(row => describeRow(row, texts(row.risk))),
     accounts: accounts.map(describeAccount),
   };
@@ -70,7 +74,9 @@ export function aboutFile({ summary }, file, crypto, now) {
 
 function aboutTop(count) {
   if (!count) return 'Подозрительных дел в файле не нашлось.';
-  const shown = count > TOP ? `${number(TOP)} самых опасных дел из ${number(count)}` : `${countCases(count)}, больше пёс не нашёл`;
+  const shown = count > TOP
+    ? `${number(TOP)} самых опасных дел из ${number(count)}`
+    : `${countCases(count)}, больше пёс не нашёл`;
   return `Для проверки ничего не отмечено, поэтому здесь ${shown}.`;
 }
 
@@ -98,7 +104,8 @@ const describeGroup = group => ({
 });
 
 /** Куда деньги ушли из банка, готовыми предложениями. */
-export const describeTrace = (found, about) => found.map(({ wallet, links }) => trace(links, about(links)).join(wallet.id));
+export const describeTrace = (found, about) => found.map(({ wallet, links }) => trace(links, about(links)).join(
+  wallet.id));
 
 function describeWallet(result, wallet) {
   const { title, when, story, luck, ask } = aboutWallet(wallet);
@@ -114,7 +121,8 @@ function describeWallet(result, wallet) {
 }
 
 function describeCase(result, item, wallets) {
-  const { top } = item; // оценка дела равна оценке самого подозрительного перевода в нём, поэтому объясняем её причинами этого перевода
+  // оценка дела равна оценке самого подозрительного перевода в нём, поэтому объясняем её причинами этого перевода
+  const { top } = item;
   const main = row => row.risk.reasons[0].text;
   const same = item.rows.every(row => main(row) === main(top)); // одну и ту же причину в каждой строке не повторяем
   const hidden = item.rows.length - MAX_ROWS;
@@ -122,10 +130,13 @@ function describeCase(result, item, wallets) {
     ...inShort(item),
     number: item.number, level: levelOf(item.score), story: item.story, now: item.now.text, ask: sentence(item.ask),
     traces: describeTrace(wallets, () => ({ stays: item.now.left > 0 })),
-    graph: item.rows.length > 1 && hidden <= 0 ? caseGraph(result, item, false, wallets) : null, // одну стрелку рисовать незачем
+    // одну стрелку рисовать незачем
+    graph: item.rows.length > 1 && hidden <= 0 ? caseGraph(result, item, false, wallets) : null,
     why: { id: top.id, reasons: texts(top.risk) },
     rows: item.rows.slice(0, MAX_ROWS).map(row => describeRow(row, same ? [] : [main(row)])),
-    more: hidden > 0 ? `Показаны первые ${countTransfers(MAX_ROWS)} из ${number(item.rows.length)}. Остальные есть в таблице tazy-prichiny.csv.` : null,
+    more: hidden > 0
+      ? `Показаны первые ${countTransfers(MAX_ROWS)} из ${number(item.rows.length)}. Остальные есть в таблице tazy-prichiny.csv.`
+      : null,
   };
 }
 
@@ -135,7 +146,9 @@ export const describeRow = (row, reasons) => ({
   score: row.risk.score, reasons,
 });
 
-export const roleAndAge = account => [account.role, account.age !== null && `счёту ${age(account.age)}`].filter(Boolean).join(', ');
+export const roleAndAge = account => [account.role, account.age !== null && `счёту ${age(account.age)}`]
+  .filter(Boolean)
+  .join(', ');
 
 const describeAccount = account => ({
   id: account.id, role: roleAndAge(account), score: account.risk.score, reasons: texts(account.risk),

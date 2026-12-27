@@ -20,20 +20,29 @@ test('в вопросе нет ни одного настоящего номер
 });
 
 test('хороший ответ: метки становятся номерами, лишнего нет', () => {
-  const { parts, wrong, right } = checkAnswer('На счёт [С1] пришло 100 000 ₸ [П1], и 95% ушло дальше [P2]. Это 2 перевода.', question);
+  const { parts, wrong, right } = checkAnswer(
+    'На счёт [С1] пришло 100 000 ₸ [П1], и 95% ушло дальше [P2]. Это 2 перевода.',
+    question);
   assert.deepEqual(wrong, []);
   assert.equal(right, 5);
   assert.deepEqual(parts.filter(part => part.id).map(part => part.id), ['KZ-300400', chain[0].id, chain[1].id]);
-  assert.equal(parts.map(part => part.text).join(''), `На счёт KZ-300400 пришло 100 000 ₸ ${chain[0].id}, и 95% ушло дальше ${chain[1].id}. Это 2 перевода.`);
+  assert.equal(
+    parts.map(part => part.text).join(''),
+    `На счёт KZ-300400 пришло 100 000 ₸ ${chain[0].id}, и 95% ушло дальше ${chain[1].id}. Это 2 перевода.`);
 });
 
 test('выдуманное видно: чужая сумма, несуществующий перевод и обвинение', () => {
-  const { wrong } = checkAnswer('Владелец виновен: мошенник получил 350 000 ₸ [П9], счёт надо заблокировать.', question);
+  const { wrong } = checkAnswer(
+    'Владелец виновен: мошенник получил 350 000 ₸ [П9], счёт надо заблокировать.',
+    question);
   assert.deepEqual(wrong, ['виновен', 'мошенник', '350 000', 'П9', 'заблокировать']);
 });
 
 test('номер счёта из одной цифры не портит числа в вопросе', () => {
-  const rows = [pay('2026-11-10 10:00', '1', '2', 100_000), pay('2026-11-10 10:40', '2', '3', 95_000), pay('2026-11-10 11:10', '3', '4', 92_000)];
+  const rows = [
+    pay('2026-11-10 10:00', '1', '2', 100_000), pay('2026-11-10 10:40', '2', '3', 95_000),
+    pay('2026-11-10 11:10', '3', '4', 92_000),
+  ];
   const { text } = askAbout(study(rows).accounts.get('2'));
   assert.match(text, /100 000 ₸/);
   assert.match(text, /95%/);

@@ -1,13 +1,15 @@
 // Пёс смотрит на одно окно, которое человек сам выбрал. Весь экран браузер не предложит, а если выберут, откажемся.
 const PAUSE = 1200; // между снимками, мс
 
-export const canLook = () => Boolean(navigator.mediaDevices?.getDisplayMedia && window.OffscreenCanvas && window.Worker);
+export const canLook = () => Boolean(
+  navigator.mediaDevices?.getDisplayMedia && window.OffscreenCanvas && window.Worker);
 
 /** Глаза работают в отдельном потоке. В сборке одним файлом их код лежит прямо на странице. */
 function openEyes() {
   const inside = document.getElementById('src/eyes/worker.js');
   if (!inside) return new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
-  const address = URL.createObjectURL(new Blob([inside.textContent], { type: 'text/javascript' })), eyes = new Worker(address);
+  const address = URL.createObjectURL(new Blob([inside.textContent], { type: 'text/javascript' }));
+  const eyes = new Worker(address);
   URL.revokeObjectURL(address);
   return eyes;
 }

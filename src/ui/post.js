@@ -24,7 +24,8 @@ let changed = () => {};
 /** Зовём, когда у пса что-то поменялось: экран «Дежурство» и меню обновят подписи. */
 export const onPost = callback => { changed = callback; };
 
-const real = { alarms: new Alarms(), duty: null, chosen: false }; // chosen: человек сам включал или выключал слежку за файлом
+// chosen: человек сам включал или выключал слежку за файлом
+const real = { alarms: new Alarms(), duty: null, chosen: false };
 let demo = null; // показ идёт отдельно, чтобы его тревоги не смешались с настоящими
 let above = null, stopWatching = () => {}, eyes = null;
 
@@ -46,7 +47,11 @@ export const data = {
   },
 };
 
-export const dog = dogWindow({ data, home, on: { ask: answer, press, blind: () => look(false), pause, finish: stopShow, file: dropFile } });
+export const dog = dogWindow({
+  data,
+  home,
+  on: { ask: answer, press, blind: () => look(false), pause, finish: stopShow, file: dropFile },
+});
 
 /** Что показывать, когда человек ничего не спросил. */
 function home() {
@@ -67,7 +72,8 @@ function raise(place, news) {
 }
 
 function tell() {
-  navigator.setAppBadge?.(waitingAlarms()).catch(() => {}); // у установленного приложения на значке появится число тревог
+  // у установленного приложения на значке появится число тревог
+  navigator.setAppBadge?.(waitingAlarms()).catch(() => {});
   changed();
 }
 
@@ -162,12 +168,16 @@ function guard() {
     clock: here(),
     onTrouble: text => { if (post.trouble !== text) { post.trouble = text; changed(); } },
     onRows: rows => {
-      const now = new Set(rows.map(printOf)), stays = row => now.has(printOf(row)), old = app.result.rows, news = real.duty.reread(rows);
+      const now = new Set(rows.map(printOf));
+      const stays = row => now.has(printOf(row));
+      const old = app.result.rows;
+      const news = real.duty.reread(rows);
       post.trouble = '';
       real.alarms.keep(stays);
       if (rows.length !== old.length || !old.every(stays)) updateRows(rows);
       raise(real, news);
-      if (!news.length && (dog.view.kind === 'doze' || !old.every(stays))) dog.home(); // часть строк исчезла: вдруг окошко говорит как раз о них
+      // часть строк исчезла: вдруг окошко говорит как раз о них
+      if (!news.length && (dog.view.kind === 'doze' || !old.every(stays))) dog.home();
       tell();
     },
   });
@@ -205,7 +215,9 @@ export async function look(on) {
       },
       onEnd: reason => {
         eyes = post.looking = null;
-        const text = reason === 'closed' ? 'Показ окна закончился.' : 'Не получилось разобрать картинку. Покажите окно ещё раз.';
+        const text = reason === 'closed'
+          ? 'Показ окна закончился.'
+          : 'Не получилось разобрать картинку. Покажите окно ещё раз.';
         const next = reason === 'stopped' ? home() : { kind: 'note', title: 'Больше не смотрю', text };
         if (['seen', 'doze'].includes(dog.view.kind)) dog.show(next);
         changed();

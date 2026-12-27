@@ -10,7 +10,9 @@ const countCases = count => plural(count, 'дело', 'дела', 'дел');
 
 export function findGroups(cases) {
   const casesOf = new Map(), passed = moneyPassed(cases);
-  const link = (id, item) => { if (!casesOf.get(id)?.includes(item)) casesOf.set(id, [...(casesOf.get(id) ?? []), item]); };
+  const link = (id, item) => {
+    if (!casesOf.get(id)?.includes(item)) casesOf.set(id, [...(casesOf.get(id) ?? []), item]);
+  };
   for (const item of cases) for (const id of item.suspects) link(id, item);
   for (const { id, from, to } of passed) { link(id, from); link(id, to); }
 
@@ -33,7 +35,8 @@ function moneyPassed(cases) {
   for (const row of rows) sent.set(row.from, [...(sent.get(row.from) ?? []), row]);
   for (const income of rows) {
     const next = between(sent.get(income.to) ?? [], income.time, income.time + wait)
-      .find(row => row.amount <= income.amount && row.amount >= income.amount * share && row.cases[0] !== income.cases[0]);
+      .find(row =>
+        row.amount <= income.amount && row.amount >= income.amount * share && row.cases[0] !== income.cases[0]);
     if (next) found.push({ id: income.to, from: income.cases[0], to: next.cases[0], income, next });
   }
   return found;

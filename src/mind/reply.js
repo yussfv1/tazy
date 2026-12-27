@@ -8,6 +8,7 @@ import { ABOUT_ROWS } from './about-rows.js';
 import { NOTHING, askedAbout } from './asked.js';
 import { button } from './cards.js';
 import { guess, unpack } from './net.js';
+import { digits } from './numbers.js';
 import { NET } from './weights.js';
 
 const SURE = 0.3;    // уверена меньше: сначала смотрим, назвали ли счёт, день или город
@@ -45,14 +46,15 @@ export const QUESTIONS = {
 let net = null; // сеть распаковываем при первом вопросе, чтобы приложение открывалось быстро
 
 /**
- * @param text что спросил человек
+ * @param question что спросил человек
  * @param world что пёс знает сейчас: { result, crypto, file, now, subject, marked, shown, watching, waiting, above, looking, hide, speaking, limit, eyes, can }
  *   subject: { type, id } о чём говорили или что открыто на экране; shown: сколько карточек прошлого ответа уже видно, и сами карточки
  * @returns {{ topic, say, more: string[], items: object[], buttons: object[], chips: string[], subject, now, draft }}
  *   say произносят вслух и пишут в облачко, more видно только в чате, now надо сделать сразу
  */
-export function reply(text, world) {
+export function reply(question, world) {
   net ??= unpack(NET);
+  const text = digits(question); // «сто шестьдесят два» → «162»
   const asked = world.result ? askedAbout(text, world.result) : NOTHING, guesses = guess(text, net);
   const topic = choose(guesses, asked, world), subject = asked.one ?? world.subject ?? null;
   const answer = answerFor(topic, { ...world, asked, subject, text, guesses });
@@ -68,7 +70,8 @@ function choose([best, ...rest], asked, { result }) {
   const named = asked.one || asked.accounts.length || asked.cases.length;
   if (asked.strangers.length && !named && (best.share < 0.6 || ONE.has(best.topic))) return 'missing';
   if (asked.bare && named) return 'about';
-  if (best.share >= SURE) return result && named && ['summary', 'parts', 'other', 'count'].includes(best.topic) ? 'about' : best.topic;
+  const loose = ['summary', 'parts', 'other', 'count', ...(asked.one?.type === 'row' ? ['biggest'] : [])]; // назвали номер, а тема про всё сразу
+  if (best.share >= SURE) return result && named && loose.includes(best.topic) ? 'about' : best.topic;
   if (named) return [best, ...rest.slice(0, 2)].find(({ topic }) => ONE.has(topic))?.topic ?? 'about';
   if (asked.period) return 'date';
   if (asked.city) return 'city';

@@ -30,10 +30,19 @@ function run({ type, id }) {
   if (!document.querySelector('.graph.running')) document.querySelector('[data-tour=run]')?.click();
 }
 
+/** Счёт с раскрытым черновиком: там номера операций можно нажимать. */
+function explain({ id }) {
+  open('account', id);
+  const draft = document.querySelector('details.draft');
+  draft.open = true;
+  draft.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
 const DO = {
   danger: () => go('danger'),
   go: ({ tab }) => go(tab),
   open: ({ type, id }) => open(type, id),
+  explain,
   run,
   mark: ({ type, id, on = true }) => { setMark(type, id, on); redraw(); return 'Отмечено'; },
   report: openReport,
@@ -57,7 +66,7 @@ const DO = {
 };
 
 /** Действия, после которых человек смотрит уже не на чат. На телефоне чат перед ними закрываем. */
-export const LEAVES = new Set(['danger', 'go', 'open', 'run', 'report', 'file', 'example', 'coins', 'coinsExample', 'trick', 'tour', 'forget']);
+export const LEAVES = new Set(['danger', 'go', 'open', 'explain', 'run', 'report', 'file', 'example', 'coins', 'coinsExample', 'trick', 'tour', 'forget']);
 
 /** Возвращает, что написать на кнопке после нажатия, или пусто. */
 export const act = ({ what, ...rest }) => DO[what](rest);

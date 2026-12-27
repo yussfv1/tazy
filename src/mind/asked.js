@@ -3,12 +3,9 @@
 import { DAY, day, plural } from '../core/words.js';
 import { twins } from '../core/search.js';
 import { sniff } from '../dog/sniff.js';
+import { orderOf } from './numbers.js';
 
-const ORDER = ['перв', 'втор', 'трет', 'четверт', 'пят', 'шест', 'седьм', 'восьм', 'девят', 'десят', 'одиннадцат', 'двенадцат', 'тринадцат', 'четырнадцат',
-  'пятнадцат', 'шестнадцат', 'семнадцат', 'восемнадцат', 'девятнадцат', 'двадцат', ...Array(9), 'тридцат'];
-const ENDING = /^(ый|ой|ий|ое|ье|ая|ья|ого|ьего|ому|ьему|ым|ьим|ом|ьем|ую|ью|ей|ьей)$/;
-const SMALL = { один: 1, одну: 1, два: 2, две: 2, три: 3, четыре: 4, пять: 5, шесть: 6, семь: 7, восемь: 8, девять: 9, десять: 10, двадцать: 20, тридцать: 30,
-  сорок: 40, пятьдесят: 50, сто: 100, ста: 100, двести: 200, двухсот: 200, триста: 300, трехсот: 300, четыреста: 400, пятьсот: 500, пятисот: 500, полмиллиона: 0.5 };
+const HALF = { полмиллиона: 0.5, полтора: 1.5, полторы: 1.5, полутора: 1.5 };
 const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
 const WEEK = [/^воскресен/, /^понедельник/, /^вторник/, /^сред[ауы]$/, /^четверг/, /^пятниц/, /^суббот/];
 const NOUNS = { account: /^(сч[её]т[а-я]{0,3}|клиент[а-я]{0,2}|acc|асс)$/, row: /^(перевод[а-я]{0,2}|операци[а-я]{0,2}|транзакци[а-я]{0,2}|плат[её]ж[а-я]{0,2})$/,
@@ -32,12 +29,15 @@ export function askedAbout(text, result) {
   const accounts = new Set(found.accounts), rows = new Set(found.rows), strangers = [...found.strangers];
   const spoken = { account: new Set(), row: new Set(), case: new Set(), group: new Set() };
   for (const type of Object.keys(NOUNS)) for (const number of numbersNear(words, NOUNS[type])) spoken[type].add(number);
+  // в вопросе одно число и всё: короткое это номер дела, длинное это счёт
+  if (words.length === 1 && /^\d{1,4}$/.test(words[0])) spoken[Number(words[0]) > cases.length ? 'account' : 'case'].add(Number(words[0]));
 
   for (const id of [...tail(words, result), ...[...spoken.account].map(number => tails(result).accounts.get(number))]) if (id) accounts.add(id);
   if (!found.rows.length) for (const number of spoken.row) { const row = tails(result).rows.get(number); if (row) rows.add(row); }
   const pick = (list, numbers) => [...numbers].map(number => (number < 0 ? list.at(-1) : list.find(item => item.number === number))).filter(Boolean);
   const asked = { accounts: [...accounts], rows: [...rows], cases: pick(cases, spoken.case), groups: pick(groups, spoken.group), strangers };
   for (const number of spoken.case) if (number > cases.length) strangers.push(`дело ${number}`);
+  for (const number of spoken.account) if (number < 10_000 && !tails(result).accounts.has(number)) strangers.push(`счёт ${number}`);
   return { ...asked, one: single(asked), period: periodOf(words, result), city: cityOf(words, result), kind: kindOf(words), ...sumsOf(words),
     bare: words.every(word => /\d/.test(word) || word.length < 2 || [...accounts, ...found.rows.map(({ id }) => id)].some(id => twins(id.toLowerCase()).includes(twins(word)))) };
 }
@@ -54,15 +54,13 @@ function single({ accounts, rows, cases, groups }) {
   return groups.length === 1 ? { type: 'group', id: groups[0].number } : null;
 }
 
-/** «5», «пятого», «двадцать первое» → число. size: сколько слов оно заняло. */
+/** «5», «21 е», «пятого» → число. size: сколько слов оно заняло. */
 function numberAt(words, i) {
   const word = words[i] ?? '';
   if (/^\d+$/.test(word)) return { value: Number(word), size: ['го', 'е', 'ое', 'му', 'й', 'я'].includes(words[i + 1]) ? 2 : 1 };
   if (/^последн/.test(word)) return { value: -1, size: 1 };
-  const order = ORDER.findIndex(stem => stem && word.startsWith(stem) && ENDING.test(word.slice(stem.length))) + 1;
-  if (order) return { value: order, size: 1 };
-  const tens = { двадцать: 20, тридцать: 30 }[word], next = tens && numberAt(words, i + 1);
-  return next && next.value > 0 && next.value < 10 ? { value: tens + next.value, size: 1 + next.size } : null;
+  const order = orderOf(word);
+  return order ? { value: order, size: 1 } : null;
 }
 
 /** Числа рядом со словом: «дело номер 5», «пятое дело», «счёт 162». */
@@ -70,7 +68,7 @@ function numbersNear(words, noun) {
   const found = [];
   words.forEach((word, i) => {
     if (!noun.test(word)) return;
-    const from = ['номер', 'под', 'n'].includes(words[i + 1]) ? i + 2 : i + 1, after = numberAt(words, from),
+    const from = ['номер', 'под', 'n', 'т', 't'].includes(words[i + 1]) ? i + 2 : i + 1, after = numberAt(words, from),
       here = after?.value > 0 && !isDate(words, from + after.size);
     if (here && !/^(тыс|млн|миллион)/.test(words[from + after.size] ?? '')) return found.push(after.value);
     for (const back of [3, 2, 1]) { const before = numberAt(words, i - back); if (before?.size === back) return found.push(before.value); }
@@ -107,7 +105,7 @@ function periodOf(words, { summary: { from, to } }) {
     if (date > 0 && date < 32 && /^числ/.test(next ?? '')) return one(inFile(date, null, from, to));
   }
   const count = words.findIndex((word, i) => /^(дн[яей]{1,2}|день|суток)$/.test(word) && /^последн/.test(words[i - 2] ?? words[i - 1] ?? ''));
-  if (count > 0) return many(Number(words[count - 1]) || SMALL[words[count - 1]] || 1);
+  if (count > 0) return many(Number(words[count - 1]) || 1);
   if (words.some(word => /^недел/.test(word))) return many(7);
   const month = words.map(monthAt).find(found => found >= 0);
   if (month >= 0) return wholeMonth(month, from, to);
@@ -147,8 +145,8 @@ function sumsOf(words) {
   const at = (word, i) => {
     if (!MORE.test(word) && !LESS.test(word)) return null;
     const own = /^(миллион|млн|лям)/.test(words[i + 1] ?? ''),
-      start = own ? 1 : Number((words[i + 1] ?? '').replace(',', '.')) || SMALL[words[i + 1]];
-    const unit = own ? words[i + 1] : words[i + 1] === 'полмиллиона' ? 'млн' : words[i + 2] ?? '';
+      start = own ? 1 : Number((words[i + 1] ?? '').replace(',', '.')) || HALF[words[i + 1]];
+    const unit = own ? words[i + 1] : words[i + 1] === 'полмиллиона' ? 'млн' : words[words[i + 2] === 'до' ? i + 4 : i + 2] ?? '';
     const sum = start * (/^(миллион|млн|лям)/.test(unit) ? 1e6 : /^(тыс|к$)/.test(unit) ? 1000 : 1);
     return sum >= 1000 ? { [MORE.test(word) ? 'min' : 'max']: sum } : null;
   };

@@ -6,6 +6,7 @@ import { analyze } from '../src/core/analyze.js';
 import { readTransactions } from '../src/core/csv.js';
 import { aloud } from '../src/dog/speech.js';
 import { unpack, wordsOf } from '../src/mind/net.js';
+import { digits } from '../src/mind/numbers.js';
 import { QUESTIONS, reply } from '../src/mind/reply.js';
 import { NET } from '../src/mind/weights.js';
 import { exam, printOf, readQuestions } from '../tools/teach.mjs';
@@ -75,6 +76,14 @@ test('числа в ответах из файла, а не из головы', 
   assert.match(said('что было 24 ноября'), /^24 ноября: \d+ перевод/);
 });
 
+test('«объясни этот счёт»: у фактов стоят номера операций, ответ назван черновиком', () => {
+  const { say, more, buttons } = reply('Объясни счёт ACC0162', WORLD), { in: [came], out: [sent] } = result.accounts.get('ACC0162');
+  assert.match(say, /^Счёт ACC0162: посредник\. Риск 85 из 100/);
+  assert.ok(more.some(line => line.includes(`Операции: ${came.id}, ${sent.id}.`)), more.join('\n'));
+  assert.ok(more.some(line => /черновик/i.test(line)));
+  assert.deepEqual(buttons.map(({ what, id }) => [what, id]), [['explain', 'ACC0162']]);
+});
+
 test('понимает номер, сказанный голосом, и помнит, о чём говорили', () => {
   for (const question of ['что за счёт 162', 'расскажи про ACC0162', 'счёт номер 162 опасный?', 'acc 162']) assert.deepEqual(
     reply(question, WORLD).subject, { type: 'account', id: 'ACC0162' }, question
@@ -84,6 +93,20 @@ test('понимает номер, сказанный голосом, и пом�
     reply('почему он опасный?', { ...WORLD, subject: { type: 'account', id: 'ACC0162' } }).subject, { type: 'account', id: 'ACC0162' }
   );
   assert.equal(reply('что за счёт ACC9999', WORLD).topic, 'missing', 'про чужой счёт честно говорит, что не знает');
+});
+
+test('числа словами: браузер не всегда пишет их цифрами', () => {
+  const pairs = {
+    'счёт сто шестьдесят два': 'счёт 162', 'счёт сто шестьдесят второй': 'счёт 162', 'асс ноль один шесть два': 'асс 0162', 'двадцать первое дело': '21 дело',
+    'дело пять': 'дело 5', 'двадцать четвёртого ноября': '24 ноября', 'больше ста пятидесяти тысяч': 'больше 150 тысяч', 'за последние три дня': 'за последние 3 дня',
+    'почему один кружок красный': 'почему один кружок красный', 'в два часа ночи': 'в два часа ночи',
+  };
+  for (const [heard, wanted] of Object.entries(pairs)) assert.equal(digits(heard), wanted);
+  for (const question of ['Объясни счёт сто шестьдесят два', 'сто шестьдесят два', '162']) assert.deepEqual(
+    reply(question, WORLD).subject, { type: 'account', id: 'ACC0162' }, question
+  );
+  assert.deepEqual(reply('операция семьсот сорок четыре', WORLD).subject, { type: 'row', id: 'T000744' });
+  assert.equal(reply('что за счёт пятьсот', WORLD).topic, 'missing', 'в файле 205 счетов');
 });
 
 test('вежливые слова и длинная живая речь смысла не меняют', () => {

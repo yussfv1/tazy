@@ -115,8 +115,10 @@
   .columns > section { padding-inline: 18px; }
 }
 @media (max-width: 1040px) and (min-width: 760px) {
-  .work { grid-template-columns: 236px minmax(0, 1fr); }
-  .marked-bar { width: 212px; }
+  .work { grid-template-columns: 250px minmax(0, 1fr); }
+  .marked-bar { width: 226px; }
+  .filters .pick-one select { padding: 3px 17px 3px 6px; margin-left: -6px; }
+  .filters .pick-one svg.i { right: 2px; }
   .graph-bar { flex-direction: column; gap: 6px; }
   .say { min-height: 1.5em; }
 }

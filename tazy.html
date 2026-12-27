@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Приложение может обращаться только к своим файлам. Таблица с переводами остаётся на компьютере. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dP689fPnsBwXoxaCcZpCohUX5vNkFXCvQzLbj+0Fszc='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-WGRq55h0glVKfiLrRjMCjgIldp/j2ghDTKNfSldD7ok='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Тазы</title>
   <meta name="description" content="Находит подозрительные переводы, показывает путь денег и объясняет, почему">
   <meta name="theme-color" content="#f4f5f7">
@@ -340,8 +340,10 @@ body.bare #rail { display: none; }
   .columns > section { padding-inline: 18px; }
 }
 @media (max-width: 1040px) and (min-width: 760px) {
-  .work { grid-template-columns: 236px minmax(0, 1fr); }
-  .marked-bar { width: 212px; }
+  .work { grid-template-columns: 250px minmax(0, 1fr); }
+  .marked-bar { width: 226px; }
+  .filters .pick-one select { padding: 3px 17px 3px 6px; margin-left: -6px; }
+  .filters .pick-one svg.i { right: 2px; }
   .graph-bar { flex-direction: column; gap: 6px; }
   .say { min-height: 1.5em; }
 }
@@ -506,7 +508,7 @@ marker path { fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linej
 .table-wrap td.why span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 @container (max-width: 1000px) { .table-wrap .rare { display: none; } }
 /* На телефоне столбцы не влезут, поэтому каждый перевод это карточка */
-@container (max-width: 640px) {
+@container (max-width: 720px) {
   .table-wrap thead { display: none; }
   .table-wrap tbody tr { display: grid; grid-template-columns: 40px auto minmax(0, 1fr) auto; gap: 1px 6px; height: auto; padding-block: 9px; }
   .table-wrap tbody td:nth-child(n) { padding: 0; }
@@ -857,6 +859,12 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: .93
 @media (min-width: 1180px) {
   body.chatting { grid-template-columns: 208px minmax(0, 1fr) 380px; }
   body.bare.chatting { grid-template-columns: minmax(0, 1fr) 380px; }
+  .chatting .columns { grid-template-columns: minmax(0, 1.2fr) minmax(0, .9fr) minmax(0, 1.3fr); }
+  .chatting .columns > section { padding-inline: 14px; }
+  .chatting .columns > section:first-child { padding-left: 0; }
+  .chatting .columns > section:last-child { padding-right: 0; }
+  .chatting .columns .actions button { padding-inline: 8px; }
+  .chatting .sums div { grid-template-columns: minmax(0, 1fr); }
 }
 /* Ноутбук: когда чат открыт, от панели слева остаются значки, а список дел чуть уже. Так графу хватает места */
 @media (min-width: 1180px) and (max-width: 1599px) {
@@ -868,8 +876,10 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: .93
   .chatting .ask-dog button:first-child { justify-content: center; padding: 0; border-radius: 8px; }
   .chatting .ask-dog :is(span, button:last-child:not(:first-child)) { display: none; }
   .chatting #rail .alarms { position: absolute; margin: -22px 0 0 22px; }
-  .chatting .work { grid-template-columns: 236px minmax(0, 1fr); }
-  .chatting .marked-bar { width: 212px; }
+  .chatting .work { grid-template-columns: 250px minmax(0, 1fr); }
+  .chatting .marked-bar { width: 226px; }
+  .chatting .filters .pick-one select { padding: 3px 17px 3px 6px; margin-left: -6px; }
+  .chatting .filters .pick-one svg.i { right: 2px; }
   .chatting .graph-bar { flex-direction: column; gap: 6px; }
   .chatting .graph-bar .say { min-height: 1.5em; }
 }
@@ -8872,10 +8882,19 @@ function run({ type, id }) {
   if (!document.querySelector('.graph.running')) document.querySelector('[data-tour=run]')?.click();
 }
 
+/** Счёт с раскрытым черновиком: там номера операций можно нажимать. */
+function explain({ id }) {
+  open('account', id);
+  const draft = document.querySelector('details.draft');
+  draft.open = true;
+  draft.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
 const DO = {
   danger: () => go('danger'),
   go: ({ tab }) => go(tab),
   open: ({ type, id }) => open(type, id),
+  explain,
   run,
   mark: ({ type, id, on = true }) => { setMark(type, id, on); redraw(); return 'Отмечено'; },
   report: openReport,
@@ -8899,7 +8918,7 @@ const DO = {
 };
 
 /** Действия, после которых человек смотрит уже не на чат. На телефоне чат перед ними закрываем. */
-const LEAVES = new Set(['danger', 'go', 'open', 'run', 'report', 'file', 'example', 'coins', 'coinsExample', 'trick', 'tour', 'forget']);
+const LEAVES = new Set(['danger', 'go', 'open', 'explain', 'run', 'report', 'file', 'example', 'coins', 'coinsExample', 'trick', 'tour', 'forget']);
 
 /** Возвращает, что написать на кнопке после нажатия, или пусто. */
 const act = ({ what, ...rest }) => DO[what](rest);
@@ -9555,7 +9574,7 @@ return { letterAbout };
 const src_mind_about_one_js = (() => {
 // Ответы про одно дело, счёт или перевод: почему опасно, где деньги, что делать, о чём спросить владельца.
 // world.subject: про что речь { type, id }. Его назвали в вопросе, или он открыт на экране, или о нём говорили только что.
-const { adviceFor, adviceForRow, explainAccount } = src_core_explain_js;
+const { adviceFor, adviceForRow, explainAccount, idsOf } = src_core_explain_js;
 const { total } = src_core_ledger_js;
 const { nextStep } = src_core_next_js;
 const { channelName, dayAndClock, duration, money, transfers } = src_core_words_js;
@@ -9571,6 +9590,8 @@ const NAMES = {
   case: item => `дело «${item.name}»`, group: item => `группу «${item.title}»`, account: item => `счёт ${item.id}`, row: item => `перевод ${item.id}`,
 };
 const sentences = reasons => reasons.map(({ text }) => `${text}.`);
+/** Номера операций, чтобы любой ответ можно было проверить по таблице. */
+const proof = rows => rows.length > 0 && `${rows.length > 1 ? 'Операции' : 'Операция'}: ${idsOf(rows)}.`;
 
 /** Дело, к которому относится счёт или перевод. У счёта берём самое опасное. */
 const caseOf = ({ type }, item) => (type === 'case' ? item : type === 'group' ? item.cases[0] : item.cases[0] ?? null);
@@ -9583,6 +9604,23 @@ const about = answer => world => {
   return item ? { subject, ...answer(world, item, subject) } : WHICH;
 };
 
+/** «Объясни этот счёт»: тот же черновик, что на странице счёта, только короче. У каждого факта стоят номера операций. */
+function draftOf(account) {
+  const { who, facts } = explainAccount(account), side = (rows, word) => rows.length && `${word} ${transfers(rows.length)} на ${money(total(rows))}`;
+  return {
+    say: who,
+    more: [
+      [side(account.in, 'Получил'), side(account.out, 'отправил')].filter(Boolean).join(', ').replace(/^о/, 'О') + '.',
+      ...facts.map(({ text, rows }) => [text, proof(rows)].filter(Boolean).join(' ')),
+      account.notes.length > 0 && 'Это черновик из посчитанных признаков. Проверьте его перед звонком.',
+    ],
+    items: account.cases.length ? cards('case', account.cases) : [card('account', account)],
+    buttons: [account.notes.length > 0 && button('Весь черновик', 'explain', { type: 'account', id: account.id })],
+    chips: ['Почему такой риск?', 'О чём спросить владельца?', 'Есть связанные дела?'],
+  };
+}
+const proofOf = (type, item) => (type === 'account' ? [...new Set(explainAccount(item).facts.flatMap(({ rows }) => rows))] : type === 'case' ? item.rows : []);
+
 const ABOUT_ONE = {
   about: about((world, item, { type }) => {
     const chips = ['Почему такой риск?', 'Что с ним делать?', 'Где сейчас деньги?'];
@@ -9593,17 +9631,7 @@ const ABOUT_ONE = {
         items: [card('row', item), ...cards('case', item.cases, 1)], chips,
       };
     }
-    if (type === 'account') {
-      const side = (rows, word) => rows.length && `${word} ${transfers(rows.length)} на ${money(total(rows))}`;
-      return {
-        say: explainAccount(item).who,
-        more: [
-          [side(item.in, 'Получил'), side(item.out, 'отправил')].filter(Boolean).join(', ').replace(/^о/, 'О') + '.', ...sentences(item.risk.reasons),
-        ],
-        items: item.cases.length ? cards('case', item.cases) : [card('account', item)],
-        chips: ['Почему такой риск?', 'О чём спросить владельца?', 'Есть связанные дела?'],
-      };
-    }
+    if (type === 'account') return draftOf(item);
     return {
       say: `${item.title}. ${item.story}`, more: [item.now?.text, `${item.ask}.`], items: [card(type, item)],
       buttons: [button('Пустить пса по следу', 'run', { type, id: item.number })], chips,
@@ -9616,7 +9644,7 @@ const ABOUT_ONE = {
     const [first, ...rest] = sentences(risk.reasons);
     return {
       say: risk.score < HOT ? `Риск низкий, ${risk.score} из 100. ${first}` : `Риск ${risk.score} из 100. ${first}`,
-      more: [type === 'case' && item.story, ...rest], items: [card(type, item)], chips,
+      more: [type === 'case' && item.story, ...rest, proof(proofOf(type, item))], items: [card(type, item)], chips,
     };
   }),
 
@@ -9861,6 +9889,66 @@ const ABOUT_ROWS = {
 return { ABOUT_ROWS };
 })();
 
+// src/mind/numbers.js
+const src_mind_numbers_js = (() => {
+// Числа словами: «счёт сто шестьдесят два» → «счёт 162». Вслух номера говорят так, и не каждый браузер запишет их цифрами.
+const ONES = ['ноль ноля нуль нуля', 'один одна одну одно одного одной', 'два две двух', 'три трех', 'четыре четырех', 'пять пяти', 'шесть шести', 'семь семи',
+  'восемь восьми', 'девять девяти', 'десять десяти', 'одиннадцать одиннадцати', 'двенадцать двенадцати', 'тринадцать тринадцати', 'четырнадцать четырнадцати',
+  'пятнадцать пятнадцати', 'шестнадцать шестнадцати', 'семнадцать семнадцати', 'восемнадцать восемнадцати', 'девятнадцать девятнадцати'];
+const TENS = ['двадцать двадцати', 'тридцать тридцати', 'сорок сорока', 'пятьдесят пятидесяти', 'шестьдесят шестидесяти', 'семьдесят семидесяти',
+  'восемьдесят восьмидесяти', 'девяносто девяноста'];
+const HUNDREDS = ['сто ста', 'двести двухсот', 'триста трехсот', 'четыреста четырехсот', 'пятьсот пятисот', 'шестьсот шестисот', 'семьсот семисот',
+  'восемьсот восьмисот', 'девятьсот девятисот'];
+const ORDER = ['перв', 'втор', 'трет', 'четверт', 'пят', 'шест', 'седьм', 'восьм', 'девят', 'десят', 'одиннадцат', 'двенадцат', 'тринадцат', 'четырнадцат',
+  'пятнадцат', 'шестнадцат', 'семнадцат', 'восемнадцат', 'девятнадцат', 'двадцат', ...Array(9), 'тридцат'];
+const ENDING = /^(ый|ой|ий|ое|ье|ая|ья|ого|ьего|ому|ьему|ым|ьим|ом|ьем|ую|ью|ей|ьей)$/;
+
+const VALUE = new Map([[ONES, 1, 0], [TENS, 10, 2], [HUNDREDS, 100, 1]]
+  .flatMap(([list, step, from]) => list.flatMap((forms, i) => forms.split(' ').map(form => [form, (i + from) * step]))));
+// Одно короткое число заменяем только рядом с такими словами. «Почему один кружок красный» должно остаться как есть
+const BEFORE = /^(сч[её]т[а-я]{0,3}|дел[оауе]|групп[ауые]|перевод[а-я]{0,2}|операци[а-я]{0,2}|номер)$/;
+const AFTER = /^(тысяч|миллион|млн|лям|дн[яей]|день|суток)/;
+
+const plain = word => word.toLowerCase().replaceAll('ё', 'е');
+
+/** «пятое», «двадцатого» → 5, 20. Обычное слово → 0. */
+function orderOf(word) {
+  const text = plain(word);
+  return ORDER.findIndex(stem => stem && text.startsWith(stem) && ENDING.test(text.slice(stem.length))) + 1;
+}
+
+/** Заменяем в тексте числа словами на цифры, остальное не трогаем. */
+function digits(text) {
+  const parts = text.split(/(\p{L}+)/u); // на нечётных местах слова, на чётных всё, что между ними
+  const valueOf = i => VALUE.get(plain(parts[i] ?? '')), near = i => plain(parts[i] ?? ''), gap = i => /^[\s-]*$/.test(parts[i] ?? 'x');
+  let out = '';
+  for (let i = 0; i < parts.length; i++) {
+    const run = [];
+    if (i % 2) for (let j = i; valueOf(j) !== undefined && (j === i || gap(j - 1)); j += 2) run.push(valueOf(j));
+    const found = run.length ? numberOf(run, orderOf(parts[i + run.length * 2] ?? '')) : null;
+    const lonely = found?.size === 1 && found.value < 20 && !BEFORE.test(near(i - 2)) && !AFTER.test(near(i + 2));
+    if (!found || lonely) { out += parts[i]; continue; }
+    out += found.text ?? found.value;
+    i += (found.size - 1) * 2;
+  }
+  return out;
+}
+
+/** Складываем слова подряд: сотни, десятки, единицы. По одной цифре тоже можно: «ноль один шесть два». order: порядковое слово после них. */
+function numberOf(run, order) {
+  if (run.length > 2 || run[0] === 0) { if (run.every(value => value < 10)) return { text: run.join(''), value: Number(run.join('')), size: run.length }; }
+  let value = 0, size = 0, room = 1000;
+  for (const next of run) {
+    if (!next || next >= room) break;
+    value += next; size++;
+    room = next >= 100 ? 100 : next >= 20 ? 10 : 0;
+  }
+  if (order && order < room && size === run.length) return { value: value + order, size: size + 1 };
+  return size ? { value, size } : null;
+}
+return { orderOf, digits };
+})();
+
 // src/mind/asked.js
 const src_mind_asked_js = (() => {
 // О чём спросили: находим в вопросе счета, переводы, дела, дни, города и суммы из открытого файла.
@@ -9868,12 +9956,9 @@ const src_mind_asked_js = (() => {
 const { DAY, day, plural } = src_core_words_js;
 const { twins } = src_core_search_js;
 const { sniff } = src_dog_sniff_js;
+const { orderOf } = src_mind_numbers_js;
 
-const ORDER = ['перв', 'втор', 'трет', 'четверт', 'пят', 'шест', 'седьм', 'восьм', 'девят', 'десят', 'одиннадцат', 'двенадцат', 'тринадцат', 'четырнадцат',
-  'пятнадцат', 'шестнадцат', 'семнадцат', 'восемнадцат', 'девятнадцат', 'двадцат', ...Array(9), 'тридцат'];
-const ENDING = /^(ый|ой|ий|ое|ье|ая|ья|ого|ьего|ому|ьему|ым|ьим|ом|ьем|ую|ью|ей|ьей)$/;
-const SMALL = { один: 1, одну: 1, два: 2, две: 2, три: 3, четыре: 4, пять: 5, шесть: 6, семь: 7, восемь: 8, девять: 9, десять: 10, двадцать: 20, тридцать: 30,
-  сорок: 40, пятьдесят: 50, сто: 100, ста: 100, двести: 200, двухсот: 200, триста: 300, трехсот: 300, четыреста: 400, пятьсот: 500, пятисот: 500, полмиллиона: 0.5 };
+const HALF = { полмиллиона: 0.5, полтора: 1.5, полторы: 1.5, полутора: 1.5 };
 const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
 const WEEK = [/^воскресен/, /^понедельник/, /^вторник/, /^сред[ауы]$/, /^четверг/, /^пятниц/, /^суббот/];
 const NOUNS = { account: /^(сч[её]т[а-я]{0,3}|клиент[а-я]{0,2}|acc|асс)$/, row: /^(перевод[а-я]{0,2}|операци[а-я]{0,2}|транзакци[а-я]{0,2}|плат[её]ж[а-я]{0,2})$/,
@@ -9897,12 +9982,15 @@ function askedAbout(text, result) {
   const accounts = new Set(found.accounts), rows = new Set(found.rows), strangers = [...found.strangers];
   const spoken = { account: new Set(), row: new Set(), case: new Set(), group: new Set() };
   for (const type of Object.keys(NOUNS)) for (const number of numbersNear(words, NOUNS[type])) spoken[type].add(number);
+  // в вопросе одно число и всё: короткое это номер дела, длинное это счёт
+  if (words.length === 1 && /^\d{1,4}$/.test(words[0])) spoken[Number(words[0]) > cases.length ? 'account' : 'case'].add(Number(words[0]));
 
   for (const id of [...tail(words, result), ...[...spoken.account].map(number => tails(result).accounts.get(number))]) if (id) accounts.add(id);
   if (!found.rows.length) for (const number of spoken.row) { const row = tails(result).rows.get(number); if (row) rows.add(row); }
   const pick = (list, numbers) => [...numbers].map(number => (number < 0 ? list.at(-1) : list.find(item => item.number === number))).filter(Boolean);
   const asked = { accounts: [...accounts], rows: [...rows], cases: pick(cases, spoken.case), groups: pick(groups, spoken.group), strangers };
   for (const number of spoken.case) if (number > cases.length) strangers.push(`дело ${number}`);
+  for (const number of spoken.account) if (number < 10_000 && !tails(result).accounts.has(number)) strangers.push(`счёт ${number}`);
   return { ...asked, one: single(asked), period: periodOf(words, result), city: cityOf(words, result), kind: kindOf(words), ...sumsOf(words),
     bare: words.every(word => /\d/.test(word) || word.length < 2 || [...accounts, ...found.rows.map(({ id }) => id)].some(id => twins(id.toLowerCase()).includes(twins(word)))) };
 }
@@ -9919,15 +10007,13 @@ function single({ accounts, rows, cases, groups }) {
   return groups.length === 1 ? { type: 'group', id: groups[0].number } : null;
 }
 
-/** «5», «пятого», «двадцать первое» → число. size: сколько слов оно заняло. */
+/** «5», «21 е», «пятого» → число. size: сколько слов оно заняло. */
 function numberAt(words, i) {
   const word = words[i] ?? '';
   if (/^\d+$/.test(word)) return { value: Number(word), size: ['го', 'е', 'ое', 'му', 'й', 'я'].includes(words[i + 1]) ? 2 : 1 };
   if (/^последн/.test(word)) return { value: -1, size: 1 };
-  const order = ORDER.findIndex(stem => stem && word.startsWith(stem) && ENDING.test(word.slice(stem.length))) + 1;
-  if (order) return { value: order, size: 1 };
-  const tens = { двадцать: 20, тридцать: 30 }[word], next = tens && numberAt(words, i + 1);
-  return next && next.value > 0 && next.value < 10 ? { value: tens + next.value, size: 1 + next.size } : null;
+  const order = orderOf(word);
+  return order ? { value: order, size: 1 } : null;
 }
 
 /** Числа рядом со словом: «дело номер 5», «пятое дело», «счёт 162». */
@@ -9935,7 +10021,7 @@ function numbersNear(words, noun) {
   const found = [];
   words.forEach((word, i) => {
     if (!noun.test(word)) return;
-    const from = ['номер', 'под', 'n'].includes(words[i + 1]) ? i + 2 : i + 1, after = numberAt(words, from),
+    const from = ['номер', 'под', 'n', 'т', 't'].includes(words[i + 1]) ? i + 2 : i + 1, after = numberAt(words, from),
       here = after?.value > 0 && !isDate(words, from + after.size);
     if (here && !/^(тыс|млн|миллион)/.test(words[from + after.size] ?? '')) return found.push(after.value);
     for (const back of [3, 2, 1]) { const before = numberAt(words, i - back); if (before?.size === back) return found.push(before.value); }
@@ -9972,7 +10058,7 @@ function periodOf(words, { summary: { from, to } }) {
     if (date > 0 && date < 32 && /^числ/.test(next ?? '')) return one(inFile(date, null, from, to));
   }
   const count = words.findIndex((word, i) => /^(дн[яей]{1,2}|день|суток)$/.test(word) && /^последн/.test(words[i - 2] ?? words[i - 1] ?? ''));
-  if (count > 0) return many(Number(words[count - 1]) || SMALL[words[count - 1]] || 1);
+  if (count > 0) return many(Number(words[count - 1]) || 1);
   if (words.some(word => /^недел/.test(word))) return many(7);
   const month = words.map(monthAt).find(found => found >= 0);
   if (month >= 0) return wholeMonth(month, from, to);
@@ -10012,8 +10098,8 @@ function sumsOf(words) {
   const at = (word, i) => {
     if (!MORE.test(word) && !LESS.test(word)) return null;
     const own = /^(миллион|млн|лям)/.test(words[i + 1] ?? ''),
-      start = own ? 1 : Number((words[i + 1] ?? '').replace(',', '.')) || SMALL[words[i + 1]];
-    const unit = own ? words[i + 1] : words[i + 1] === 'полмиллиона' ? 'млн' : words[i + 2] ?? '';
+      start = own ? 1 : Number((words[i + 1] ?? '').replace(',', '.')) || HALF[words[i + 1]];
+    const unit = own ? words[i + 1] : words[i + 1] === 'полмиллиона' ? 'млн' : words[words[i + 2] === 'до' ? i + 4 : i + 2] ?? '';
     const sum = start * (/^(миллион|млн|лям)/.test(unit) ? 1e6 : /^(тыс|к$)/.test(unit) ? 1000 : 1);
     return sum >= 1000 ? { [MORE.test(word) ? 'min' : 'max']: sum } : null;
   };
@@ -10197,6 +10283,7 @@ const { ABOUT_ROWS } = src_mind_about_rows_js;
 const { NOTHING, askedAbout } = src_mind_asked_js;
 const { button } = src_mind_cards_js;
 const { guess, unpack } = src_mind_net_js;
+const { digits } = src_mind_numbers_js;
 const { NET } = src_mind_weights_js;
 
 const SURE = 0.3;    // уверена меньше: сначала смотрим, назвали ли счёт, день или город
@@ -10234,14 +10321,15 @@ const QUESTIONS = {
 let net = null; // сеть распаковываем при первом вопросе, чтобы приложение открывалось быстро
 
 /**
- * @param text что спросил человек
+ * @param question что спросил человек
  * @param world что пёс знает сейчас: { result, crypto, file, now, subject, marked, shown, watching, waiting, above, looking, hide, speaking, limit, eyes, can }
  *   subject: { type, id } о чём говорили или что открыто на экране; shown: сколько карточек прошлого ответа уже видно, и сами карточки
  * @returns {{ topic, say, more: string[], items: object[], buttons: object[], chips: string[], subject, now, draft }}
  *   say произносят вслух и пишут в облачко, more видно только в чате, now надо сделать сразу
  */
-function reply(text, world) {
+function reply(question, world) {
   net ??= unpack(NET);
+  const text = digits(question); // «сто шестьдесят два» → «162»
   const asked = world.result ? askedAbout(text, world.result) : NOTHING, guesses = guess(text, net);
   const topic = choose(guesses, asked, world), subject = asked.one ?? world.subject ?? null;
   const answer = answerFor(topic, { ...world, asked, subject, text, guesses });
@@ -10257,7 +10345,8 @@ function choose([best, ...rest], asked, { result }) {
   const named = asked.one || asked.accounts.length || asked.cases.length;
   if (asked.strangers.length && !named && (best.share < 0.6 || ONE.has(best.topic))) return 'missing';
   if (asked.bare && named) return 'about';
-  if (best.share >= SURE) return result && named && ['summary', 'parts', 'other', 'count'].includes(best.topic) ? 'about' : best.topic;
+  const loose = ['summary', 'parts', 'other', 'count', ...(asked.one?.type === 'row' ? ['biggest'] : [])]; // назвали номер, а тема про всё сразу
+  if (best.share >= SURE) return result && named && loose.includes(best.topic) ? 'about' : best.topic;
   if (named) return [best, ...rest.slice(0, 2)].find(({ topic }) => ONE.has(topic))?.topic ?? 'about';
   if (asked.period) return 'date';
   if (asked.city) return 'city';

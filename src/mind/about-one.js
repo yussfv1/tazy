@@ -1,6 +1,6 @@
 // Ответы про одно дело, счёт или перевод: почему опасно, где деньги, что делать, о чём спросить владельца.
 // world.subject: про что речь { type, id }. Его назвали в вопросе, или он открыт на экране, или о нём говорили только что.
-import { adviceFor, adviceForRow, explainAccount } from '../core/explain.js';
+import { adviceFor, adviceForRow, explainAccount, idsOf } from '../core/explain.js';
 import { total } from '../core/ledger.js';
 import { nextStep } from '../core/next.js';
 import { channelName, dayAndClock, duration, money, transfers } from '../core/words.js';
@@ -16,6 +16,8 @@ const NAMES = {
   case: item => `дело «${item.name}»`, group: item => `группу «${item.title}»`, account: item => `счёт ${item.id}`, row: item => `перевод ${item.id}`,
 };
 const sentences = reasons => reasons.map(({ text }) => `${text}.`);
+/** Номера операций, чтобы любой ответ можно было проверить по таблице. */
+const proof = rows => rows.length > 0 && `${rows.length > 1 ? 'Операции' : 'Операция'}: ${idsOf(rows)}.`;
 
 /** Дело, к которому относится счёт или перевод. У счёта берём самое опасное. */
 const caseOf = ({ type }, item) => (type === 'case' ? item : type === 'group' ? item.cases[0] : item.cases[0] ?? null);
@@ -28,6 +30,23 @@ const about = answer => world => {
   return item ? { subject, ...answer(world, item, subject) } : WHICH;
 };
 
+/** «Объясни этот счёт»: тот же черновик, что на странице счёта, только короче. У каждого факта стоят номера операций. */
+function draftOf(account) {
+  const { who, facts } = explainAccount(account), side = (rows, word) => rows.length && `${word} ${transfers(rows.length)} на ${money(total(rows))}`;
+  return {
+    say: who,
+    more: [
+      [side(account.in, 'Получил'), side(account.out, 'отправил')].filter(Boolean).join(', ').replace(/^о/, 'О') + '.',
+      ...facts.map(({ text, rows }) => [text, proof(rows)].filter(Boolean).join(' ')),
+      account.notes.length > 0 && 'Это черновик из посчитанных признаков. Проверьте его перед звонком.',
+    ],
+    items: account.cases.length ? cards('case', account.cases) : [card('account', account)],
+    buttons: [account.notes.length > 0 && button('Весь черновик', 'explain', { type: 'account', id: account.id })],
+    chips: ['Почему такой риск?', 'О чём спросить владельца?', 'Есть связанные дела?'],
+  };
+}
+const proofOf = (type, item) => (type === 'account' ? [...new Set(explainAccount(item).facts.flatMap(({ rows }) => rows))] : type === 'case' ? item.rows : []);
+
 export const ABOUT_ONE = {
   about: about((world, item, { type }) => {
     const chips = ['Почему такой риск?', 'Что с ним делать?', 'Где сейчас деньги?'];
@@ -38,17 +57,7 @@ export const ABOUT_ONE = {
         items: [card('row', item), ...cards('case', item.cases, 1)], chips,
       };
     }
-    if (type === 'account') {
-      const side = (rows, word) => rows.length && `${word} ${transfers(rows.length)} на ${money(total(rows))}`;
-      return {
-        say: explainAccount(item).who,
-        more: [
-          [side(item.in, 'Получил'), side(item.out, 'отправил')].filter(Boolean).join(', ').replace(/^о/, 'О') + '.', ...sentences(item.risk.reasons),
-        ],
-        items: item.cases.length ? cards('case', item.cases) : [card('account', item)],
-        chips: ['Почему такой риск?', 'О чём спросить владельца?', 'Есть связанные дела?'],
-      };
-    }
+    if (type === 'account') return draftOf(item);
     return {
       say: `${item.title}. ${item.story}`, more: [item.now?.text, `${item.ask}.`], items: [card(type, item)],
       buttons: [button('Пустить пса по следу', 'run', { type, id: item.number })], chips,
@@ -61,7 +70,7 @@ export const ABOUT_ONE = {
     const [first, ...rest] = sentences(risk.reasons);
     return {
       say: risk.score < HOT ? `Риск низкий, ${risk.score} из 100. ${first}` : `Риск ${risk.score} из 100. ${first}`,
-      more: [type === 'case' && item.story, ...rest], items: [card(type, item)], chips,
+      more: [type === 'case' && item.story, ...rest, proof(proofOf(type, item))], items: [card(type, item)], chips,
     };
   }),
 

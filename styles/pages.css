@@ -41,7 +41,7 @@
 .table-wrap td.why span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 @container (max-width: 1000px) { .table-wrap .rare { display: none; } }
 /* На телефоне столбцы не влезут, поэтому каждый перевод это карточка */
-@container (max-width: 640px) {
+@container (max-width: 720px) {
   .table-wrap thead { display: none; }
   .table-wrap tbody tr { display: grid; grid-template-columns: 40px auto minmax(0, 1fr) auto; gap: 1px 6px; height: auto; padding-block: 9px; }
   .table-wrap tbody td:nth-child(n) { padding: 0; }

@@ -51,6 +51,12 @@
 @media (min-width: 1180px) {
   body.chatting { grid-template-columns: 208px minmax(0, 1fr) 380px; }
   body.bare.chatting { grid-template-columns: minmax(0, 1fr) 380px; }
+  .chatting .columns { grid-template-columns: minmax(0, 1.2fr) minmax(0, .9fr) minmax(0, 1.3fr); }
+  .chatting .columns > section { padding-inline: 14px; }
+  .chatting .columns > section:first-child { padding-left: 0; }
+  .chatting .columns > section:last-child { padding-right: 0; }
+  .chatting .columns .actions button { padding-inline: 8px; }
+  .chatting .sums div { grid-template-columns: minmax(0, 1fr); }
 }
 /* Ноутбук: когда чат открыт, от панели слева остаются значки, а список дел чуть уже. Так графу хватает места */
 @media (min-width: 1180px) and (max-width: 1599px) {
@@ -62,8 +68,10 @@
   .chatting .ask-dog button:first-child { justify-content: center; padding: 0; border-radius: 8px; }
   .chatting .ask-dog :is(span, button:last-child:not(:first-child)) { display: none; }
   .chatting #rail .alarms { position: absolute; margin: -22px 0 0 22px; }
-  .chatting .work { grid-template-columns: 236px minmax(0, 1fr); }
-  .chatting .marked-bar { width: 212px; }
+  .chatting .work { grid-template-columns: 250px minmax(0, 1fr); }
+  .chatting .marked-bar { width: 226px; }
+  .chatting .filters .pick-one select { padding: 3px 17px 3px 6px; margin-left: -6px; }
+  .chatting .filters .pick-one svg.i { right: 2px; }
   .chatting .graph-bar { flex-direction: column; gap: 6px; }
   .chatting .graph-bar .say { min-height: 1.5em; }
 }

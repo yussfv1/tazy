@@ -5,6 +5,7 @@ import { money, number, times } from '../core/words.js';
 import { readAnswers } from '../fox/answers.js';
 import { addUp, checkTown, compare } from '../fox/check.js';
 import { addCoins, checkCoins } from '../fox/coins.js';
+import { addRivals, checkRivals } from '../fox/rivals.js';
 import { mayReplace, onOpen, open, openRows } from './app.js';
 import { app } from './state.js';
 import { choice, download, el, fill, shown, whenShown } from './dom.js';
@@ -69,15 +70,16 @@ function manyTowns(refresh) {
   const { many, first, hard } = view, hint = el('p.hint', null, `Города с № ${first} по № ${first + MANY - 1}`);
   const others = () => { Object.assign(view, { first: chance(10_000, 900_000), many: null }); refresh(); };
   const check = async () => {
-    const results = [], current = () => hint.isConnected && view.first === first && view.hard === hard; // ушли с экрана или выбрали другие города
+    const results = [], rivals = [], current = () => hint.isConnected && view.first === first && view.hard === hard; // ушли с экрана или выбрали другие города
     for (let i = 0; i < MANY && current(); i++) {
       results.push(checkTown(first + i, { hard }));
+      rivals.push(checkRivals(results.at(-1)));
       if (i % 4 < 3) continue;
       hint.textContent = `Проверяю город ${i + 1} из ${MANY}`; // отдаём экрану кадр, чтобы было видно, как идёт проверка
       await new Promise(requestAnimationFrame);
     }
     if (!current()) return;
-    view.many = { ...addUp(results), coins: addCoins(results.map(checkCoins)) };
+    view.many = { ...addUp(results), coins: addCoins(results.map(checkCoins)), rivals: addRivals(rivals) };
     refresh();
   };
   if (!many) whenShown(check);
@@ -87,9 +89,15 @@ function manyTowns(refresh) {
       el('dl.facts', null, fact(percent(many.recall), 'подозрительных нашёл'), fact(percent(many.precision), 'тревог по делу'), fact(number(many.extra), 'ложных тревог'), fact(number(many.count), 'переводов проверил')),
       bars(many),
       el('div.halves', null, wrong('Пропустил', missedKinds(many.kinds)), wrong('Зря залаял', Object.entries(many.traps))),
-      el('p', null, aboutWallets(many.coins))],
+      el('p', null, aboutWallets(many.coins)),
+      el('h3', null, 'А если проще?'), compareTable(many.rivals)],
     el('p.hint', null, 'Этих мошенников придумали мы. Настоящие хитрее, и на настоящих данных пёс ошибался бы чаще.'));
 }
+
+/** Те же города, но ищет не пёс. */
+const compareTable = rivals => el('table.versus', null,
+  el('thead', null, el('tr', null, ['Кто ищет', 'Нашёл', 'Ложных тревог'].map(title => el('th', { scope: 'col' }, title)))),
+  el('tbody', null, rivals.map(({ id, name, recall, extra }) => el('tr', { class: id }, el('td', null, name), el('td', null, percent(recall)), el('td', null, number(extra))))));
 
 const missedKinds = kinds => Object.entries(kinds).map(([kind, { all, found }]) => [kind, all - found]).filter(([, count]) => count);
 

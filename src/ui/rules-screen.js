@@ -15,7 +15,7 @@ export function rulesScreen() {
     from && el('button.quiet.back', { type: 'button', onclick: goBack }, icon('back'), nameOf(from)),
     el('header.page-head', null, el('h1', null, 'Как пёс считает риск')),
     item && sums(item, `Откуда ${item.risk.score} у ${item.row ? 'перевода' : 'счёта'} ${item.id}`),
-    el('p.lead', null, 'Девять признаков. Чем больше число слева, тем сильнее признак.'),
+    el('p.lead', null, `${SIGNS}. Чем больше число слева, тем сильнее признак.`),
     el('ul.signs', null, [...FINDS].sort((a, b) => b.weight - a.weight).map(sign => el('li', null,
       el('b.num', null, String(sign.weight)),
       el('h3', null, sign.name),
@@ -36,6 +36,8 @@ export function rulesScreen() {
       more('Как он связывает перевод и кошелёк', el('p', null, `Должны сойтись время и сумма: деньги пришли не позже чем через ${duration(NOSE.coin.wait)}, и потерялось не больше ${NOSE.coin.fee * 100}%. Если на других днях и часах суммы совпадают так же хорошо, пёс молчит. На оценки кошельки не влияют.`))),
     el('p.ending', null, 'Оценка не доказывает вину. Решает человек.'));
 }
+
+const SIGNS = `${plural(FINDS.length, 'признак', 'признака', 'признаков')}, ${plural(FINDS.filter(sign => sign.own).length, 'придумали', 'придумали', 'придумали')} мы сами`;
 
 const inFile = kind => {
   const count = app.result?.cases.filter(item => item.kind === kind).length;

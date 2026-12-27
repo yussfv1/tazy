@@ -57,10 +57,7 @@ const TEXT = {
     story: `${money(rows[0].amount)} прошли по кругу и через ${span(rows)} вернулись на счёт ${rows[0].from}. Обычным людям такой круг не нужен.`,
     ask: `Узнайте у владельца ${rows[0].from}, зачем деньги ходили по кругу`,
   }),
-  collector: (item, rows) => {
-    const counts = new Map();
-    for (const row of rows) counts.set(row.to, (counts.get(row.to) ?? 0) + 1);
-    const hub = [...counts].sort((a, b) => b[1] - a[1])[0][0];
+  collector: ({ hub }, rows) => {
     const income = rows.filter(row => row.to === hub), out = rows.filter(row => row.from === hub);
     const payers = people(distinct(income, 'from'));
     return {
@@ -68,7 +65,7 @@ const TEXT = {
       story: `На счёт ${hub} за ${span(income)} прислали деньги ${payers}, всего ${money(total(income))}. `
         + `Потом ${share(total(out), total(income))} ушло дальше.${cashOut(rows)}`,
       ask: `Спросите тех, кто платил на ${hub}, за что они платили`,
-      amount: total(income), hub,
+      amount: total(income),
     };
   },
   bait: ({ hub }, rows) => {

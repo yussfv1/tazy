@@ -194,6 +194,28 @@ export const SCHEMES = {
     const time = last + between(0.2, 16) * HOUR, next = town.mule(), amount = round(sum * between(0.72, 0.99), 100);
     town.pay(time, hub, next, amount, { channel: pick(['mobile', 'atm']), scheme: 'сборщик' });
   },
+  'наживка'(town) {
+    const { whole, between, pick } = town.random;
+    const hub = town.mule(), start = town.moment(9, 13);
+    let sum = 0, last = 0;
+    for (const person of town.crowd(whole(4, 9), hub)) {
+      const time = start + between(0, 4) * HOUR, given = round(between(2, 8) * 1000, 500);
+      const back = time + between(1, town.dare(20, 34)) * HOUR, amount = round(given * between(town.dare(7, 4), 20), 500);
+      town.pay(time, hub, person, given, { scheme: 'наживка' });
+      town.pay(back, person, hub, amount, { scheme: 'наживка' });
+      sum += amount;
+      last = Math.max(last, back);
+    }
+    town.pay(last + between(0.2, 8) * HOUR, hub, town.mule(), round(sum * between(0.7, 0.98), 100), { channel: pick(['mobile', 'atm']), scheme: 'наживка' });
+  },
+  'стая'(town) {
+    const { whole, between, spread } = town.random;
+    const receivers = [...town.crowd(whole(3, 5), null)], start = town.moment(9, 18), base = between(30, 180) * 1000;
+    repeat(whole(town.dare(3, 2), 6), () => {
+      const from = town.mule();
+      for (const to of receivers) if (from !== to) town.pay(start + between(0, town.dare(120, 400)) * MINUTE, from, to, round(spread(base, 0.25), 100), { scheme: 'стая' });
+    });
+  },
   'дробление'(town) {
     const { whole, between, chance, pick } = town.random;
     const limit = pick([50_000, 100_000, 200_000, 300_000]), from = pick(town.people), one = town.mule();

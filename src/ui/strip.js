@@ -78,7 +78,7 @@ const STRIPS = {
 function moneyNow(item) {
   const { now, rows, kind, accounts } = item, last = rows.at(-1), wallets = purses(rows, () => ({ stays: now.left > 0 }));
   if (now.note) return ['Где деньги', 'money', now.sum && el('p.big', null, money(now.sum)), el('p', null, withLinks(`${now.note}.`, accounts)), wallets];
-  if (kind === 'teleport') return ['Два города', 'money', el('p.big', null, `${number(item.km)} км`), el('p', null, `${rows[0].city} и через ${took(rows[0].time, last.time)} ${last.city}.`)];
+  if (kind === 'teleport') return ['Два города', 'money', el('p.big', null, `${number(item.km)} км`), el('p', null, `${rows[0].city} и через ${took(rows[0].time, rows[1].time)} ${rows[1].city}.`)];
   return ['Где деньги', 'money', el('p', null, 'По файлу не видно.'), wallets];
 }
 

@@ -72,6 +72,6 @@ function whereItWent({ out }, last, sum, onward) {
 
 function openCase(batch, out, report) {
   const text = `Деньги прислали ${people(distinct(batch, 'from'))} за ${took(batch[0].time, batch.at(-1).time)}, потом ${share(total(out), total(batch))} ушло дальше`;
-  report.open('collector', [...batch, ...out]);
+  report.open('collector', [...batch, ...out], { hub: batch[0].to });
   for (const row of [...batch, ...out]) report.note(row, 'collector', NOSE.collector.weight, text);
 }

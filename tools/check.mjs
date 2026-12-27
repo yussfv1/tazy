@@ -2,6 +2,7 @@
 // Запуск: npm run check. То же самое есть в приложении на экране «Точность».
 import { addUp, checkTown } from '../src/fox/check.js';
 import { addCoins, checkCoins } from '../src/fox/coins.js';
+import { addRivals, checkRivals } from '../src/fox/rivals.js';
 
 const TOWNS = Number(process.argv[2] ?? 60);
 const FIRST_SEED = 5000;
@@ -9,7 +10,7 @@ const FIRST_SEED = 5000;
 /** coins: проверка второго файла, с кошельками. */
 export function checkTowns(count, { firstSeed = FIRST_SEED, hard = false } = {}) {
   const towns = Array.from({ length: count }, (_, i) => checkTown(firstSeed + i, { hard }));
-  return { ...addUp(towns), coins: addCoins(towns.map(checkCoins)) };
+  return { ...addUp(towns), coins: addCoins(towns.map(checkCoins)), rivals: addRivals(towns.map(checkRivals)) };
 }
 
 if (process.argv[1]?.endsWith('check.mjs')) {
@@ -23,6 +24,7 @@ function show(title, result) {
   console.log(`Нашёл: ${result.found} (${percent(result.recall)}). Ложных тревог: ${result.extra}. Точность тревог: ${percent(result.precision)}\n`);
   for (const [kind, line] of Object.entries(result.kinds)) console.log(`  ${kind.padEnd(14)} ${line.found} из ${line.all}`);
   console.log('На чём ошибся зря:', Object.keys(result.traps).length ? result.traps : 'ни на чём');
+  for (const { name, recall, extra } of result.rivals) console.log(`  ${name}: нашёл ${percent(recall)}, зря ${extra}`);
   const { real, said, right } = result.coins;
   console.log(`Кошельки: дел, которые на них ведут, ${real}. Верно назвал ${right} (${percent(right / real)}), зря ${said - right}.`);
 }

@@ -58,8 +58,8 @@ const BY_KIND = {
   ring({ rows }, note) {
     for (const row of rows) note(row.from, 'ring', `Через этот счёт деньги прошли по кругу и вернулись: ${money(row.amount)}`);
   },
-  collector({ rows }, note) {
-    const hub = commonAccount(rows), income = rows.filter(row => row.to === hub), out = rows.filter(row => row.from === hub);
+  collector({ rows, hub }, note) {
+    const income = rows.filter(row => row.to === hub), out = rows.filter(row => row.from === hub);
     note(hub, 'collector', `Собрал ${money(total(income))}: прислали ${people(distinct(income, 'from'))}, почти всё сразу ушло дальше`);
     for (const row of income) note(row.from, 'payer', `Отправил ${money(row.amount)} на счёт-сборщик. Возможно, человека обманули`);
     for (const row of out) note(row.to, 'end', `Сюда ушли деньги, которые собрал ${hub}: ${money(row.amount)}`);
@@ -119,12 +119,6 @@ function oncePerRole(notes) {
 function accountScore(notes) {
   const score = combine(notes);
   return notes.every(item => VICTIMS.has(item.role)) ? Math.min(score, VICTIM_LIMIT) : score;
-}
-
-function commonAccount(rows) {
-  const count = new Map();
-  for (const row of rows) for (const id of [row.from, row.to]) count.set(id, (count.get(id) ?? 0) + 1);
-  return [...count].sort((a, b) => b[1] - a[1])[0][0];
 }
 
 /** Самая странная операция счёта без дел. От неё идёт оценка, но до тревоги она не доходит. */

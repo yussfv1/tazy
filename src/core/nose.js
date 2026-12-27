@@ -18,9 +18,9 @@ export const NOSE = {
   // Быстрый сборщик: людей меньше, но деньги проходят через счёт насквозь за считаные часы. minTotal: мелочь так ходит и у обычных людей
   rush: { payers: 2, pause: 3 * HOUR, share: 0.8, minTotal: 200_000, weight: 75 },
   // Наживка: счёт раздаёт небольшие суммы, а люди возвращают ему в разы больше
-  bait: { people: 3, answer: DAY, period: 3 * DAY, ratio: 5, weight: 78 },
+  bait: { people: 3, answer: 1.5 * DAY, period: 3 * DAY, ratio: 4, weight: 78 },
   // Стая: несколько счетов почти одновременно платят одним и тем же людям. near: на сколько соседних переводов смотрим у одного получателя
-  pack: { accounts: 3, receivers: 3, period: 3 * HOUR, near: 30, minTotal: 50_000, weight: 78 },
+  pack: { accounts: 3, receivers: 3, period: 6 * HOUR, near: 30, minTotal: 50_000, weight: 78 },
   // Дробление: несколько переводов чуть ниже круглой суммы. rounds: какие суммы считаем круглыми
   split: {
     rounds: [

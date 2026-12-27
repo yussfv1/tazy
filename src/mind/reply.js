@@ -21,6 +21,10 @@ const NEED_FILE = new Set([...Object.keys(ABOUT_FILE), ...Object.keys(ABOUT_ROWS
 const ONE = new Set(Object.keys(ABOUT_ONE)), LISTS = new Set(['danger', 'biggest', 'night', 'cash', 'city', 'date']);
 const LOUD = /ла[йяе]|гав|трево|буди|беспоко|порог|планк|чувствит|границ|сигнал/; // просят лаять чаще или реже, а не спрашивают про оценку
 
+// «не отмечай», «сними отметку» и другие просьбы чего-то не делать
+const NOT = /(?<!\p{L})(?:не (?:(?:надо|нужно|стоит) )?(?:\p{L}+ )?(?:отмеча|помеча|добавля|открыва|пуска|запуска|показыва|пиш|писать)|(?:сними|снять|убери|убрать|отмени) )/u;
+const MARKS = /(?:отмет|отмеч|помет|помеч|отч[её]т)/, DOES = new Set(['mark', 'open', 'run', 'letter', 'danger', 'report']);
+
 /** Как спросить о каждой теме. Эти же слова стоят на кнопках, когда пёс не уверен. */
 export const QUESTIONS = {
   today: 'Что нового сегодня?', summary: 'Что нашлось в файле?', danger: 'Покажи опасные переводы', first: 'С чего начать?',
@@ -85,11 +89,17 @@ function choose([best, ...rest], asked, { result, subject }, text) {
   const named = asked.one || asked.accounts.length || asked.cases.length;
   if (asked.strangers.length && !named && (best.share < 0.6 || ONE.has(best.topic))) return 'missing';
   if (asked.bare && named) return 'about';
+  if (NOT.test(text)) {
+    if (MARKS.test(text)) return 'unmark';
+    if (DOES.has(best.topic)) return 'refrain';
+  }
   if (asked.accounts.length === 2 && /(связ|знаком|общ|между|друг|вместе|плат|перевод)/.test(text)) return 'pair';
-  if (asked.kind && !named && /что (это )?(такое|значит|за)|как работает/.test(text)) return 'scheme';
+  if ((asked.kind || /странност/.test(text)) && !named && /что (это )?(такое|значит|за)|как работает/.test(text)) return 'scheme';
   if (best.topic === 'limit' && !LOUD.test(text)) return named || subject ? 'why' : 'risk';
   // назвали номер из файла, а тема про всё сразу или совсем про другое
   const loose = ['summary', 'parts', 'other', 'count', 'more', 'iban', 'hello', 'mood', ...(asked.one?.type === 'row' ? ['biggest'] : [])];
+  if (best.topic === 'count' && asked.period && !named) return 'date';
+  if (best.topic === 'kinds' && asked.night && !asked.kind) return 'night';
   if (named && best.topic === 'risk') return 'why';
   if (best.share >= SURE) return result && named && loose.includes(best.topic) ? 'about' : best.topic;
   if (named) return [best, ...rest.slice(0, 2)].find(({ topic }) => ONE.has(topic))?.topic ?? 'about';
@@ -97,6 +107,8 @@ function choose([best, ...rest], asked, { result, subject }, text) {
   if (asked.city) return 'city';
   if (asked.kind) return 'kinds';
   if (asked.min > 0 || asked.max < Infinity) return 'biggest';
+  if (asked.night) return 'night';
+  if (asked.channel) return 'way';
   return isForeign(text) ? 'foreign' : 'unsure';
 }
 

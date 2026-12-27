@@ -107,8 +107,9 @@ export const NOSE = {
     near: 0.94, count: 3, period: 2 * DAY, several: { count: 5, people: 4, period: 6 * DAY }, weight: 80,
   },
   // Веер: за сутки крупные суммы многим новым людям. history: сколько прежних переводов нужно, чтобы знать обычную
-  // сумму счёта. noHistory: если их нет, во сколько раз сумма должна быть выше заметной для всего файла
-  fan: { receivers: 5, period: DAY, minTotal: 300_000, ratio: 5, history: 3, noHistory: 2, weight: 74 },
+  // сумму счёта. noHistory: если их нет, во сколько раз сумма должна быть выше заметной для всего файла.
+  // crowd: новых людей так много, что хватает и меньшей разницы
+  fan: { receivers: 5, period: DAY, minTotal: 300_000, ratio: 5, history: 3, noHistory: 2, weight: 74, crowd: { receivers: 8, ratio: 2.5 } },
   // Ночная серия разным людям. minTotal: на меньшую сумму друзья могли просто скинуться, это ещё не дело
   night: {
     from: 23, to: 6, count: 3, period: HOUR, pause: 20 * MINUTE, minTotal: 50_000, weight: 75, singleWeight: 12,

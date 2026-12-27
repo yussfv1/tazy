@@ -3,7 +3,8 @@ import { total } from '../core/ledger.js';
 import { SUSPICIOUS } from '../core/score.js';
 import { rowParts, search } from '../core/search.js';
 import { money, number, plural, shortDay } from '../core/words.js';
-import { open, redraw } from './app.js';
+import { stillThere } from '../crypto/words.js';
+import { open, redraw, walletsOf } from './app.js';
 import { onOpen } from './files.js';
 import { openChat } from './chat.js';
 import { askDog } from './chat-talk.js';
@@ -22,8 +23,9 @@ onOpen(() => Object.assign(view, { query: '', show: 'all', table: {} }));
 export function dangerScreen() {
   const { cases } = app.result, rows = app.result.rows.filter(row => row.risk.score >= SUSPICIOUS);
   if (!rows.length) return calm();
-  const urgent = cases.filter(({ now }) => now.left > 0).sort((a, b) => b.now.left - a.now.left);
-  const stays = new Set(urgent.flatMap(item => item.rows.map(row => row.id))), left = urgent.reduce((sum, { now }) => sum + now.left, 0);
+  const urgent = cases.map(item => ({ item, left: stillThere(item, walletsOf(item.rows)) })).filter(({ left }) => left > 0)
+    .sort((a, b) => b.left - a.left);
+  const stays = new Set(urgent.flatMap(({ item }) => item.rows.map(row => row.id))), left = urgent.reduce((sum, one) => sum + one.left, 0);
 
   const LISTS = { all: rows, left: rows.filter(row => stays.has(row.id)), marked: rows.filter(row => isMarked('row', row.id)) };
   const matching = () => search(LISTS[view.show], view.query, rowParts);
@@ -58,8 +60,8 @@ export function dangerScreen() {
 
 const fact = (value, name, style = '') => el('div', null, el('dt', null, name), el('dd', { class: style }, value));
 
-const urgentCard = item => el('li', null, el('button', { type: 'button', onclick: () => open('case', item.number) },
-  badge(item.score), el('b', null, money(item.now.left)), el('span', null, item.title), el('small', null, `${item.ask}.`),
+const urgentCard = ({ item, left }) => el('li', null, el('button', { type: 'button', onclick: () => open('case', item.number) },
+  badge(item.score), el('b', null, money(left)), el('span', null, item.title), el('small', null, `${item.ask}.`),
   el('time', null, shortDay(item.start))));
 
 const calm = () => el('section.page.danger', null, el('header.page-head', null, el('h1', null, 'Опасные')),

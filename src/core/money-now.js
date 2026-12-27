@@ -22,7 +22,7 @@ export function moneyTracker(cases, book) {
   return (rows, item) => moneyNow(rows, item, book, hot, restOf);
 }
 
-function moneyNow(all, { hub, winners }, book, hot, restOf) {
+function moneyNow(all, { hub, winners, way }, book, hot, restOf) {
   const rows = all.filter(row => row.from !== row.to); // перевод самому себе деньги никуда не двигает
   if (!rows.length) return NOTHING;
   const senders = new Set(rows.map(row => row.from)), last = rows.at(-1);
@@ -39,7 +39,7 @@ function moneyNow(all, { hub, winners }, book, hot, restOf) {
     return cash({ amount: ends[0].got, time: rows.findLast(row => row.to === ends[0].id).time });
   const left = total(ends.map(end => ({ amount: end.left })));
   const said = ends.length > 1 ? several(ends, left) : single(ends[0]);
-  const more = left ? extra(rows, hub, ends) : '';
+  const more = left ? extra(rows, way === 'probe' ? rows[0].to : hub, ends) : ''; // с чужих счетов деньги собирают на один
   return { text: said.text + (more && ` ${more}.`), note: said.note + (more && `. ${more}`), left, sum: left || null };
 }
 

@@ -9,7 +9,7 @@ import { unpack, wordsOf } from '../src/mind/net.js';
 import { digits } from '../src/mind/numbers.js';
 import { QUESTIONS, reply } from '../src/mind/reply.js';
 import { NET } from '../src/mind/weights.js';
-import { exam, printOf, readQuestions } from '../tools/teach.mjs';
+import { EXTRA, exam, printOf, readQuestions } from '../tools/teach.mjs';
 
 const result = analyze(readTransactions(readFileSync(new URL('../data/transactions.csv', import.meta.url), 'utf8')).rows);
 const can = { watch: true, above: true, hear: true, speak: true, install: false };
@@ -29,13 +29,18 @@ test('сеть понимает хотя бы 88 из 100 вопросов, ко
 });
 
 test('экзамен честный: ни одного вопроса из него нет в уроках', () => {
-  const key = text => wordsOf(text).join(' ');
   const open = text => {
     const found = text.match(/\{([^}]*)\}/);
     return found ? found[1].split('|').flatMap(one => open(text.replace(found[0], one))) : [text];
   };
-  const lessons = new Set(readQuestions('teach').flatMap(({ text }) => open(text)).map(key));
-  assert.deepEqual(readQuestions('exam').map(({ text }) => text).filter(text => lessons.has(key(text))), []);
+  // при обучении из фразы иногда пропадает слово или добавляется «ну» и «тазы», поэтому и такие вопросы не годятся
+  const lessons = new Set(readQuestions('teach').flatMap(({ text }) => open(text)).flatMap(text => {
+    const words = wordsOf(text);
+    return [words.join(' '), ...(words.length > 3 ? words.map((_, i) => words.filter((word, k) => k !== i).join(' ')) : [])];
+  }));
+  const bare = text => { const words = wordsOf(text); return [words, words.slice(1), words.slice(0, -1)].filter((list, i) => list.length && (!i || EXTRA.includes(words.at(i === 1 ? 0 : -1))))
+    .map(list => list.join(' ')); };
+  assert.deepEqual(readQuestions('exam').map(({ text }) => text).filter(text => bare(text).some(one => lessons.has(one))), []);
 });
 
 test('сеть обучена на нынешних фразах', () => {

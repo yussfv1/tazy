@@ -96,16 +96,18 @@ export const CROWD_ROLES = {
   },
   copy({ rows, way }, note) {
     const paid = repeated(rows, way), others = distinct(paid, 'from') - 1;
-    const also = plural(others, 'человек', 'человека', 'человек');
-    for (const [id, own] of groupBy(paid, row => row.from)) {
+    const also = plural(others, 'человек', 'человека', 'человек'), groups = groupBy(paid, row => row.from);
+    const stepsOf = own => own.map(row => `${row.to}|${row.amount}`).sort().join(), alike = new Set([...groups].map(([, own]) => stepsOf(own))).size === 1;
+    for (const [id, own] of groups) {
       if (way === 'cards')
         note(id, 'tested',
           `Этой картой заплатили ровно то же, что и картами ещё ${plural(others, 'человека', 'человек', 'человек')}. Возможно, её данные украли`);
       else if (way === 'probe')
         note(id, 'lured',
           `Отправил ${money(own[0].amount)}, а потом ${money(total(own.slice(1)))} на тот же счёт. Так же сделали ещё ${also}. Возможно, доступ к счёту украли`);
-      else note(id, 'lured',
-        `Отправил ${money(total(own))} тем же получателям и на те же суммы, что и ещё ${also}. Возможно, человека обманули`);
+      else note(id, 'lured', alike
+        ? `Отправил ${money(total(own))} тем же получателям и на те же суммы, что и ещё ${also}. Возможно, человека обманули`
+        : `Отправил ${money(total(own))}. Каждый из этих платежей есть и у других людей в этом деле. Возможно, человека обманули`);
     }
     for (const [id, own] of groupBy(rows.filter(row => !paid.includes(row)), row => row.to)) {
       if (own[0].from === rows[0].to) for (const row of own) note(id, 'end', gathered(row.from, row), [row]);

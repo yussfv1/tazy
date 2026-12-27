@@ -49,7 +49,7 @@ function start(onQuestion, again = false) {
     onDone: (question, trouble) => {
       if (mine !== turn) return;
       set({ listening: false, heard: '', trouble: again ? '' : trouble });
-      if (question) onQuestion(question);
+      if (question && post.mic) onQuestion(question);
     },
   });
 }
@@ -65,6 +65,9 @@ export function say(text, { next = null } = {}) {
   } });
   set({ speaking: true, listening: false });
 }
+
+/** Разрешение забрали посреди вопроса: выключаем микрофон сразу, а то, что успели услышать, выбрасываем. */
+export const heed = () => { if (voice.listening && !post.mic) quiet(); };
 
 /** Замолчать и больше не слушать. */
 export function quiet() {

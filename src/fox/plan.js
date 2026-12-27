@@ -24,13 +24,13 @@ export function hide({ sum, parts, middlemen, wait, fee, end, fresh }, seed) {
     return found;
   };
   const pay = (time, from, to, amount, channel = 'mobile') => town.pay(time, from, to, amount, { channel, scheme: NAME });
-  const round = amount => Math.round(amount / 100) * 100;
+  const round = amount => Math.floor(amount / 100) * 100, share = round(sum / parts);
   const start = Math.floor(town.rows[0].time / DAY) * DAY + BEFORE * DAY + random.between(10, 13) * HOUR, last = end === 'home' ? owner : mule();
 
   let got = 0;
   const ends = new Set(); // переводы, которыми мошенник забирает деньги
   for (let part = 0, sent = start; part < parts; part++, sent += random.between(15, 45) * MINUTE) {
-    let from = owner, amount = round(sum / parts), time = sent;
+    let from = owner, amount = part < parts - 1 ? share : sum - share * (parts - 1), time = sent; // в последней части всё, что осталось
     for (let step = 0; step < middlemen; step++) {
       const to = mule();
       pay(time, from, to, amount);

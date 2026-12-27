@@ -22,11 +22,16 @@ export function buildLedger(rows) {
     account.hub = looksLikeHub(account);
   }
 
-  const personal = rows.filter(row => !accounts.get(row.to).shop).map(row => row.amount).sort((a, b) => a - b);
-  const scale = scaleOf(personal);
+  const people = rows.filter(row => !accounts.get(row.to).shop), largeOf = list => {
+    const personal = list.map(row => row.amount).sort((a, b) => a - b);
+    return { personal, large: personal[Math.floor(personal.length * 0.75)] ?? 0 };
+  };
+  const { personal, large } = largeOf(people), scale = scaleOf(personal);
   return {
     rows, accounts, scale,
-    typicalLarge: personal[Math.floor(personal.length * 0.75)] ?? 0,
+    typicalLarge: large, // заметная сумма для этого файла
+    /** То же без переводов этого счёта: в небольшом файле его крупные суммы подняли бы планку сами себе. */
+    largeWithout: id => largeOf(people.filter(row => row.from !== id)).large,
     scaled: limit => limit * scale, // граница в тенге для этого файла
     get: id => accounts.get(id),
   };

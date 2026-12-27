@@ -107,7 +107,7 @@ export function checkAnswer(answer, { data, marks }) {
  * сумма, а «со счёта 3 перевода» количество.
  */
 const isAccount = (text, from, until) =>
-  /(?<!\p{L})сч[её]т(?:а|у|ом|е)?\s+(№\s*)?$/iu.test(text.slice(0, from)) && /^\d+$/.test(text.slice(from, until))
+  /(?<!\p{L})сч[её]т(?:а|у|ом|е)?\s*[:—–-]?\s*(№\s*)?$/iu.test(text.slice(0, from)) && /^\d+$/.test(text.slice(from, until))
   && !/^\s*(раз|перевод|платеж|платёж|операц|человек|люд|мину|час|дн|день|сут|недел|месяц|год|лет|процент)/iu
     .test(text.slice(until));
 /** В файле только тенге. */

@@ -161,7 +161,8 @@ export function eyesText({ file, watching, looking }) {
   return `видит ${list.length === 1 ? `только ${list[0]}` : `${list.slice(0, -1).join(', ')} и ${list.at(-1)}`}`;
 }
 
-const PRIVATE = /\d[\d\u00A0]*\u00A0₸|[\p{L}\d][\p{L}\d_-]*/gu;
+// в черновике письма пробелы обычные, а в ответах неразрывные
+const PRIVATE = /\d(?:[\d\u00A0]| (?=\d{3}(?!\d)))*[\u00A0 ]₸|[\p{L}\d][\p{L}\d_-]*/gu;
 const MAX_PIECES = 20; // из скольких слов бывает номер: «KZ75 125K ZT10 0000 0162», а в IBAN всего 20 знаков
 // разбор файла → номера целиком и кусочки тех, что состоят из нескольких слов
 const known = new WeakMap();

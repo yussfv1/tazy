@@ -65,8 +65,8 @@ export function raise(place, news) {
 export function remember(place, rows, news) {
   const barked = new Set(news.map(({ row }) => row.id)), score = id => place.duty.scoreOf(id);
   const seen = rows.map(row => ({ row, score: score(row.id), bark: barked.has(row.id) })).reverse();
-  const old = place.feed.map(item =>
-    (barked.has(item.row.id) ? { ...item, score: score(item.row.id), bark: true } : item));
+  // новые переводы могли и поднять прежнюю оценку, и всё объяснить: в ленте стоит то, что пёс думает теперь
+  const old = place.feed.map(item => ({ ...item, score: score(item.row.id) ?? item.score, bark: item.bark || barked.has(item.row.id) }));
   place.feed = [...seen, ...old].slice(0, FEED);
 }
 

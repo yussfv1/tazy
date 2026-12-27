@@ -39,7 +39,7 @@ export function byKey({ type, id, key, kind }, { cases, groups }) {
   const same = key && (type === 'case'
     ? sameCase(cases, { kind, rows: [{ id: key }] })
     : groups.find(({ shared }) => shared.some(account => account.id === key)));
-  return { type, id: same ? same.number : id };
+  return { type, id: same ? same.number : key ? null : id }; // под прежним номером теперь стоит другое дело
 }
 
 /**

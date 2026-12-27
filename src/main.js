@@ -19,7 +19,7 @@ import { drawRail } from './ui/shell.js';
 import { needsFile, titleOf } from './ui/titles.js';
 import { onChat, refreshChat } from './ui/chat.js';
 import { setDoors } from './ui/chat-do.js';
-import { onVoice, voice } from './ui/chat-voice.js';
+import { heed, onVoice, voice } from './ui/chat-voice.js';
 import { startBubble } from './ui/chat-bubble.js';
 import { joinGuard } from './ui/guard-link.js';
 import { prepareEars } from './dog/ears.js';
@@ -84,6 +84,7 @@ onChange(part => {
 
 const refreshRail = () => keepFocus(rail, () => drawRail(rail, doors()));
 onPost(() => {
+  heed(); // микрофон могли запретить, пока пёс слушал
   refreshRail();
   refreshChat();
   refreshAlarm();

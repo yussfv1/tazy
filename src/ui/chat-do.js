@@ -47,7 +47,7 @@ const DO = {
   open: ({ type, id }) => open(type, id),
   explain,
   run,
-  mark: ({ type, id, on = true }) => { setMark(type, id, on); redraw(); return 'Отмечено'; },
+  mark: ({ type, id, on = true }) => { setMark(type, id, on); redraw(); return on ? 'Отмечено' : 'Отметка снята'; },
   report: openReport,
   table: saveTable,
   copy: ({ text }) => copy(text),

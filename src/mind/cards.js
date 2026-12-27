@@ -33,19 +33,23 @@ export const cards = (type, list, most = 50) => list.slice(0, most).map(item => 
 export const button = (title, what, more = {}) => ({ title, what, ...more });
 
 /** Оставляем переводы, про которые спросили: за этот день, ночью, в этом городе, с карты, от такой суммы, этих счетов. */
-export function pickRows(rows, { period, night, city, channel, min, max, accounts: ids }) {
+export function pickRows(rows, { period, night, city, channel, min, max, accounts: ids, side }) {
+  const about = ({ from, to }) => (side === 'both' ? ids.includes(from) && ids.includes(to)
+    : (side !== 'to' && ids.includes(from)) || (side !== 'from' && ids.includes(to)));
   return rows.filter(row => (!period || (row.time >= period.from && row.time <= period.to)) && (!city || row.city === city)
-    && (!night || isNight(row)) && (!channel || row.channel === channel) && row.amount >= min && row.amount <= max && (!ids.length || ids.includes(row.from) || ids.includes(row.to)));
+    && (!night || isNight(row)) && (!channel || row.channel === channel) && row.amount >= min && row.amount <= max && (!ids.length || about(row)));
 }
 
 /** Тот же отбор словами: «24 ноября, город Караганда, от 500 000 ₸». Пустая строка, если условий не было. */
-export function conditions({ period, night, city, channel, min, max, accounts: ids }) {
+export function conditions({ period, night, city, channel, min, max, accounts: ids, side }) {
   const parts = [
     period?.title, night && `ночью, с ${NOSE.night.from} до ${NOSE.night.to} часов`, city && `город ${city}`, channel && channelName(channel),
-    min > 0 && `от ${money(min)}`, max < Infinity && `до ${money(max)}`, ids.join(', '),
+    min > 0 && `от ${money(min)}`, max < Infinity && `до ${money(max)}`, side === 'both' ? `между ${ids.join(' и ')}` : `${side ? `${WAYS[side]} ` : ''}${ids.join(', ')}`,
   ];
   return parts.filter(Boolean).join(', ');
 }
+
+const WAYS = { from: 'со счёта', to: 'на счёт' };
 
 /** Раскладываем переводы по дням или городам. Сверху те, где их больше. */
 export function groupBy(rows, keyOf) {

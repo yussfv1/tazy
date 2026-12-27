@@ -53,11 +53,11 @@ export function readTransactions(text) {
   let thin = false;
   const table = readTable(text, [...COLUMNS, CLOCK], (value, seen, line) => {
     const result = readRow(value, seen, line), sum = value('amount');
-    thin ||= /^(\d{4,}|0)[.,]\d{3}$/.test(sum);
+    thin ||= /^(\d{4,}|0|\d{1,3}(\s\d{3})+)[.,]\d{3}$/.test(sum);
     if (result.row && /^\d{1,3}[.,]\d{3}$/.test(sum)) doubtful.push({ row: result.row, sum });
     return result;
   });
-  // рядом есть «1500.000», а тысячи так не пишут. Значит, во всём файле после точки стоят тиыны
+  // рядом есть «1500.000» или «1 500,000», а тысячи так не пишут. Значит, во всём файле после точки стоят тиыны
   if (thin) for (const { row, sum } of doubtful) row.amount = realAmount(sum.replace(',', '.')) ?? row.amount;
   return { ...table, absent: table.absent.filter(key => key !== CLOCK.key) };
 }

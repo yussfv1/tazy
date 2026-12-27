@@ -2,7 +2,7 @@
 // world.subject: про что речь { type, id }. Его назвали в вопросе, или он открыт на экране, или о нём говорили только что.
 import { adviceFor, adviceForRow, explainAccount, idsOf } from '../core/explain.js';
 import { total } from '../core/ledger.js';
-import { nextStep } from '../core/next.js';
+import { nextStep, trailIn } from '../core/next.js';
 import { channelName, dayAndClock, duration, few, money, transfers } from '../core/words.js';
 import { HOT, button, capital, card, cards, cases } from './cards.js';
 import { itemOf } from './about-file.js';
@@ -134,7 +134,8 @@ export const ABOUT_ONE = {
       found = (item && caseOf(subject, item)) ?? result.cases.find(({ now: { left }, kind }) => left > 0 && kind === 'chain');
     const duty = 'Когда я сторожу новые переводы, то в каждой тревоге пишу, сколько осталось времени.';
     if (!found) return { say: duty, chips: ['Как включить дежурство?'] };
-    const step = nextStep(found.rows),
+    // ждать следующий шаг можно, только если деньги шли по счетам друг за другом
+    const trail = found.next ? trailIn(found, found.rows.at(-1)) : [], step = trail.length > 1 ? nextStep(trail) : null,
       base = { subject: { type: 'case', id: found.number }, items: [card('case', found)], chips: ['Где сейчас деньги?', 'Что с ним делать?'] };
     if (!step) return { ...base, say: found.now.text || duty, more: [found.now.text && duty] };
     return {
@@ -193,6 +194,19 @@ export const ABOUT_ONE = {
       now: done ? null : { what: 'mark', on: true, ...subject }, chips: ['Что я отметил?', 'Напиши письмо об этом'],
     };
   }),
+
+  /** «Не отмечай», «сними отметку». Отметки не было: просто ничего не делаем. */
+  unmark(world) {
+    const { result, subject } = world, item = subject && itemOf(result, subject);
+    const done = item && world.marked.some(({ type, id }) => type === subject.type && id === subject.id);
+    return {
+      say: done ? `Снял отметку: ${NAMES[subject.type](item)}.` : 'Хорошо, не отмечаю.', subject: item ? subject : null,
+      now: done ? { what: 'mark', on: false, ...subject } : null, chips: ['Что я отметил?', 'Покажи опасные переводы'],
+    };
+  },
+
+  /** «Не открывай», «не пиши письмо»: пёс и сам без просьбы ничего не делает. */
+  refrain: () => ({ say: 'Хорошо, не буду.', chips: ['Что ты умеешь?', 'С чего начать?'] }),
 
   letter(world) {
     const { result, subject, file } = world, item = subject && itemOf(result, subject),

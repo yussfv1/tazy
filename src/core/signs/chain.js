@@ -80,7 +80,9 @@ function linkTransfers(book, report, alibi) {
     const isWhole = row => row.amount <= income.amount && row.amount >= income.amount * share;
     const longest = rows => 1 + Math.max(...rows.map(row => lookOnward(row).steps));
     const [whole] = left.filter(isWhole).sort((a, b) => longest([b]) - longest([a]) || b.amount - a.amount);
-    const parts = fitting(left.filter(row => row.amount >= income.amount * part), income.amount);
+    const large = left.filter(row => row.amount >= income.amount * part), inTurn = fitting(large, income.amount);
+    // первым мог уйти посторонний платёж. Тогда собираем сумму из самых крупных частей
+    const parts = total(inTurn) >= income.amount * share ? inTurn : largestOf(large, income.amount);
     if (whole) known.set(income, { rows: [whole], steps: longest([whole]) });
     else if (parts.length > 1 && total(parts) >= income.amount * share)
       known.set(income, { rows: parts, steps: longest(parts) });
@@ -96,6 +98,17 @@ function linkTransfers(book, report, alibi) {
     if (rows.length > 1) for (const row of rows) pieces.add(row);
   }
   return next;
+}
+
+/** Самые крупные переводы, которые вместе помещаются в эту сумму. */
+function largestOf(rows, sum) {
+  let left = sum;
+  const taken = new Set([...rows].sort((a, b) => b.amount - a.amount).filter(({ amount }) => {
+    if (amount > left) return false;
+    left -= amount;
+    return true;
+  }));
+  return rows.filter(row => taken.has(row));
 }
 
 const onward = (row, next) => next.get(row.id) ?? [];

@@ -1,6 +1,6 @@
 // «Объясни этот счёт»: черновик простыми словами. Складываем его только из того, что пёс уже посчитал,
 // и у каждого факта пишем номера операций, чтобы его можно было проверить. Выдумать здесь нечего.
-import { age, day, dayAndClock, few, money, people, plural, times, transfers } from './words.js';
+import { age, day, dayAndClock, days, few, money, people, plural, times, transfers, upperFirst } from './words.js';
 import { askOwner } from './cases.js';
 import { distinct, movesOf, total } from './ledger.js';
 
@@ -75,8 +75,7 @@ function quietFact({ id, cases }) {
 
 const ownRows = (id, item) => item.rows.filter(row => row.from === id || row.to === id);
 
-function fact(id, { say, item }, name) {
-  const rows = ownRows(id, item);
+function fact(id, { say, item, rows = ownRows(id, item) }, name) {
   return { text: `${dayAndClock(rows[0].time)}. ${say(name)}.`, rows };
 }
 
@@ -137,7 +136,7 @@ const QUESTIONS = {
   ] : RECEIVED(own)),
   receiver: RECEIVED,
   collector: ({ came, sent }) => [
-    `${day(came[0].time)} вам прислали деньги ${people(distinct(came, 'from'))}. За что они платили?`,
+    `${upperFirst(days(came[0].time, came.at(-1).time))} вам прислали деньги ${people(distinct(came, 'from'))}. За что они платили?`,
     ...(sent.length ? ['Почему деньги сразу ушли дальше и кому?'] : []), FROM_WHOM[1],
   ],
   payer: PAID,

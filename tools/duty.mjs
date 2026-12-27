@@ -15,12 +15,12 @@ const TOWNS = Number(process.argv[2] ?? 10);
 /**
  * @param truth номера переводов, на которые лаять надо. Если правильных ответов нет, берём дела, которые пёс нашёл
  * бы по всему файлу сразу
- * @returns barks: перевод → тревога в ту самую минуту, extra: сколько раз залаял зря, chains: успел ли до конца
+ * @returns barks: перевод → тревога про него (иногда пёс понимает, что тот странный, только позже), extra: сколько раз залаял зря, chains: успел ли до конца
  * цепочек, misses: ошибки прогнозов
  */
 export function liveMonth(rows, truth = null) {
   const duty = new Duty(), barks = new Map();
-  for (const row of rows) for (const alarm of duty.add([row])) barks.set(row.id, alarm);
+  for (const row of rows) for (const alarm of duty.add([row])) barks.set(alarm.row.id, alarm);
 
   const { cases } = analyze(rows), real = truth ?? new Set(cases.flatMap(item => item.rows.map(row => row.id)));
   const trails = cases.filter(item => item.kind === 'chain').map(item => item.rows);

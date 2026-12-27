@@ -1,6 +1,8 @@
 // Что говорит пёс. Здесь только слова и числа из разбора: про окошко и рисунок этот файл не знает.
 // Фраза это список кусков: { strong } главное, { wide } подробность, её видно только в большом окошке.
-import { clock, money, number, people, percent, plural, share, times, took, transfers } from '../core/words.js';
+import {
+  clock, dayAndClock, money, number, people, percent, plural, share, times, took, transfers,
+} from '../core/words.js';
 import { repeated } from '../core/signs/copy.js';
 import { distinct, total } from '../core/ledger.js';
 
@@ -91,8 +93,15 @@ const MANY = {
   ],
 };
 
-/** Тревога. trail: след до этого места, next: когда ждать следующий шаг. */
-export function alarmText({ item, trail, next }) {
+/** Тревога. trail: след до этого места, next: когда ждать следующий шаг, late: это про старый перевод. */
+export function alarmText({ item, row, trail, next, late }) {
+  const text = aboutAlarm(item, trail, next);
+  return late
+    ? [...text, { wide: ` Перевод старый, ${dayAndClock(row.time)}, но странным он стал только сейчас.` }]
+    : text;
+}
+
+function aboutAlarm(item, trail, next) {
   const say = SHORT[item.kind] ?? (item.pieces ? MANY.pieces : item.rush && MANY.rush);
   if (say) return say(item);
   const first = trail[0], last = trail.at(-1), passed = trail.length - 1;
@@ -138,7 +147,7 @@ export function eyesText({ file, watching, looking }) {
 }
 
 const PRIVATE = /\d[\d\u00A0]*\u00A0₸|[\p{L}\d][\p{L}\d_-]*/gu;
-const MAX_PIECES = 8; // из скольких слов бывает номер: «KZ75 125K ZT10 0000 0162»
+const MAX_PIECES = 20; // из скольких слов бывает номер: «KZ75 125K ZT10 0000 0162», а в IBAN всего 20 знаков
 // разбор файла → номера целиком и кусочки тех, что состоят из нескольких слов
 const known = new WeakMap();
 

@@ -84,6 +84,7 @@ export function aboutTime(text) {
 
 /** «49900», «49 900 ₸», «49.900», «49900,50» в число. Пустое, ноль и минус не принимаем. */
 export function parseAmount(text) {
+  if (!isSpaced(text)) return null;
   const digits = bareNumber(text);
   // Точка или запятая через каждые три цифры разделяет тысячи: тиын бывает не больше двух цифр
   for (const [group, point] of [['.', ','], [',', '.']]) {
@@ -102,6 +103,10 @@ function realAmount(text) {
   const amount = Math.round(Number(text) * 100) / 100;
   return amount > 0 && amount <= MAX_AMOUNT ? amount : null;
 }
+
+/** Пробел внутри числа отделяет ровно три цифры: «49 900». «100 20» это, скорее всего, два числа в одной клетке. */
+const isSpaced = text => !/\d[\s\u00A0\u202F'’]+\d/.test(text)
+  || /(^|\D)\d{1,3}([\s\u00A0\u202F'’]\d{3})+(?!\d)/.test(text);
 
 /** Без пробелов между тысячами и без валюты. Валюта бывает только с краю: «100₸200» это ошибка, а не 100 200. */
 const bareNumber = text =>

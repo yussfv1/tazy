@@ -11,10 +11,10 @@ export function scoreAccounts(book, cases) {
   for (const item of cases) {
     item.roles = Object.create(null); // кем был счёт именно в этом деле
     item.suspects = new Set(); // кто двигал чужие деньги: по ним дела связываются в группы
-    BY_KIND[item.kind]?.(item, (id, role, text) => {
+    BY_KIND[item.kind]?.(item, (id, role, text, rows) => { // rows: о каких переводах сказано, если не обо всех
       if (!notes.has(id)) notes.set(id, []);
       const say = typeof text === 'function' ? text : () => text; // в тексте есть номер другого счёта
-      notes.get(id).push({ role, weight: ROLE_WEIGHT[role], text: say(hub => hub), say, item });
+      notes.get(id).push({ role, weight: ROLE_WEIGHT[role], text: say(hub => hub), say, item, rows });
       item.roles[id] ??= ROLES[role];
       if (!VICTIMS.has(role)) item.suspects.add(id);
     });

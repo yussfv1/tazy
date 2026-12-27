@@ -8,15 +8,15 @@ import { nextStep, trailTo } from '../src/core/next.js';
 import { MINUTE, clock } from '../src/core/words.js';
 import { Duty } from '../src/dog/duty.js';
 import { ShowClock, pickShow } from '../src/dog/show.js';
-import { Alarms } from '../src/dog/alarms.js';
+import { Alarms, rowsOf } from '../src/dog/alarms.js';
 import { alarmText } from '../src/dog/talk.js';
 import { sniff } from '../src/dog/sniff.js';
 import { pay, usualLife } from './help.js';
 
 const { rows } = readTransactions(readFileSync(new URL('../data/transactions.csv', import.meta.url), 'utf8'));
 const { cases } = analyze(rows);
-const duty = new Duty(), barks = new Map(); // перевод → из-за чего пёс залаял в ту самую минуту
-for (const row of rows) for (const bark of duty.add([row])) barks.set(row.id, bark);
+const duty = new Duty(), barks = new Map(); // перевод → тревога про него
+for (const row of rows) for (const bark of duty.add([row])) barks.set(bark.row.id, bark);
 
 test('на каждую цепочку пёс лает с первого же перевода', () => {
   const chains = cases.filter(item => item.kind === 'chain');
@@ -79,7 +79,7 @@ test('человек сказал «это свои»: дальше пёс мо�
   const start = rows.findIndex(row => row.id === 'T000743'), watch = new Duty(rows.slice(0, start));
   const [bark] = watch.add([rows[start]]);
   assert.equal(bark.item.kind, 'amount');
-  watch.trust(bark.trail.map(row => row.from)); // так же делает кнопка в окошке: она знает только тех, кто уже отправил
+  watch.trust(rowsOf(bark)); // так же делает кнопка в окошке
   assert.deepEqual(
     rows.slice(start + 1)
       .filter(row => row.time < rows[start].time + 90 * MINUTE)

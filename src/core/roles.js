@@ -16,7 +16,7 @@ export const ROLES = {
 // Эти люди скорее сами пострадали: им звонят, а не подозревают
 export const VICTIMS = new Set(['start', 'payer', 'lured', 'tested', 'doubled', 'spike', 'odd', 'receiver', 'client']);
 
-/** Для каждого вида дела: раздаёт роли через note(счёт, роль, текст). */
+/** Для каждого вида дела: раздаёт роли через note(счёт, роль, текст, о каких переводах). */
 export const BY_KIND = {
   bait({ rows, hub, till = hub, given }, note) {
     const gone = rows.filter(row => row.from === hub && !given.includes(row));
@@ -32,7 +32,7 @@ export const BY_KIND = {
         : `Получил немного, а потом отправил ${money(total(own))}. Возможно, человека обманули`);
     }
     for (const row of gone)
-      if (!back.some(({ from }) => from === row.to)) note(row.to, 'end', gathered(hub, row));
+      if (!back.some(({ from }) => from === row.to)) note(row.to, 'end', gathered(hub, row), [row]);
   },
   pyramid({ rows, hub, next }, note) {
     const income = rows.filter(row => row.to === hub), back = rows.filter(row => row.from === hub);
@@ -66,8 +66,8 @@ export const BY_KIND = {
         `Сюда по очереди заплатили ${people(distinct(came, 'from'))}, которых вели по одним и тем же счетам: ${money(total(came))}`);
     for (const row of rows) if (!walkers.includes(row.from)) {
       if (walkers.includes(row.to))
-        note(row.from, 'guide', 'Отправлял небольшие суммы людям, которых потом вели по одним и тем же счетам');
-      else note(row.to, 'end', gathered(row.from, row));
+        note(row.from, 'guide', 'Отправлял небольшие суммы людям, которых потом вели по одним и тем же счетам', [row]);
+      else note(row.to, 'end', gathered(row.from, row), [row]);
     }
   },
   double({ rows }, note) {
@@ -89,7 +89,7 @@ export const BY_KIND = {
       const own = paid.includes(row.id);
       note(own ? row.from : row.to, 'client', own
         ? `Отправил ${money(row.amount)} на счёт, похожий на подпольный обменник`
-        : `Получил ${money(row.amount)} со счёта, похожего на подпольный обменник`);
+        : `Получил ${money(row.amount)} со счёта, похожего на подпольный обменник`, [row]);
     }
   },
   copy({ rows, way }, note) {
@@ -105,7 +105,7 @@ export const BY_KIND = {
       else note(id, 'lured',
         `Отправил ${money(total(own))} тем же получателям и на те же суммы, что и ещё ${also}. Возможно, человека обманули`);
     }
-    for (const row of rows) if (!paid.includes(row)) note(row.to, 'end', gathered(row.from, row));
+    for (const row of rows) if (!paid.includes(row)) note(row.to, 'end', gathered(row.from, row), [row]);
     for (const [id, own] of groupBy(paid, row => row.to)) {
       const from = plural(distinct(own, 'from'), 'человека', 'человек', 'человек'), sum = money(total(own));
       if (way === 'cards') note(id, 'receiver', 'Здесь проверяли чужие карты. Владелец мог об этом не знать');
@@ -124,15 +124,15 @@ export const BY_KIND = {
           `Вернул почти всё, что получил, ${money(row.amount)}, и оставил себе ${percent(fee)}, как и остальные`);
     } else for (const row of rows)
       note(row.from, 'ring',
-        `Деньги прошли по кругу через этот счёт. Он отправил ${money(row.amount)}`);
+        `Деньги прошли по кругу через этот счёт. Он отправил ${money(row.amount)}`, [row]);
   },
   collector({ rows, hub }, note) {
     const income = rows.filter(row => row.to === hub), out = rows.filter(row => row.from === hub);
     note(hub, 'collector',
       `Собрал ${money(total(income))}: прислали ${people(distinct(income, 'from'))}, ${out.length ? `и ${share(total(out), total(income))} ушло дальше` : 'и всё друг за другом'}`);
     for (const row of income)
-      note(row.from, 'payer', `Отправил ${money(row.amount)} на счёт-сборщик. Возможно, человека обманули`);
-    for (const row of out) note(row.to, 'end', gathered(hub, row));
+      note(row.from, 'payer', `Отправил ${money(row.amount)} на счёт-сборщик. Возможно, человека обманули`, [row]);
+    for (const row of out) note(row.to, 'end', gathered(hub, row), [row]);
   },
   split({ rows }, note) {
     const text = `${transfers(rows.length)} чуть ниже круглой суммы, вместе ${money(total(rows))}`;
@@ -143,13 +143,13 @@ export const BY_KIND = {
           : `Отправил ${money(total(own))} чуть ниже круглой суммы, а на тот же счёт так же платили и другие`);
     if (distinct(rows, 'to') === 1) note(rows[0].to, 'target', `Получил ${text}`);
     else for (const row of rows) note(row.to, 'receiver',
-      `Получил ${money(row.amount)}: это часть суммы, которую разделили`);
+      `Получил ${money(row.amount)}: это часть суммы, которую разделили`, [row]);
   },
   night({ rows }, note) {
     note(rows[0].from, 'burst',
       `Ночью ушло ${transfers(rows.length)} разным людям на ${money(total(rows))}. Возможно, счёт взломали`);
     for (const row of rows)
-      note(row.to, 'receiver', `Получил ${money(row.amount)} во время ночной серии в ${clock(row.time)}`);
+      note(row.to, 'receiver', `Получил ${money(row.amount)} во время ночной серии в ${clock(row.time)}`, [row]);
   },
   teleport({ edge: [first, next] }, note) {
     const cities = `${first.city} и ${next.city}`, pause = took(first.time, next.time);

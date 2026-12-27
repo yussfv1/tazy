@@ -181,7 +181,7 @@ test('отчёт по счёту: кто это, что нашёл пёс, чт�
     '21 перевод', '17 связанных счетов',
   ]);
   assert.match(plain(sheet.reasons[0].text), /^24 ноября, 15:36\. Деньги прошли по кругу через этот счёт/);
-  assert.equal(sheet.reasons[0].ids, 'T000755, T000768');
+  assert.equal(sheet.reasons[0].ids, 'T000755');
   assert.deepEqual(sheet.cases.map(item => plain(item.title)), [
     'Кольцо: 4 счёта', 'Ночная серия: 5 переводов', 'Ночная серия: 5 переводов',
   ]);

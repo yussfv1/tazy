@@ -3,17 +3,18 @@ import {
   clock, day, duration, gap, money, number, people, percent, plural, share, times, took, transfers,
 } from './words.js';
 import { distinct, groupBy, highest, total } from './ledger.js';
-import { moneyNow } from './money-now.js';
+import { moneyTracker } from './money-now.js';
 import { NOSE } from './nose.js';
 import { sentFirst } from './roles.js';
-import { bills, repeated, steps } from './signs/copy.js';
+import { bills, repeated, steps, wentAll } from './signs/copy.js';
 
 export function describeCases(found, book) {
+  const moneyNow = moneyTracker(found, book);
   const cases = found.map(item => {
     const { rows } = item, accounts = [...new Set(rows.flatMap(row => [row.from, row.to]))];
     const card = TEXT[item.kind](item, rows, book), score = highest(rows, row => row.risk.score);
     return {
-      ...item, ...card, accounts, score, now: moneyNow(rows, book),
+      ...item, ...card, accounts, score, now: moneyNow(rows),
       name: `${card.title}, ${day(rows[0].time)}`,
       // самый подозрительный перевод: его причины объясняют оценку дела
       top: rows.find(row => row.risk.score === score),
@@ -134,7 +135,7 @@ const TEXT = {
       cards: () =>
         `С ${plural(senders, 'карты', 'карт', 'карт')} за ${span(rows)} заплатили в одном месте одно и то же: ${steps(rows)}. Так проверяют, работают ли украденные карты.`,
       prepay: () =>
-        `${who} отправили одни и те же суммы одним и тем же счетам: ${steps(rows)}. Так тянут «предоплату»: каждый раз просят всё больше.`,
+        `${who} отправили одни и те же суммы одним и тем же счетам: ${steps(rows)}. ${wentAll(rows) ? '' : 'Кто-то прошёл не все шаги. '}Так тянут «предоплату»: каждый раз просят всё больше.`,
       bills: () =>
         `${who} отправили тем же получателям ровно те же суммы: ${bills(rows)}. Похоже, платежи за них составил кто-то один.`,
       probe: () =>

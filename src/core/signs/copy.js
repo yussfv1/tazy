@@ -1,6 +1,6 @@
 // СВОЙ ПРИЗНАК. Под копирку: разные люди шаг за шагом повторяют одни и те же платежи.
 // Поодиночке такие платежи обычные. Но чужие друг другу люди не платят одинаково: за ними стоит кто-то один.
-import { money, people, plural } from '../words.js';
+import { lowerFirst, money, people, plural } from '../words.js';
 import { distinct, groupBy, total } from '../ledger.js';
 import { NOSE } from '../nose.js';
 import { findCardTests, findPrepayments, findProbes, findSameBills } from './same-steps.js';
@@ -26,10 +26,12 @@ export default {
         report.open('copy', rows, { way });
         const paid = repeated(rows, way), who = people(distinct(paid, 'from'));
         const text = {
-          probe: () => `${who} отправили сюда сначала мелочь, а потом крупную сумму, всего ${money(total(paid))}`,
+          probe: () =>
+            `${who} отправили на счёт ${paid[0].to} сначала мелочь, а потом крупную сумму, всего ${money(total(paid))}`,
           bills: () => `${who} отправили тем же получателям ровно те же суммы: ${bills(rows)}`,
         }[way]?.() ?? `${who} сделали одни и те же платежи: ${steps(rows)}`;
-        for (const row of rows) report.note(row, 'copy', NOSE.copy.weight, text);
+        const own = new Set(paid), further = `Деньги пошли дальше с этого счёта, а собрали их так: ${lowerFirst(text)}`;
+        for (const row of rows) report.note(row, 'copy', NOSE.copy.weight, own.has(row) ? text : further);
       }
     }
   },
@@ -37,6 +39,9 @@ export default {
 
 /** Переводы тех, кто повторял шаги. После пробы в деле есть ещё и то, что ушло со счёта дальше. */
 export const repeated = (rows, way) => (way === 'probe' ? rows.filter(row => row.to === rows[0].to) : rows);
+
+/** Все сделали одинаковое число шагов. */
+export const wentAll = rows => new Set([...groupBy(rows, row => row.from).values()].map(own => own.length)).size === 1;
 
 /** «сначала 40 ₸, потом 500 ₸»: шаги у всех одинаковые, поэтому берём их у того, кто прошёл больше всех. */
 export function steps(rows) {

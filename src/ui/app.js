@@ -11,7 +11,7 @@ const KINDS = { cases: ['case', 'group', 'wallet'], accounts: ['account'] }; // 
 const MAX_PATH = 9;
 
 let draw = () => {};
-let fresh = null; // строки, которые дописали в файл, а на экранах их ещё нет
+let fresh = null; // что дописали в файл, а на экранах этого ещё нет: { rows, problems, problemCount }
 export const onChange = callback => { draw = callback; };
 /** Нарисовать экран заново. */
 export const refresh = () => draw();
@@ -117,8 +117,8 @@ export const walletsOf = rows => walletsFrom(app.crypto?.wallets ?? [], rows);
  * В файл дописали строки. Если человек сейчас работает с экраном, не дёргаем его: пересчитаем при
  * следующем нажатии.
  */
-export function updateRows(rows) {
-  fresh = rows;
+export function updateRows(rows, about) {
+  fresh = { rows, ...about };
   if ((!document.hidden && app.tab !== 'dog') || covered()) return;
   applyRows();
   draw();
@@ -127,12 +127,13 @@ export function updateRows(rows) {
 /** После пересчёта номера дел сдвигаются, поэтому выбор и отметки человека переносим на те же самые дела. */
 export function applyRows() {
   if (!fresh) return;
-  const old = app.result, now = analyze(fresh), wallets = app.crypto?.coins ? findWallets(now, app.crypto.coins) : [];
+  const { rows, ...about } = fresh, old = app.result, now = analyze(rows);
+  const wallets = app.crypto?.coins ? findWallets(now, app.crypto.coins) : [];
   fresh = null;
   const move = movedTo(old, now, wallets);
   const step = item => ({ ...item, focus: move(item.focus), selected: move(item.selected) });
   const marks = [...app.marked].map(key => move(fromKey(key)));
-  Object.assign(app, step(app), {
+  Object.assign(app, step(app), about, {
     result: now, crypto: app.crypto?.coins ? { ...app.crypto, wallets } : app.crypto,
     last: { cases: move(app.last.cases), accounts: move(app.last.accounts) }, path: app.path.map(step),
     marked: new Set(marks.filter(Boolean).map(({ type, id }) => `${type}:${id}`)),

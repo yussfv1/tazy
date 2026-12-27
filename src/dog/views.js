@@ -11,8 +11,9 @@ const SLEEPS = { ...ALONE, pose: 'lie', sleep: true }, GUARDS = { ...ALONE, pose
 
 export const VIEWS = {
   /** За файлом пёс не следит и дремлет, но на вопросы отвечает. Если следит за новыми строками, голова поднята. */
-  doze: (view, { file, result, watching }) => {
+  doze: (view, { file, result, watching, trouble }) => {
     if (!result) return { title: 'Сторожить нечего', text: ['Откройте файл в приложении.'], picture: SLEEPS };
+    if (trouble) return { title: 'Файл читается не весь', text: [trouble], picture: GUARDS };
     const { count, cases, to } = result.summary;
     return watching
       ? { title: `Слежу за ${file}`, text: [`${transfers(count)}, последний ${dayAndClock(to)}.`], picture: GUARDS }
@@ -36,7 +37,7 @@ export const VIEWS = {
   /** Тревога. Закрывает её только решение человека, а «Показать путь» просто убирает тучу. */
   alarm: ({ alarm, waiting }) => {
     const { item, row, trail, next, accounts, seen } = alarm, over = row.channel === 'atm';
-    const cities = item.kind === 'teleport' && { from: item.rows[0], to: item.rows[1], km: item.km };
+    const cities = item.kind === 'teleport' && { from: item.edge[0], to: item.edge[1], km: item.km };
     const route = !cities && routeOf(trail, accounts);
     const mood = seen ? { mood: 'calm' } : { mood: 'alarm', bark: over ? null : row.id };
     return {

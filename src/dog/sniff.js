@@ -34,13 +34,18 @@ export function sniff(text, { accounts, rows }) {
   return { accounts: [...found.accounts], rows: [...found.rows], strangers: [...found.strangers] };
 }
 
-/** Это слово вместе со следующими, как в тексте: в номере бывают пробелы, точки и «/». Сначала самый длинный кусок. */
+/**
+ * Это слово вместе со следующими, как в тексте: в номере бывают пробелы, точки и «/», а в конце скобка.
+ * Сначала самый длинный кусок.
+ */
 function asWritten(text, spots, start, longest) {
   const list = [];
-  for (let end = start + 1; end < spots.length; end++) {
-    const raw = text.slice(spots[start].index, spots[end].index + spots[end][0].length);
+  for (let end = start; end < spots.length; end++) {
+    const until = spots[end].index + spots[end][0].length, raw = text.slice(spots[start].index, until);
     if (raw.length > longest) break;
-    list.unshift({ key: keyOf(raw), raw, end });
+    if (end > start) list.unshift({ key: keyOf(raw), raw, end });
+    const [tail] = /^[^\p{L}\d\s]?/u.exec(text.slice(until, until + 2));
+    if (tail) list.unshift({ key: keyOf(raw + tail), raw: raw + tail, end });
   }
   return list;
 }

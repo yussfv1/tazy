@@ -58,7 +58,7 @@ const PIECES = new RegExp([
   '(?<mark>\\[[СCсcПPп]\\d+\\]|(?<![\\p{L}\\d])[СCсcПPп]\\d+(?![\\p{L}\\d]))', `(?<blame>\\p{L}*(?:${BLAME}))`,
   // похоже на номер счёта или операции
   '(?<alien>(?<![\\p{L}\\d])\\p{L}+[-_]?\\d+[\\p{L}\\d]*)',
-  '(?<number>\\d+(?:[\\s\\u00A0\\u202F]\\d{3})*(?:[.,:]\\d+)?)'
+  '(?<before>[₸$€₽]\\s*)?(?<number>\\d+(?:[\\s\\u00A0\\u202F]\\d{3})*(?:[.,:]\\d+)?)'
     + '(?<many>\\s*(?:(?:тыс|млн|миллион|млрд|миллиард)\\p{L}*\\.?|[кkмm](?!\\p{L})))?'
     + '(?<unit>\\s*(?:₸|тенге|(?:тг|kzt|кзт)(?!\\p{L})|%))?(?<foreign>\\s*(?:\\$|€|₽|usd|eur|rub|доллар|евро|руб)\\p{L}*)?',
 ].join('|'), 'giu');
@@ -89,7 +89,7 @@ export function checkAnswer(answer, { data, marks }) {
       put(index, end, target ? { text: target.id, ...target } : { text: name, wrong: true });
     } else if (
       groups.number
-        ? !groups.foreign && (known.has(measured(groups)) || isSmall(groups))
+        ? !isAccount(text, index, end) && !isForeign(groups) && (known.has(measured(groups)) || isSmall(groups))
         : told.includes(found.toLowerCase()))
       {
       if (groups.number && !isSmall(groups)) right++; // «украли» можно повторить, если так сказано в самом вопросе
@@ -102,12 +102,19 @@ export function checkAnswer(answer, { data, marks }) {
   return { parts, wrong: [...wrong], right };
 }
 
+/** «на счёт 100.»: в вопросе у счетов только метки, значит, этот номер выдуман. «На счёт 100 000 ₸» это сумма. */
+const isAccount = (text, from, until) =>
+  /сч[её]т\p{L}*\s+(№\s*)?$/iu.test(text.slice(0, from)) && /^\s*([.,;:)[\]]|$)/.test(text.slice(until))
+  && /^\d+$/.test(text.slice(from, until));
+/** В файле только тенге. */
+const isForeign = ({ before = '', foreign }) => Boolean(foreign) || /[$€₽]/.test(before);
+
 const plain = number => number.replace(/[\s\u00A0\u202F]/g, '').replace('.', ',');
 /** Число вместе с тем, что оно меряет: 95% и 95 ₸ это разные факты. */
-const measured = ({ number, many, unit = '' }) => (many
+const measured = ({ number, many, before, unit = before ?? '' }) => (many
   ? `${plain(String(Math.round(Number(plain(number).replace(',', '.')) * thousands(many) * 100) / 100))}₸`
   : plain(number) + (unit.trim() && (unit.includes('%') ? '%' : '₸')));
 /** «85 тыс.» это 85 000. */
 const thousands = word => (/тыс|[кk]\s*$/i.test(word) ? 1e3 : /млн|миллион|[мm]\s*$/i.test(word) ? 1e6 : 1e9);
 /** Число до десяти нейросеть могла посчитать сама: «два перевода». Всё остальное должно быть в вопросе. */
-const isSmall = ({ number, many, unit }) => !many && !unit && /^\d$|^10$/.test(plain(number));
+const isSmall = ({ number, many, unit, before }) => !many && !unit && !before && /^\d$|^10$/.test(plain(number));

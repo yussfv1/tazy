@@ -3,6 +3,7 @@ import { Duty } from '../dog/duty.js';
 import { pickFile, watchFile } from '../dog/watch-file.js';
 import { lookAtWindow } from '../eyes/look.js';
 import { printOf } from '../core/ledger.js';
+import { plural } from '../core/words.js';
 import { app } from './state.js';
 import { updateRows } from './app.js';
 import { connect } from './files.js';
@@ -31,18 +32,28 @@ export function guard() {
   stopWatching();
   stopWatching = watchFile(app.handle, {
     clock: here(),
-    onTrouble: text => { if (post.trouble !== text) { post.trouble = text; changed(); } },
-    onRows: rows => {
+    onTrouble: text => {
+      if (post.trouble === text) return;
+      post.trouble = text;
+      if (desk.dog.view.kind === 'doze') desk.dog.home();
+      changed();
+    },
+    onRows: (rows, skipped, problems) => {
       const now = new Set(rows.map(printOf));
       const stays = row => now.has(printOf(row));
       const old = app.result.rows;
       const news = desk.real.duty.reread(rows);
-      post.trouble = '';
+      const before = post.trouble;
+      post.trouble = skipped
+        ? `Не прочитал ${plural(skipped, 'строку', 'строки', 'строк')} в файле. Строка ${problems[0].line}: ${problems[0].text}.`
+        : '';
       desk.real.alarms.keep(stays);
-      if (rows.length !== old.length || !old.every(stays)) updateRows(rows);
+      if (rows.length !== old.length || !old.every(stays) || skipped !== app.problemCount)
+        updateRows(rows, { problems, problemCount: skipped });
       raise(desk.real, news);
       // часть строк исчезла: вдруг окошко говорит как раз о них
-      if (!news.length && (desk.dog.view.kind === 'doze' || !old.every(stays))) desk.dog.home();
+      if (!news.length && (desk.dog.view.kind === 'doze' || !old.every(stays) || before !== post.trouble))
+        desk.dog.home();
       tell();
     },
   });

@@ -62,23 +62,28 @@ async function calmly(name, work) {
   app.busy = true;
   refresh();
   await new Promise(done => setTimeout(done, 30));
-  try { work(); } catch (problem) {
+  try { await work(); } catch (problem) {
     console.error(problem);
     showError('Внутри приложения что-то сломалось на этом файле. Прежние данные на месте.', name);
   }
 }
 
-/** Второй файл: переводы на кошельки. Оценки он не меняет, только показывает, куда деньги ушли из банка. */
-function openCoins(text, name, example = false) {
+/**
+ * Второй файл: переводы на кошельки. Оценки он не меняет, только показывает, куда деньги ушли из банка.
+ * Отметки остаются у тех кошельков, про которые в новом файле сказано то же самое.
+ */
+async function openCoins(text, name, example = false) {
   const { rows: coins, error, problemCount, problems } = readCoins(text);
   app.busy = false;
   if (error && app.crypto?.coins)
     return showError(`${error} Прежний файл с кошельками на месте.`, name, problems, COIN_COLUMNS);
-  forgetMarks('wallet:');
+  const wallets = error ? [] : findWallets(app.result, coins), lost = lostMarks(wallets);
+  if (lost.length && !app.crypto.example && !(await mayReplace())) return refresh();
+  for (const key of lost) app.marked.delete(key);
   forgetTexts();
   app.crypto = error
     ? { file: name, error, problems: problems.slice(0, 3) }
-    : { file: name, coins, wallets: findWallets(app.result, coins), problemCount, example };
+    : { file: name, coins, wallets, problemCount, example };
   const [best] = app.crypto.wallets ?? [];
   go('cases', {
     list: 'wallet',
@@ -92,12 +97,21 @@ export const openCoinsExample = async () => openCoinsText(
   await ownFile('data/crypto.csv').catch(() => ''),
   'crypto.csv',
   true);
-const forgetMarks = start => { for (const key of [...app.marked]) if (key.startsWith(start)) app.marked.delete(key); };
+
+/** Отметки кошельков, которых в новом файле нет или про которые там сказано другое. */
+function lostMarks(wallets) {
+  const aboutOf = ({ id, links }) => `${id} ${links.map(({ row, coin }) => `${row.id} ${coin.time} ${coin.amount}`)}`;
+  const now = new Set(wallets.map(aboutOf)), old = app.crypto?.wallets ?? [];
+  const same = new Set(old.filter(wallet => now.has(aboutOf(wallet))).map(({ id }) => `wallet:${id}`));
+  return [...app.marked].filter(key => key.startsWith('wallet:') && !same.has(key));
+}
 
 /** Убрать второй файл. Если смотрели на кошелёк, показывать больше нечего. */
-export function forgetCoins() {
+export async function forgetCoins() {
+  const lost = lostMarks([]);
+  if (lost.length && !app.crypto.example && !(await mayReplace())) return;
+  for (const key of lost) app.marked.delete(key);
   app.crypto = null;
-  forgetMarks('wallet:');
   forgetTexts();
   if (app.last.cases?.type === 'wallet') delete app.last.cases;
   go('cases', { list: 'case', selected: null, focus: app.focus?.type === 'wallet' ? null : app.focus });

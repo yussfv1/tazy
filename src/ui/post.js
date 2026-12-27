@@ -1,6 +1,6 @@
 // Пост: пёс на дежурстве. Здесь окошко и решения человека. Слежка за файлом в post-watch.js, показ в post-show.js.
 import { standAbove } from '../dog/above.js';
-import { Alarms } from '../dog/alarms.js';
+import { Alarms, rowsOf } from '../dog/alarms.js';
 import { eyesText } from '../dog/talk.js';
 import { bark } from '../dog/voice.js';
 import { dogWindow } from '../dog/window.js';
@@ -23,6 +23,7 @@ export const data = {
   get watching() { return post.watching; },
   get looking() { return post.looking; },
   get hide() { return post.hide; },
+  get trouble() { return post.watching ? post.trouble : ''; },
   get eyes() { return eyesText({ file: app.file, watching: post.watching, looking: post.looking }); },
   isMarked(view) {
     const { type, id } = target(view);
@@ -73,7 +74,7 @@ function decide(how, view) {
   const place = nowAt(), { alarm } = view, decided = { kind: 'decided', how, alarm };
   applyRows();
   place.alarms.close();
-  if (how === 'trust') place.duty.trust(alarm.trail.map(row => row.from));
+  if (how === 'trust') place.duty.trust(rowsOf(alarm));
   else markAlarm(alarm, true);
   dog.show(decided);
   here().setTimeout(() => { if (dog.view === decided) dog.home(); }, PAUSE);
@@ -83,7 +84,7 @@ function decide(how, view) {
 
 function takeBack({ how, alarm }) {
   const place = nowAt();
-  if (how === 'trust') place.duty?.distrust(alarm.trail.map(row => row.from));
+  if (how === 'trust') place.duty?.distrust(rowsOf(alarm));
   else markAlarm(alarm, false);
   place.alarms.reopen(alarm);
   dog.home();

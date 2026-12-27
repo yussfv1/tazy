@@ -64,6 +64,11 @@ export const percent = share => `${(share * 100).toFixed(1).replace('.', ',')}%`
 
 export const clock = time => { const d = new Date(time); return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`; };
 export const day = time => { const d = new Date(time); return `${d.getUTCDate()}${NBSP}${MONTHS[d.getUTCMonth()]}`; };
+/** «10 ноября», а если переводы шли несколько дней, «с 10 по 12 ноября». */
+export function days(first, last) {
+  const from = day(first), until = day(last), [, month] = until.split(NBSP);
+  return from === until ? from : `с${NBSP}${from.replace(`${NBSP}${month}`, '')} по ${until}`;
+}
 export const dayAndClock = time => `${day(time)}, ${clock(time)}`;
 /** «24 ноя»: для узких списков */
 export const shortDay = time => {
@@ -100,6 +105,7 @@ export const channelName = channel => (Object.hasOwn(CHANNELS, channel) ? CHANNE
 export const few = (list, most) => list.slice(0, most).join(', ')
   + (list.length > most ? ` и ещё ${list.length - most}` : '');
 
+export const upperFirst = text => text[0].toUpperCase() + text.slice(1);
 export const lowerFirst = text => text[0].toLowerCase() + text.slice(1);
 
 /** Дата как в исходном файле: 2026-11-24 11:52:47 */

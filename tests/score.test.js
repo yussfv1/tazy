@@ -15,9 +15,7 @@ const plain = text => text.replaceAll('\u00A0', ' ');
 test('по причинам на экране можно пересчитать оценку перевода', () => {
   for (const { id, risk } of rows) {
     if (risk.alibi) assert.ok(risk.score <= ALIBI_LIMIT, id);
-    else assert.ok(
-      Math.abs(combine(risk.reasons) - risk.score) <= 1,
-      `${id}: причины дают ${combine(risk.reasons)}, а оценка ${risk.score}`);
+    else assert.equal(combine(risk.reasons), risk.score, id);
   }
 });
 
@@ -39,6 +37,11 @@ test('лишние причины собраны в одну строку, а о
   assert.equal(combine(short), combine(reasons));
   const large = topReasons([80, 60, 50, 40].map((weight, i) => ({ weight, text: `Причина ${i}` })));
   assert.equal(large[2].text, 'Причина 2. Причина 3', 'большие причины мелочью не называем');
+  // округлять можно только в самом конце, иначе лесенка на экране разойдётся с оценкой на единицу
+  for (let i = 0; i < 2_000; i++) {
+    const many = [65, 41, 10 + i % 29, 5 + i % 13, 3 + i % 7].map(weight => ({ weight, text: 'Причина' }));
+    assert.equal(combine(topReasons(many)), combine(many), String(many.map(({ weight }) => weight)));
+  }
 });
 
 test('оценка дела равна оценке его самого подозрительного перевода', () => {

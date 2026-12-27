@@ -141,7 +141,7 @@ const STRIPS = {
 
 /** Где деньги сейчас. У телепорта вместо этого два города. */
 function moneyNow(item) {
-  const { now, rows, kind, accounts } = item;
+  const { now, rows, kind, accounts, edge: [first, next] = [] } = item;
   const last = rows.at(-1);
   const wallets = purses(rows, () => ({ stays: now.left > 0 }));
   if (now.note)
@@ -152,7 +152,7 @@ function moneyNow(item) {
   if (kind === 'teleport')
     return [
       'Два города', 'money', el('p.big', null, `${number(item.km)} км`),
-      el('p', null, `${rows[0].city} и через ${took(rows[0].time, rows[1].time)} ${rows[1].city}.`),
+      el('p', null, `${first.city} и через ${took(first.time, next.time)} ${next.city}.`),
     ];
   return ['Где деньги', 'money', el('p', null, 'По файлу не видно.'), wallets];
 }

@@ -50,7 +50,7 @@ const SHORT = {
   ],
   double: ({ amount, rows }) => [
     { strong: `${money(amount)} заплатили второй раз` },
-    ', и всё на один счёт', { wide: '. Те же суммы перед этим ушли другим людям' }, '.',
+    ', и всё на один счёт', { wide: '. Те же суммы перед этим уже ушли другим' }, '.',
   ],
   copy: ({ rows, way }) => [
     { strong: `${people(distinct(repeated(rows, way), 'from'))} заплатили под копирку` },

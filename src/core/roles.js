@@ -37,7 +37,8 @@ export const BY_KIND = {
       if (!income.some(({ from }) => from === to))
         note(to, 'receiver', 'Получил деньги со счёта, похожего на пирамиду');
     for (const id of next)
-      note(id, 'pyramid', `Сюда люди принесли ${money(total(rows.filter(row => row.to === id)))} после выплат из пирамиды`);
+      note(id, 'pyramid',
+        `Сюда люди принесли ${money(total(rows.filter(row => row.to === id)))} после выплат из пирамиды`);
   },
   pack({ rows }, note) {
     const senders = distinct(rows, 'from');
@@ -64,8 +65,10 @@ export const BY_KIND = {
     }
   },
   double({ rows }, note) {
-    const [{ from, to }] = rows, sum = money(total(rows));
-    note(from, 'doubled', `Уже заплаченные суммы ушли отсюда ещё раз: ${transfers(rows.length)}, вместе ${sum}`);
+    const [{ to }] = rows, sum = money(total(rows));
+    for (const [id, own] of groupBy(rows, row => row.from))
+      note(id, 'doubled',
+        `Уже заплаченные суммы ушли отсюда ещё раз: ${transfers(own.length)}, вместе ${money(total(own))}`);
     note(to, 'double', `Получил ${times(rows.length)} те же суммы, что перед этим ушли другим людям, вместе ${sum}`);
   },
   copy({ rows, way }, note) {
@@ -111,7 +114,11 @@ export const BY_KIND = {
   },
   split({ rows }, note) {
     const text = `${transfers(rows.length)} чуть ниже круглой суммы, вместе ${money(total(rows))}`;
-    note(rows[0].from, 'splitter', `Отправил ${text}`);
+    for (const [id, own] of groupBy(rows, row => row.from))
+      note(id, 'splitter',
+        own.length === rows.length
+          ? `Отправил ${text}`
+          : `Отправил ${money(total(own))} чуть ниже круглой суммы, а на тот же счёт так же платили и другие`);
     if (distinct(rows, 'to') === 1) note(rows[0].to, 'target', `Получил ${text}`);
     else for (const row of rows) note(row.to, 'receiver',
       `Получил ${money(row.amount)}: это часть суммы, которую разделили`);
@@ -127,7 +134,14 @@ export const BY_KIND = {
     note(first.from, 'card',
       `Оплата в городах ${cities} с разницей в ${pause}. Возможно, картой пользуется кто-то ещё`);
   },
-  amount({ rows, pieces }, note) {
+  amount({ rows, pieces, rush }, note) {
+    if (rush) {
+      note(rows[0].from, 'spike',
+        `Отправил ${transfers(rows.length)} подряд на ${money(total(rows))}, и каждый намного больше обычного. Возможно, счёт взломали`);
+      for (const [id, own] of groupBy(rows, row => row.to))
+        note(id, 'receiver', `Получил ${money(total(own))}, когда со счёта подряд уходили крупные суммы`);
+      return;
+    }
     const sum = money(total(rows)), parts = `${sum} по частям, ${transfers(rows.length)} подряд`;
     note(rows[0].from, 'spike', pieces ? `Отправил ${parts}` : `Отправил необычно крупную для себя сумму: ${sum}`);
     note(rows[0].to, 'receiver', `Получил ${pieces ? parts : `${sum}, а для отправителя это необычно много`}`);

@@ -152,7 +152,14 @@ const TEXT = {
     };
   },
   double: (item, rows) => {
-    const [{ from, to }] = rows;
+    const [{ from, to }] = rows, payers = distinct(rows, 'from');
+    if (payers > 1) return {
+      title: `Дубль: ${people(payers)}`,
+      story: `${people(payers)} заплатили в разных местах, а вскоре те же суммы ещё раз ушли на один счёт ${to}, всего ${money(total(rows))}. `
+        + 'Похоже на лишнее списание с карты.',
+      ask: `Спросите владельца ${from}, знает ли он про второе списание на ${to}`,
+      amount: total(rows),
+    };
     return {
       title: `Дубль: ${transfers(rows.length)}`,
       story: `Со счёта ${from} платили разным людям, а потом те же суммы ещё раз ушли на один счёт ${to}: ${times(rows.length)}, всего ${money(total(rows))}. `
@@ -164,6 +171,7 @@ const TEXT = {
   split: (item, rows) => ({
     title: `Дробление: ${transfers(rows.length)}`,
     story: `${money(total(rows))} отправили кусками чуть ниже круглой суммы за ${span(rows)}, `
+      + `${distinct(rows, 'from') > 1 ? `от ${plural(distinct(rows, 'from'), 'человека', 'человек', 'человек')}, ` : ''}`
       + (
         distinct(rows, 'to') > 1
           ? `на ${plural(distinct(rows, 'to'), 'счёт', 'счёта', 'счетов')}.`
@@ -186,21 +194,23 @@ const TEXT = {
     amount: total(away),
   }),
   amount: (item, rows, book) => {
-    const row = rows.reduce((best, other) => (other.amount > best.amount ? other : best));
-    const { out } = book.get(row.from);
-    const before = out.slice(0, out.indexOf(rows[0]));
-    const odd = item.pieces
-      ? 'Похоже на одну сумму, которую отправили по частям.'
-      : highest(before, other => other.amount) < row.amount
-      ? 'Раньше он таких сумм не отправлял.'
-      : 'Обычно он отправляет намного меньше.';
-    const many = rows.length > 1, how = many ? ` за ${span(rows)}, ${transfers(rows.length)} на один счёт` : '';
+    const row = rows.reduce((best, other) => (other.amount > best.amount ? other : best)), { out } = book.get(row.from);
+    const before = out.slice(0, out.indexOf(rows[0])), count = transfers(rows.length), many = rows.length > 1;
+    const receivers = plural(distinct(rows, 'to'), 'счёт', 'счёта', 'счетов');
+    const [title, odd] = item.pieces
+      ? [`Крупная сумма по частям: ${count}`, 'Похоже на одну сумму, которую отправили по частям.']
+      : item.rush
+      ? [
+        `Крупные переводы подряд: ${count}`,
+        'Каждый намного больше обычного. Возможно, счётом управляет кто-то другой.',
+      ]
+      : [many ? `Необычно крупная сумма: ${count}` : 'Необычно крупный перевод',
+        highest(before, other => other.amount) < row.amount
+          ? 'Раньше он таких сумм не отправлял.'
+          : 'Обычно он отправляет намного меньше.'];
     return {
-      title: item.pieces
-        ? `Крупная сумма по частям: ${transfers(rows.length)}`
-        : many ? `Необычно крупная сумма: ${transfers(rows.length)}` : 'Необычно крупный перевод',
-      story: `Со счёта ${row.from} ушло ${money(total(rows))}${how}. ${odd}`, odd, ask: askOwner(row),
-      amount: total(rows),
+      title, odd, ask: askOwner(row), amount: total(rows),
+      story: `Со счёта ${row.from} ушло ${money(total(rows))}${many ? ` за ${span(rows)}, ${count} на ${receivers}` : ''}. ${odd}`,
     };
   },
   mixed: (item, [row]) => ({

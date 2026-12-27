@@ -8,6 +8,7 @@ import { pay, study, usualLife } from './help.js';
 
 const alarm = rows => rows.every(row => row.risk.score >= 70);
 const medium = rows => rows.every(row => row.risk.level.id === 'medium');
+const calm = rows => rows.every(row => row.risk.level.id === 'low');
 
 test('цепочка: деньги прошли через три счёта за час', () => {
   const path = [
@@ -351,4 +352,47 @@ test('пирамида, второй круг: после выплаты тро�
   assert.deepEqual(cases.map(({ kind, rows }) => [kind, rows.length]), [['pyramid', 12]]);
   assert.match(cases[0].story, /Потом они принесли ещё 372\s000\s₸ на НОВЫЙ\.$/);
   assert.ok(alarm(rounds) && accounts.get('НОВЫЙ').risk.score >= 70 && accounts.get('A').victim);
+});
+
+test('пирамида: одну выплату покрывают несколько взносов поменьше, и последние вкладчики тоже в деле', () => {
+  const wave = (names, day, amount) => names.map((who, i) => pay(`2026-11-0${day + i} 12:00`, who, 'ФОНД', amount));
+  const back = (names, day, amount) => names.map((who, i) => pay(`2026-11-${day + i} 15:00`, 'ФОНД', who, amount));
+  const rows = [...wave(['A', 'B', 'C'], 1, 20_000), ...wave(['D', 'E', 'F', 'G'], 5, 21_000), ...back(['A', 'B', 'C'], 10, 26_000)];
+  const { cases } = study(rows);
+  assert.deepEqual(cases.map(({ kind, rows: own }) => [kind, own.length]), [['pyramid', 10]]);
+  assert.ok(alarm(rows));
+});
+
+test('дубль: у разных людей сумму покупки тут же списали ещё раз, и всегда на один счёт', () => {
+  const buy = (who, day, amount) => [pay(`2026-11-0${day} 13:00`, who, `кафе ${who}`, amount, { channel: 'card' }),
+    pay(`2026-11-0${day} 13:07`, who, 'ЛИШНИЙ', amount, { channel: 'card' })];
+  const people = [['A', 2, 14_350], ['B', 3, 21_990], ['C', 5, 8_740], ['D', 6, 17_260]].map(args => buy(...args));
+  const { cases, accounts } = study(people.flat());
+  assert.match(cases.map(item => item.title).join(), /^Дубль: 4\sчеловека$/);
+  assert.ok(alarm(people.map(([, copy]) => copy)) && calm(people.map(([first]) => first)));
+  assert.ok(accounts.get('ЛИШНИЙ').risk.score >= 70 && accounts.get('A').victim);
+  assert.ok(!study(people.slice(0, 3).flat()).kinds.includes('double'), 'трое могли заплатить так сами');
+});
+
+test('дробление: суммы чуть ниже круглой одному человеку несут несколько людей', () => {
+  const rows = [['A', 2, 98_500], ['B', 2, 99_100], ['A', 4, 97_800], ['C', 5, 99_600], ['B', 6, 98_900]]
+    .map(([who, day, amount]) => pay(`2026-11-0${day} 14:00`, who, 'СБОР', amount));
+  const { cases } = study(rows);
+  assert.deepEqual(cases.map(item => [item.kind, item.rows.length]), [['split', 5]]);
+  assert.match(cases[0].story, /от 3\sчеловек, и всё на один счёт СБОР/);
+});
+
+test('стая из двух счетов: нужны четыре общих получателя', () => {
+  const visit = (who, start, targets) => targets.map((to, i) => pay(`2026-11-07 ${start + i}:20`, who, to, 31_000 + i * 7_300 + start * 100));
+  const four = ['P', 'R', 'S', 'T'];
+  assert.deepEqual(study([...visit('A', 10, four), ...visit('B', 11, four)]).kinds, ['pack']);
+  assert.ok(!study([...visit('A', 10, four.slice(1)), ...visit('B', 11, four.slice(1))]).kinds.includes('pack'));
+});
+
+test('крупные переводы подряд разным людям: со счёта забирают всё', () => {
+  const usual = [1, 2, 3, 4, 5].map(day => pay(`2026-11-0${day} 12:00`, 'A', `знакомый ${day}`, 9_000));
+  const drain = ['X', 'Y', 'X', 'Z', 'Y'].map((to, i) => pay(`2026-11-20 14:${10 + i * 12}`, 'A', to, 64_000 + i * 3_000));
+  const { cases, accounts } = study([...usual, ...drain]);
+  assert.match(cases.map(item => item.title).join(), /^Крупные переводы подряд: 5\sпереводов$/);
+  assert.ok(alarm(drain) && calm(usual) && accounts.get('A').victim);
 });

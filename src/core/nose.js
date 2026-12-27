@@ -24,7 +24,9 @@ export const NOSE = {
   },
   // Сборщик: много разных людей → один счёт → всё ушло дальше. slow: второй проход для тех, кто собирает не спеша,
   // part: какую долю собранного должен уносить один перевод, чтобы это был вывод, а не мелкая трата
-  collector: { payers: 5, period: 2 * DAY, slow: 3 * DAY, drain: DAY, part: 0.1, share: 0.7, weight: 75, quietWeight: 15 },
+  collector: {
+    payers: 5, period: 2 * DAY, slow: 3 * DAY, drain: DAY, part: 0.1, share: 0.7, weight: 75, quietWeight: 15,
+  },
   // Быстрый сборщик: людей меньше, но деньги проходят через счёт насквозь за считаные часы. minTotal: мелочь так
   // ходит и у обычных людей
   rush: { payers: 2, pause: 3 * HOUR, share: 0.8, minTotal: 200_000, weight: 75 },
@@ -35,14 +37,23 @@ export const NOSE = {
   // profit: во сколько раз больше взноса вернули, more: во сколько раз следующий взнос крупнее первого
   bait: { people: 3, answer: 1.5 * DAY, period: 3 * DAY, ratio: 4, profit: [1.02, 2], more: 2, weight: 78 },
   // Пирамида: вкладчикам возвращают больше, чем они принесли, из денег следующих. profit: во сколько раз больше,
-  // share: какую часть выплаты покрыли новые деньги, part: взносы мельче этой доли прежнего не в счёт, after: сколько после последней выплаты ещё несут взносы,
+  // share: какую часть выплаты покрыли новые деньги, part: взносы мельче этой доли прежнего не в счёт, after:
+  // сколько после последней выплаты ещё несут взносы,
   // again: за сколько после выплаты люди несут ещё больше на другой счёт
   pyramid: {
-    people: 3, period: 14 * DAY, profit: [1.02, 3], share: 0.8, part: 0.8, minAmount: 5_000, after: DAY, again: 7 * DAY, weight: 78,
+    people: 3, period: 14 * DAY, profit: [1.02, 3], share: 0.8, part: 0.8, minAmount: 5_000, after: DAY,
+    again: 7 * DAY, weight: 78,
   },
   // Стая: несколько счетов почти одновременно платят одним и тем же людям. near: на сколько соседних переводов
   // смотрим у одного получателя
-  pack: { accounts: 3, receivers: 3, pause: 6 * HOUR, near: 30, minTotal: 50_000, weight: 78 },
+  // smallest: какие стаи считаем: сколько счетов и сколько у каждого общих получателей
+  pack: {
+    smallest: [{ accounts: 3, receivers: 3 }, { accounts: 2, receivers: 4 }],
+    pause: 6 * HOUR,
+    near: 30,
+    minTotal: 50_000,
+    weight: 78,
+  },
   // Под копирку: разные люди повторяют одни и те же платежи, и суммы растут. ratio: во сколько раз больше следующая,
   // cards, quick, burst: сколько карт, как быстро идёт второе списание и за сколько времени проверили все карты
   // crowd: сколько людей нужно, если шагов только два, bills: сколько одинаковых счетов они оплатили
@@ -54,14 +65,19 @@ export const NOSE = {
   // Тропа: люди заплатили на один счёт, а потом в ratio раз больше на другой. before: за сколько до этого их нашли
   path: { people: 3, wait: 5 * DAY, near: 15, ratio: 2, minAmount: 30_000, before: 2 * DAY, weight: 76 },
   // Дубль: ту же сумму тут же заплатили второй раз, и всегда одному и тому же. count: сколько разных сумм
-  double: { count: 3, wait: 6 * HOUR, period: 7 * DAY, minTotal: 50_000, weight: 78 },
+  // crowd: то же самое у разных людей
+  double: {
+    count: 3, wait: 6 * HOUR, period: 7 * DAY, minTotal: 50_000, weight: 78,
+    crowd: { people: 4, wait: 30 * MINUTE, period: 14 * DAY },
+  },
   // Дробление: несколько переводов чуть ниже круглой суммы. rounds: какие суммы считаем круглыми
   split: {
     rounds: [
       ...steps(50_000, 500_000, 50_000), ...steps(600_000, 1_000_000, 100_000), ...steps(1_500_000, 5_000_000, 500_000),
       ...steps(6_000_000, 10_000_000, 1_000_000), ...steps(15_000_000, 50_000_000, 5_000_000),
     ],
-    near: 0.94, count: 3, period: 2 * DAY, weight: 80,
+    // several: одному человеку такие суммы несут несколько людей по очереди
+    near: 0.94, count: 3, period: 2 * DAY, several: { count: 5, people: 4, period: 6 * DAY }, weight: 80,
   },
   // Ночная серия разным людям. minTotal: на меньшую сумму друзья могли просто скинуться, это ещё не дело
   night: {
@@ -90,6 +106,8 @@ export const NOSE = {
     beside: 2 * HOUR, tiny: 0.01,
     // Крупная сумма по частям: подряд и одному человеку. large: во сколько раз вместе больше заметных сумм файла
     pieces: { count: 3, period: HOUR, large: 2, weight: 74 },
+    // rush: пять и больше крупных переводов разным людям за два часа, и каждый хотя бы в ratio раз выше обычного
+    rush: { count: 5, period: 2 * HOUR, ratio: 5, minTotal: 300_000, history: 4, weight: 74 },
   },
   // Небольшие странности: сами по себе тревогу не поднимают
   small: { newAccountDays: 30, newAccount: 10, cash: 10, firstTime: 12, bigAmount: 100_000, extraWages: 50 },

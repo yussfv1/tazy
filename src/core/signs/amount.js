@@ -8,7 +8,8 @@ export default {
     {
       id: 'amount', name: 'Скачок суммы', own: false, weight: NOSE.amount.weight,
       about: `Сумма от ${money(NOSE.amount.minAmount)}, в ${NOSE.amount.ratio} и больше раз выше обычной для счёта, а получатель не магазин. `
-        + `Или ${NOSE.amount.pieces.count} и больше перевода за ${duration(NOSE.amount.pieces.period)} одному и тому же человеку, вместе тоже крупные.`,
+        + `Или ${NOSE.amount.pieces.count} и больше перевода за ${duration(NOSE.amount.pieces.period)} одному и тому же человеку, вместе тоже крупные. `
+        + `Или ${NOSE.amount.rush.count} и больше необычно крупных переводов людям за ${duration(NOSE.amount.rush.period)}.`,
     },
   ],
 
@@ -47,6 +48,7 @@ export default {
       }
     }
     inPieces(book, report, alibi);
+    inRush(book, report, alibi);
   },
 };
 
@@ -69,6 +71,32 @@ function inPieces(book, report, alibi) {
       });
     }
   }
+}
+
+/** Со счёта подряд уходят крупные для него суммы разным людям: так вор спешит забрать всё, пока его не заметили. */
+function inRush(book, report, alibi) {
+  const { count, period, ratio, history, weight } = NOSE.amount.rush, minTotal = book.scaled(NOSE.amount.rush.minTotal);
+  for (const account of book.accounts.values()) {
+    if (account.hub || account.out.length < count + history) continue;
+    const free = account.out.filter(row => !alibi.has(row.id) && !report.isTaken(row) && !book.get(row.to).shop);
+    eachWindow(free, period, [], (start, end) => {
+      if (end - start < count) return;
+      const usual = middle(
+        account.out.filter(row => row.time < free[start].time || row.time > free[end - 1].time),
+        history);
+      const batch = free.slice(start, end).filter(row => usual && row.amount >= usual * ratio);
+      if (batch.length < count || total(batch) < minTotal || isPayday(account, batch, period, alibi)) return;
+      report.open('amount', batch, { rush: true });
+      const text = `${transfers(batch.length)} подряд, и каждый хотя бы в ${times(ratio)} больше обычного для счёта, вместе ${money(total(batch))}`;
+      for (const row of batch) report.note(row, 'amount', weight, text);
+      return end;
+    });
+  }
+}
+
+/** Обычная сумма. null, если переводов меньше, чем нужно, чтобы о ней судить. */
+function middle(rows, least) {
+  return rows.length < least ? null : rows.map(row => row.amount).sort((a, b) => a - b)[rows.length >> 1];
 }
 
 /** В день зарплаты одному человеку могут заплатить несколько раз: оклад, премию, отпускные. */

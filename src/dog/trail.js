@@ -2,7 +2,7 @@
 // Каждая функция возвращает { ground, marks }: ground ляжет под пса, marks поверх него.
 import { levelOf } from '../core/score.js';
 import { clock, money, number } from '../core/words.js';
-import { curveLength, pointAt } from '../graph/layout.js';
+import { curveLength, pointAt } from '../graph/curve.js';
 import { el } from '../ui/dom.js';
 
 const n = value => value.toFixed(1);

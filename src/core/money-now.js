@@ -4,20 +4,19 @@ import { between, total } from './ledger.js';
 import { dayAndClock, money } from './words.js';
 
 /**
- * @returns {{ text: string, left: Map<string, number>, cash: number }}
- * left: на каком счёте сколько из этих денег ещё не тронули; cash: сколько сняли в банкомате
+ * @returns {{ text: string, left: number }}
+ * left: сколько из этих денег ещё не ушло с последних счетов. С таких дел стоит начинать: деньги можно успеть вернуть
  */
 export function moneyNow(rows, book) {
-  const senders = new Set(rows.map(row => row.from)), last = rows.at(-1), left = new Map();
+  const senders = new Set(rows.map(row => row.from)), last = rows.at(-1);
   const ends = [...new Set(rows.map(row => row.to))].filter(id => !senders.has(id) && !book.get(id).shop).map(id => {
-    const came = rows.filter(row => row.to === id), got = total(came), spent = total(between(book.get(id).out, came.at(-1).time, Infinity));
-    return { id, got, spent };
+    const came = rows.filter(row => row.to === id);
+    return { id, got: total(came), spent: total(between(book.get(id).out, came.at(-1).time, Infinity)) };
   });
-  if (!ends.length) return { text: '', left, cash: 0 };
-  if (last.channel === 'atm') return { text: `${money(last.amount)} сняли в банкомате ${dayAndClock(last.time)}.`, left, cash: last.amount };
-
-  for (const { id, got, spent } of ends) left.set(id, Math.max(0, got - spent));
-  return { text: ends.length > 1 ? several(ends) : single(ends[0]), left, cash: 0 };
+  if (!ends.length) return { text: '', left: 0 };
+  if (last.channel === 'atm') return { text: `${money(last.amount)} сняли в банкомате ${dayAndClock(last.time)}.`, left: 0 };
+  const left = ends.reduce((sum, { got, spent }) => sum + Math.max(0, got - spent), 0);
+  return { text: ends.length > 1 ? several(ends) : single(ends[0]), left };
 }
 
 function single({ id, got, spent }) {

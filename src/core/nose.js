@@ -21,6 +21,8 @@ export const NOSE = {
   amount: { minAmount: 100_000, ratio: 12, noHistory: 8, weight: 72, someRatio: 5, someMin: 40_000, someWeight: 40, shopWeight: 35, inCaseRatio: 1.5, inCaseWeight: 15 },
   // Небольшие странности: сами по себе тревогу не поднимают
   small: { newAccountDays: 30, newAccount: 10, cash: 10, firstTime: 12, bigAmount: 100_000 },
+  // Группы: счёт получил деньги в одном деле и за эти дни отправил почти столько же в другом
+  link: { period: 7 * DAY, share: 0.9 },
 };
 
 /** Обычные объяснения: на что пёс не лает. */

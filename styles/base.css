@@ -36,6 +36,7 @@
 }
 
 * { box-sizing: border-box; }
+html { scrollbar-color: #a9c3c9 transparent; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--text); }
 h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
@@ -50,7 +51,7 @@ main { outline: none; }
 /* Шапка */
 #header { position: sticky; top: 0; z-index: 5; display: flex; align-items: stretch; gap: 36px; height: 60px; padding: 0 28px; background: var(--bg); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); font-family: var(--title); font-size: 25px; font-weight: 700; font-stretch: 80%; text-decoration: none; }
-.logo { width: 46px; height: 37px; }
+.logo { width: 40px; height: 39px; }
 nav { display: flex; gap: 26px; }
 nav > * { display: flex; align-items: center; border-block: 3px solid transparent; color: var(--mute); text-decoration: none; white-space: nowrap; }
 nav a:hover { color: var(--ink); }
@@ -90,6 +91,6 @@ input[type=search] { width: 280px; max-width: 100%; }
 @media (max-width: 720px) {
   #header { gap: 18px; height: auto; padding: 0 16px; flex-wrap: wrap; }
   .brand { padding: 8px 0 0; }
-  nav { gap: 20px; width: 100%; overflow-x: auto; }
+  nav { gap: 20px; width: 100%; overflow-x: auto; scrollbar-width: none; }
   nav > * { min-height: 42px; }
 }

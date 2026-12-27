@@ -1,17 +1,17 @@
 // «Объясни этот счёт»: черновик простыми словами. Складываем его только из того, что пёс уже посчитал,
 // и у каждого факта пишем номера операций, чтобы его можно было проверить. Выдумать здесь нечего.
-import { day, dayAndClock, money, people, transfers } from './words.js';
+import { age, day, dayAndClock, few, money, people, transfers } from './words.js';
+import { askOwner } from './cases.js';
 import { distinct, total } from './ledger.js';
 
-const MAX_IDS = 6;
+const MAX_IDS = 6, MAX_FACTS = 5;
 
 /**
  * @returns {{ who: string, facts: [{ text, rows }], calm: [{ text, rows }], unknown: string, questions: string[] }}
  * rows: операции, на которых держится факт
  */
 export function explainAccount(account) {
-  const { risk, role, shop } = account, facts = risk.reasons.filter(reason => reason.item).map(reason => fact(account.id, reason));
-  const main = risk.reasons.find(reason => reason.item);
+  const { risk, role, shop, notes: [main] } = account, facts = account.notes.slice(0, MAX_FACTS).map(note => fact(account.id, note));
   return {
     who: `Счёт ${account.id}: ${role}. Риск ${risk.score} из 100, ${risk.level.name}.${account.victim ? ' Этот человек мог сам пострадать.' : ''}`,
     facts: facts.length ? facts : [{ text: 'В подозрительных схемах этот счёт не участвует.', rows: [] }],
@@ -33,7 +33,21 @@ export function explainText({ who, facts, calm, unknown, questions }) {
   ].join('\n').replaceAll('\u00A0', ' ');
 }
 
-export const idsOf = rows => rows.slice(0, MAX_IDS).map(row => row.id).join(', ') + (rows.length > MAX_IDS ? ` и ещё ${rows.length - MAX_IDS}` : '');
+/** С чего начать: первый вопрос владельцу счёта. Спокойного человека не беспокоим. */
+export function adviceFor(account) {
+  const [question] = explainAccount(account).questions;
+  if (!question) return null;
+  return `${account.victim ? 'Этот человек мог сам пострадать. Позвоните ему' : 'Позвоните владельцу'} и спросите: «${question}»`;
+}
+
+/** Что сделать с переводом: совет его дела, а если дела нет, то спросить владельца. */
+export function adviceForRow(row) {
+  if (row.cases.length) return row.cases[0].ask;
+  if (row.risk.alibi === 'purchase') return `Похоже на покупку. Если сумма смущает, спросите владельца ${row.from}, что он купил`;
+  return row.risk.score >= 40 ? askOwner(row) : null;
+}
+
+export const idsOf = rows => few(rows.map(row => row.id), MAX_IDS);
 
 const ownRows = (id, item) => item.rows.filter(row => row.from === id || row.to === id);
 
@@ -42,7 +56,7 @@ function fact(id, { text, item }) {
   return { text: `${dayAndClock(rows[0].time)}. ${text}.`, rows };
 }
 
-function calmFacts({ in: income, out, cases }) {
+function calmFacts({ in: income, out, cases, age: days }) {
   const inCase = new Set(cases.flatMap(item => item.rows.map(row => row.id))), facts = [];
   const quiet = [...income, ...out].filter(row => !inCase.has(row.id) && row.risk.score < 40);
   for (const [kind, text] of Object.entries(ALIBIS)) {
@@ -51,8 +65,7 @@ function calmFacts({ in: income, out, cases }) {
   }
   const usual = quiet.filter(row => !row.risk.alibi);
   if (usual.length) facts.push({ text: `${transfers(usual.length)} на ${money(total(usual))} выглядят обычно.`, rows: [] });
-  const years = Math.floor(Math.max(0, ...out.map(row => row.age ?? 0)) / 365);
-  if (years) facts.push({ text: `Счёт открыт давно: больше ${years > 1 ? `${years} лет` : 'года'} назад.`, rows: [] });
+  if (days >= 365) facts.push({ text: `Счёт открыт давно: ${age(days)} назад.`, rows: [] });
   return facts;
 }
 

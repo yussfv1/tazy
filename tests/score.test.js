@@ -1,0 +1,55 @@
+// Оценка и слова к ней: по весам на экране её можно пересчитать.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { analyze } from '../src/core/analyze.js';
+import { readTransactions } from '../src/core/csv.js';
+import { ALIBI_LIMIT, VICTIM_LIMIT } from '../src/core/nose.js';
+import { combine, topReasons } from '../src/core/score.js';
+import { age, duration, few, fullPeriod } from '../src/core/words.js';
+
+const { rows, accounts, cases } = analyze(readTransactions(readFileSync(new URL('../data/transactions.csv', import.meta.url), 'utf8')).rows);
+const plain = text => text.replaceAll('\u00A0', ' ');
+
+test('по причинам на экране можно пересчитать оценку перевода', () => {
+  for (const { id, risk } of rows) {
+    if (risk.alibi) assert.ok(risk.score <= ALIBI_LIMIT, id);
+    else assert.ok(Math.abs(combine(risk.reasons) - risk.score) <= 1, `${id}: причины дают ${combine(risk.reasons)}, а оценка ${risk.score}`);
+  }
+});
+
+test('у счетов тоже, только пострадавших и получателей не поднимаем выше ' + VICTIM_LIMIT, () => {
+  for (const { id, risk, notes } of accounts.values()) {
+    if (!notes.length) continue;
+    const counted = combine(risk.reasons);
+    assert.ok(Math.abs(counted - risk.score) <= 1 || (risk.score === VICTIM_LIMIT && counted > VICTIM_LIMIT), `${id}: ${counted} и ${risk.score}`);
+  }
+});
+
+test('лишние причины собраны в одну строку, а общий вес не потерялся', () => {
+  const reasons = [80, 15, 12, 10, 10].map((weight, i) => ({ weight, text: `Причина ${i}` }));
+  const short = topReasons(reasons);
+  assert.equal(short.length, 3);
+  assert.equal(short[2].text, 'Причина 2. Причина 3. Причина 4');
+  assert.equal(combine(short), combine(reasons));
+});
+
+test('оценка дела равна оценке его самого подозрительного перевода', () => {
+  for (const item of cases) assert.ok(item.rows.includes(item.top) && item.top.risk.score === item.score);
+});
+
+test('где деньги: сняли, ещё на счёте или уже ушли', () => {
+  const now = id => plain(cases.find(item => item.rows.some(row => row.id === id)).now.text);
+  assert.equal(now('T000750'), '405 600 ₸ сняли в банкомате 24 ноября, 13:13.');
+  assert.match(now('T000626'), /^Судя по файлу, 413 400 ₸ ещё на счёте ACC0164/);
+  assert.match(now('T000365'), /^Со счёта ACC0208 деньги уже могли уйти/);
+});
+
+test('слова: время, возраст, период и длинный список', () => {
+  const minute = 60_000;
+  assert.deepEqual([81, 120, 149, 27 * 60].map(minutes => plain(duration(minutes * minute))), ['81 минуту', '2 часа', '2 ч 29 мин', '27 часов']);
+  assert.deepEqual([17, 400, 1905, 21 * 365].map(days => plain(age(days))), ['17 дней', 'больше 1 года', 'больше 5 лет', 'больше 21 года']);
+  assert.equal(plain(fullPeriod(Date.UTC(2026, 10, 1), Date.UTC(2026, 10, 30))), '1–30 ноября 2026');
+  assert.equal(plain(fullPeriod(Date.UTC(2026, 11, 28), Date.UTC(2027, 0, 3))), '28 декабря 2026 – 3 января 2027');
+  assert.equal(few(['A', 'B', 'C', 'D'], 3), 'A, B, C и ещё 1');
+});

@@ -1,14 +1,14 @@
 // Риск счёта. Он зависит от роли в деле: тот, кто первым отправил деньги, скорее всего пострадавший,
 // а не мошенник. Поэтому у начала следа риск средний и совет «спросить владельца», а не высокий.
-import { clock, duration, money, people, transfers } from './words.js';
+import { clock, duration, lowerFirst, money, people, transfers } from './words.js';
 import { distinct, total } from './ledger.js';
 import { QUIET, ROLE_WEIGHT, VICTIM_LIMIT } from './nose.js';
 import { combine, levelOf, mainReason, topReasons } from './score.js';
 
 const ROLES = {
-  start: 'начало следа', transit: 'посредник', end: 'конец следа', collector: 'сборщик', payer: 'прислал деньги сборщику',
-  ring: 'участник кольца', splitter: 'дробит сумму', target: 'получает дробные суммы', burst: 'ночная серия',
-  receiver: 'получатель', card: 'карта в двух городах', spike: 'необычно крупный перевод', shop: 'магазин', plain: 'обычный счёт',
+  start: 'начало следа', transit: 'посредник', end: 'конец следа', collector: 'сборщик', payer: 'платил сборщику',
+  ring: 'участник кольца', splitter: 'дробит сумму', target: 'получатель', burst: 'ночная серия',
+  receiver: 'получатель', card: 'карта в двух городах', spike: 'крупный перевод', shop: 'магазин', plain: 'обычный счёт',
 };
 
 // Эти люди скорее сами пострадали: им звонят, а не подозревают
@@ -29,10 +29,11 @@ export function scoreAccounts(book, cases) {
   }
 
   for (const account of book.accounts.values()) {
-    const found = topReasons(oncePerRole(notes.get(account.id) ?? [])), strange = strangest(account);
-    const reasons = found.length ? found : calmAccount(account, strange);
+    const found = oncePerRole(notes.get(account.id) ?? []), strange = strangest(account);
+    const reasons = found.length ? topReasons(found) : calmAccount(account, strange);
     const score = found.length ? accountScore(found) : Math.min(QUIET.limit, Math.round(strange.score));
     account.risk = { score, level: levelOf(score), reasons };
+    account.notes = found; // всё, что известно про счёт: по одной записи на дело
     account.role = ROLES[found[0]?.role ?? (account.shop ? 'shop' : 'plain')];
     account.victim = found.some(item => item.role !== 'receiver') && found.every(item => VICTIMS.has(item.role));
     account.cases = casesOf.get(account.id) ?? [];
@@ -123,7 +124,7 @@ function calmAccount(account, { row, own }) {
   } else reasons.push(`Только получал деньги: ${transfers(account.in.length)} на ${money(total(account.in))}`);
   if (row) {
     const text = mainReason(row.risk.reasons).text;
-    reasons.unshift(`${own ? 'Есть необычная операция' : 'Пришёл необычный перевод'} ${row.id}: ${text[0].toLowerCase()}${text.slice(1)}`);
+    reasons.unshift(`${own ? 'Есть необычная операция' : 'Пришёл необычный перевод'} ${row.id}: ${lowerFirst(text)}`);
     if (row.risk.alibi) reasons.splice(1, 0, row.risk.reasons[0].text);
   }
   else if (!account.shop) reasons.push('Ни в одной подозрительной схеме не участвует');

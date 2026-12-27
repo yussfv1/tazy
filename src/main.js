@@ -8,8 +8,8 @@ import { checkScreen } from './ui/check-screen.js';
 import { dogScreen, refreshDogScreen } from './ui/dog-screen.js';
 import { rulesScreen } from './ui/rules-screen.js';
 import { installButton, prepareInstall } from './ui/install.js';
-import { el, fill } from './ui/dom.js';
-import { standing } from './dog/drawing.js';
+import { el, fill, keepFocus } from './ui/dom.js';
+import { face } from './dog/face.js';
 
 const SCREENS = {
   data: { title: 'Данные', draw: dataScreen },
@@ -22,10 +22,8 @@ const SCREENS = {
 
 const header = document.getElementById('header'), main = document.getElementById('main');
 
-const logo = el('svg.logo', { viewBox: '24 -122 78 62', 'aria-hidden': 'true' });
-logo.innerHTML = standing();
 const tabs = el('nav', { 'aria-label': 'Экраны' }), corner = el('div.corner');
-fill(header, el('a.brand', { href: '#data', onclick: open('data') }, logo, 'Тазы'), tabs, corner);
+fill(header, el('a.brand', { href: '#data', onclick: open('data') }, face(), 'Тазы'), tabs, corner);
 
 function open(tab) {
   return event => { event.preventDefault(); go(tab); };
@@ -39,18 +37,22 @@ function drawTabs() {
   }));
 }
 
-let shown = null;
+let shown = {}; // какой экран и какая карточка были до этого
 onChange(() => {
-  const fromList = document.activeElement?.closest?.('.list') !== null && document.activeElement !== document.body;
-  const { title, draw } = SCREENS[app.tab];
+  const { title, draw } = SCREENS[app.tab], active = document.activeElement;
+  const sameTab = shown.tab === app.tab, sameCard = sameTab && shown.card === JSON.stringify(app.selected);
+  const scroll = sameCard && main.querySelector('.card-side')?.scrollTop;
   document.title = app.tab === 'data' ? 'Тазы' : `${title}, Тазы`;
   document.body.classList.toggle('busy', app.busy);
   drawTabs();
   tabs.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
-  fill(main, app.busy ? el('p.busy-text', { role: 'status' }, 'Пёс читает файл…') : draw());
-  if (shown !== app.tab) window.scrollTo(0, 0);
-  else if (fromList) main.querySelector('.list [aria-current]')?.focus({ preventScroll: true });
-  shown = app.tab;
+  const place = !sameTab ? null : active?.closest?.('.list') ? '.list [aria-current]' : !sameCard && active?.closest?.('.card') ? '.card' : null;
+  const show = () => fill(main, app.busy ? el('p.busy-text', { role: 'status' }, 'Пёс читает файл…') : draw());
+  if (sameTab && !place) keepFocus(main, show); else show();
+  if (place) main.querySelector(place)?.focus({ preventScroll: true });
+  if (!sameTab) window.scrollTo(0, 0);
+  if (scroll) main.querySelector('.card-side').scrollTop = scroll;
+  shown = { tab: app.tab, card: JSON.stringify(app.selected) };
 });
 
 onPost(() => {
@@ -59,6 +61,9 @@ onPost(() => {
 });
 
 window.addEventListener('popstate', event => openFromAddress(event.state));
+
+// Отметки живут только в этой вкладке. Если они не попали в отчёт, перед закрытием браузер переспросит
+window.addEventListener('beforeunload', event => { if (app.marked.size && !app.saved) event.preventDefault(); });
 
 // Файл можно бросить на любой экран
 document.addEventListener('dragover', event => event.preventDefault());

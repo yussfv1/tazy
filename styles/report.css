@@ -15,7 +15,7 @@
 
 .report-head > * + * { margin-top: 3mm; }
 .report-brand { display: flex; align-items: center; gap: 2mm; font-family: var(--title); font-size: 14pt; font-weight: 700; font-stretch: 80%; }
-.report-brand svg { width: 11mm; height: 9mm; }
+.report-brand svg { width: 10mm; height: 9.7mm; }
 .report-head dl { display: flex; flex-wrap: wrap; gap: 3mm 9mm; margin-block: 5mm; }
 .report-head dl div { display: flex; flex-direction: column-reverse; }
 .report-head dd { font-family: var(--title); font-size: 17pt; font-weight: 700; font-stretch: 80%; line-height: 1.15; font-variant-numeric: tabular-nums; }

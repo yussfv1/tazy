@@ -1,7 +1,7 @@
 // Пёс бежит по следу: от первого перевода к последнему, а граф загорается за ним.
 import { clock, money } from '../core/words.js';
 import { el } from '../ui/dom.js';
-import { curveLength, pointAt } from '../graph/layout.js';
+import { curveLength, pointAt } from '../graph/curve.js';
 import { standing } from './drawing.js';
 
 const SCALE = 0.52;
@@ -12,10 +12,10 @@ const wait = ms => new Promise(done => setTimeout(done, ms));
 
 /**
  * route: переводы по порядку; parts: нарисованные части из drawGraph; say(text): строка над графом;
- * follow(point): где сейчас пёс, чтобы экран ехал за ним.
+ * follow(point): где сейчас пёс, чтобы экран ехал за ним; ending: что стало с деньгами.
  * Возвращает функцию «стоп».
  */
-export function runAlong({ svg, scene, parts, route, say, follow, done }) {
+export function runAlong({ svg, scene, parts, route, ending, say, follow, done }) {
   let stopped = false;
   const curves = new Map(scene.links.map(link => [link.key, link.curve]));
   const steps = route.map(row => ({ row, key: `${row.from} ${row.to}` })).filter(step => curves.has(step.key));
@@ -71,7 +71,7 @@ export function runAlong({ svg, scene, parts, route, say, follow, done }) {
 
   const finishRun = () => {
     const last = steps.at(-1).row, spot = curves.get(steps.at(-1).key)[3], began = performance.now();
-    say(last.channel === 'atm' ? `След оборвался: ${money(last.amount)} ушли через банкомат на ${last.to}.` : `След привёл на счёт ${last.to}.`);
+    say(`${last.channel === 'atm' ? 'След оборвался.' : `След привёл на счёт ${last.to}.`} ${ending}`);
     const wag = now => {
       if (stopped || now - began > 2600) return stop();
       stand(spot, still.matches ? 20 : Math.sin(now / 60) * 18 + 22);

@@ -5,11 +5,13 @@ import { CALM } from './nose.js';
 export function buildLedger(rows) {
   const accounts = new Map();
   const open = id => {
-    if (!accounts.has(id)) accounts.set(id, { id, in: [], out: [], shop: false, hub: false, sorted: null });
+    if (!accounts.has(id)) accounts.set(id, { id, in: [], out: [], age: null, shop: false, hub: false, sorted: null });
     return accounts.get(id);
   };
   for (const row of rows) {
-    open(row.from).out.push(row);
+    const sender = open(row.from);
+    sender.out.push(row);
+    sender.age = row.age ?? sender.age; // строки идут по времени, поэтому остаётся последний известный возраст
     open(row.to).in.push(row);
   }
 

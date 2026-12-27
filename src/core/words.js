@@ -33,11 +33,12 @@ export function times(ratio) {
   return Number.isInteger(rounded) ? plural(rounded, 'раз', 'раза', 'раз') : `${String(rounded).replace('.', ',')}${NBSP}раза`;
 }
 
-/** Промежуток времени: 81 минута, 3 часа, 2 дня */
+/** Промежуток времени: 81 минута, 2 ч 29 мин, 3 часа, 2 дня */
 export function duration(ms) {
   const minutes = Math.round(ms / MINUTE);
   if (minutes < 1) return 'меньше минуты';
   if (minutes < 120) return plural(minutes, 'минуту', 'минуты', 'минут');
+  if (minutes < 600 && minutes % 60) return `${Math.floor(minutes / 60)}${NBSP}ч ${minutes % 60}${NBSP}мин`;
   const hours = Math.round(ms / HOUR);
   if (hours < 48) return plural(hours, 'час', 'часа', 'часов');
   return plural(Math.round(ms / DAY), 'день', 'дня', 'дней');
@@ -53,6 +54,28 @@ export function period(from, to) {
   const sameMonth = MONTHS[new Date(from).getUTCMonth()] === MONTHS[new Date(to).getUTCMonth()];
   return sameMonth ? `${new Date(from).getUTCDate()}–${day(to)}` : `${day(from)} – ${day(to)}`;
 }
+
+export const year = time => new Date(time).getUTCFullYear();
+
+/** «1–30 ноября 2026» или «28 декабря 2026 – 3 января 2027» */
+export const fullPeriod = (from, to) => (year(from) === year(to)
+  ? `${period(from, to)}${NBSP}${year(to)}`
+  : `${day(from)}${NBSP}${year(from)} – ${day(to)}${NBSP}${year(to)}`);
+
+/** Возраст счёта в днях: «17 дней» или «больше 4 лет» */
+export function age(days) {
+  const years = Math.floor(days / 365);
+  if (!years) return plural(days, 'день', 'дня', 'дней');
+  return `больше ${years}${NBSP}${years % 10 === 1 && years % 100 !== 11 ? 'года' : 'лет'}`;
+}
+
+const CHANNELS = { mobile: 'телефон', atm: 'банкомат', card: 'карта', web: 'сайт' };
+export const channelName = channel => CHANNELS[channel] ?? channel;
+
+/** Начало списка: «ACC0001, ACC0002 и ещё 7» */
+export const few = (list, most) => list.slice(0, most).join(', ') + (list.length > most ? ` и ещё ${list.length - most}` : '');
+
+export const lowerFirst = text => text[0].toLowerCase() + text.slice(1);
 
 /** Дата как в исходном файле: 2026-11-24 11:52:47 */
 export const stamp = time => new Date(time).toISOString().slice(0, 19).replace('T', ' ');

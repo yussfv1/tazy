@@ -20,7 +20,7 @@ export default {
         report.note(row, 'new', newAccount, `Счёту всего ${plural(row.age, 'день', 'дня', 'дней')}, а сумма уже ${money(row.amount)}`);
       }
       if (big && row.channel === 'atm') report.note(row, 'cash', cash, 'Крупная сумма ушла через банкомат');
-      if (isFirst && report.reasons.has(row.id)) report.note(row, 'first', firstTime, 'Раньше этому получателю не платили');
+      if (isFirst && report.reasons.has(row.id)) report.note(row, 'first', firstTime, 'Первый в файле перевод этому получателю');
     }
   },
 };

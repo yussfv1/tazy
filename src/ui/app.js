@@ -5,6 +5,7 @@ import { decodeFile, readTransactions } from '../core/csv.js';
 
 export const TABS = ['data', 'risks', 'graph', 'dog', 'check', 'rules'];
 const FREE = ['data', 'dog', 'check', 'rules']; // эти экраны работают и без файла
+const MAX_PATH = 9;
 
 export const app = {
   tab: 'data',
@@ -16,8 +17,10 @@ export const app = {
   error: null,         // почему файл не открылся
   busy: false,
   selected: null,      // что показано в карточке: { type: 'case' | 'group' | 'row' | 'account', id }
+  path: [],            // через какие карточки сюда пришли, чтобы по ним вернуться
   focus: null,         // вокруг чего построен граф: { type: 'case' | 'group' | 'account', id }
   marked: new Set(),   // что человек отметил для проверки: «case:3», «row:T000743», «account:ACC0162»
+  saved: true,         // попали ли эти отметки в отчёт: если нет, перед закрытием вкладки спросим
 };
 
 let draw = () => {};
@@ -31,14 +34,21 @@ export const onOpen = callback => { openers.push(callback); };
 
 /** Открыть экран и, если нужно, поменять выбор: go('graph', { focus: { type: 'case', id: 3 } }) */
 export function go(tab, changes = {}) {
-  Object.assign(app, changes, { tab });
+  const path = changes.path ?? (changes.selected === undefined ? app.path : []);
+  Object.assign(app, changes, { tab, path });
   applyRows();
-  history.pushState({ tab, selected: app.selected, focus: app.focus }, '', `#${tab}`);
+  history.pushState({ tab, selected: app.selected, focus: app.focus, path: app.path }, '', `#${tab}`);
   draw();
 }
 
 /** Показать в карточке дело, перевод или счёт. */
 export const select = (type, id) => go(app.tab, { selected: { type, id } });
+
+/** Открыть карточку из другой карточки. Запоминаем дорогу: список слева не меняется, а сверху есть «назад». */
+export const dive = (type, id) => go(app.tab, { selected: { type, id }, path: [...app.path, app.selected ?? app.focus].filter(Boolean).slice(-MAX_PATH) });
+
+/** Вернуться к предыдущей карточке. */
+export const goBack = () => go(app.tab, { selected: app.path.at(-1), path: app.path.slice(0, -1) });
 
 export function openFromAddress(state) {
   const tab = state?.tab ?? location.hash.slice(1);
@@ -46,6 +56,7 @@ export function openFromAddress(state) {
   const alive = target => (target && (!target.id || find(target)) ? target : null); // дело могло исчезнуть, если файл уже другой
   app.selected = app.result ? alive(state?.selected) : null;
   app.focus = app.result ? alive(state?.focus) : null;
+  app.path = app.result ? (state?.path ?? []).filter(alive) : [];
   draw();
 }
 
@@ -75,7 +86,7 @@ export async function openText(text, name, handle = null, tab = 'data') {
 
 export function openRows(rows, name, { problems = [], problemCount = 0, handle = null, tab = 'data' } = {}) {
   fresh = null;
-  Object.assign(app, { file: name, handle, result: analyze(rows), problems, problemCount, error: null, busy: false, marked: new Set() });
+  Object.assign(app, { file: name, handle, result: analyze(rows), problems, problemCount, error: null, busy: false, marked: new Set(), saved: true });
   opened();
   go(tab, { selected: null, focus: null });
 }
@@ -83,7 +94,7 @@ export function openRows(rows, name, { problems = [], problemCount = 0, handle =
 /** «Пёс, забудь всё»: как будто файл не открывали. */
 export function forgetFile() {
   fresh = null;
-  Object.assign(app, { file: null, handle: null, result: null, problems: [], problemCount: 0, error: null, marked: new Set() });
+  Object.assign(app, { file: null, handle: null, result: null, problems: [], problemCount: 0, error: null, marked: new Set(), saved: true });
   opened();
   go(app.tab, { selected: null, focus: null });
 }
@@ -118,6 +129,7 @@ export function applyRows() {
   const marks = [...app.marked].map(key => { const [type, id] = key.split(':'); return move({ type, id: type === 'case' || type === 'group' ? Number(id) : id }); });
   Object.assign(app, {
     result: now, selected: app.selected?.id ? move(app.selected) : app.selected, focus: move(app.focus),
+    path: app.path.map(move).filter(Boolean),
     marked: new Set(marks.filter(Boolean).map(({ type, id }) => `${type}:${id}`)),
   });
 }
@@ -138,6 +150,7 @@ export function find({ type, id }) {
 export const isMarked = (type, id) => app.marked.has(`${type}:${id}`);
 
 export function setMark(type, id, on) {
+  app.saved = false;
   if (on) app.marked.add(`${type}:${id}`); else app.marked.delete(`${type}:${id}`);
 }
 

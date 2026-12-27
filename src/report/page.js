@@ -1,6 +1,6 @@
 // Страница отчёта. На экране она похожа на лист бумаги, а при печати остаётся только этот лист.
 import { LEVELS } from '../core/score.js';
-import { standing } from '../dog/drawing.js';
+import { face } from '../dog/face.js';
 import { el } from '../ui/dom.js';
 import { badge, levelName } from '../ui/score.js';
 import { ENDING } from './content.js';
@@ -26,10 +26,8 @@ export function reportPage(report, { onPrint, onClose }) {
 }
 
 function head({ file, made, facts, scope }) {
-  const dog = el('svg', { viewBox: '24 -122 78 62', 'aria-hidden': 'true' });
-  dog.innerHTML = standing();
   return el('header.report-head', null,
-    el('p.report-brand', null, dog, 'Тазы'),
+    el('p.report-brand', null, face('svg'), 'Тазы'),
     el('h1', null, 'Отчёт о подозрительных переводах'),
     el('p', null, `${file}.`, el('br'), `${made}.`),
     el('dl', null, facts.map(({ value, name }) => el('div', null, el('dt', null, name), el('dd', null, value)))),
@@ -56,6 +54,7 @@ const groupBlock = group => el('section.report-case', { class: group.cases.lengt
 const caseBlock = item => el('section.report-case', { class: item.rows.length <= 20 && 'whole' },
   titleOf(item),
   el('p', null, item.story),
+  item.now && el('p', null, el('strong', null, 'Где деньги: '), item.now),
   el('h3', null, `Почему оценка ${item.score} `, item.rows.length > 1 && el('span', null, `по самому подозрительному переводу, ${item.why.id}`)),
   el('ul', null, item.why.reasons.map(text => el('li', null, text))),
   transferTable(item.rows),

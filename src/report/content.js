@@ -1,14 +1,14 @@
 // Что попадёт в отчёт: только тексты и числа, без страницы. Поэтому всё это проверяют тесты.
 // Оценки и причины берём готовыми из app.result, сами ничего не считаем.
+import { adviceFor } from '../core/explain.js';
 import { total } from '../core/ledger.js';
 import { levelOf } from '../core/score.js';
-import { MINUTE, clock, day, dayAndClock, money, number, period, plural, transfers as countTransfers } from '../core/words.js';
+import { MINUTE, age, channelName, clock, day, dayAndClock, fullPeriod, money, number, plural, transfers as countTransfers, year } from '../core/words.js';
 
 export const TOP = 10;
 export const MAX_ROWS = 100; // длиннее печатать нет смысла, а страница начнёт тормозить
 export const ENDING = 'Оценка показывает, куда посмотреть. Она не доказывает вину. Решение принимает человек.';
 
-const CHANNELS = { mobile: 'телефон', atm: 'банкомат', card: 'карта', web: 'сайт' };
 const countCases = count => plural(count, 'дело', 'дела', 'дел');
 const sentence = text => (/[.!?]$/.test(text) ? text : `${text}.`);
 const texts = risk => risk.reasons.map(reason => reason.text);
@@ -30,7 +30,7 @@ export function buildReport({ result, marked, file, now = new Date() }) {
   const today = now.getTime() - now.getTimezoneOffset() * MINUTE; // часы компьютера, а не Гринвич
 
   return {
-    file: `Файл ${file}, переводы ${withYear(summary.from, summary.to)}`,
+    file: `Файл ${file}, переводы за ${fullPeriod(summary.from, summary.to)} года`,
     made: `Отчёт собран ${day(today)} ${year(today)} года в ${clock(today)}`,
     pdfName: `Отчёт Тазы, ${file.replace(/\.csv$/i, '')}, ${day(today)} ${year(today)}`,
     facts: [
@@ -74,14 +74,13 @@ const describeGroup = group => ({
 });
 
 function describeCase(item) {
-  // Оценка дела равна оценке самого подозрительного перевода в нём, поэтому объясняем её причинами этого перевода
-  const top = item.rows.find(row => row.risk.score === item.score);
+  const { top } = item; // оценка дела равна оценке самого подозрительного перевода в нём, поэтому объясняем её причинами этого перевода
   const main = row => row.risk.reasons[0].text;
   const same = item.rows.every(row => main(row) === main(top)); // одну и ту же причину в каждой строке не повторяем
   const hidden = item.rows.length - MAX_ROWS;
   return {
     number: item.number, score: item.score, level: levelOf(item.score),
-    title: item.title, when: item.when, amount: money(item.amount), story: item.story, ask: sentence(item.ask),
+    title: item.title, when: item.when, amount: money(item.amount), story: item.story, now: item.now.text, ask: sentence(item.ask),
     why: { id: top.id, reasons: texts(top.risk) },
     rows: item.rows.slice(0, MAX_ROWS).map(row => describeRow(row, same ? [] : [main(row)])),
     more: hidden > 0 ? `Показаны первые ${countTransfers(MAX_ROWS)} из ${number(item.rows.length)}. Остальные есть в таблице tazy-prichiny.csv.` : null,
@@ -90,14 +89,14 @@ function describeCase(item) {
 
 const describeRow = (row, reasons) => ({
   id: row.id, when: dayAndClock(row.time), from: row.from, to: row.to, amount: money(row.amount),
-  place: [row.city, CHANNELS[row.channel] ?? row.channel].filter(Boolean).join(', '),
+  place: [row.city, channelName(row.channel)].filter(Boolean).join(', '),
   score: row.risk.score, reasons,
 });
 
 const describeAccount = account => ({
-  id: account.id, role: account.role, score: account.risk.score, reasons: texts(account.risk),
+  id: account.id, role: [account.role, account.age !== null && `счёту ${age(account.age)}`].filter(Boolean).join(', '), score: account.risk.score, reasons: texts(account.risk),
   received: money(total(account.in)), sent: money(total(account.out)),
-  advice: account.victim ? 'Этот человек мог сам пострадать. Сначала позвоните ему.' : null,
+  advice: adviceFor(account),
 });
 
 const fact = (count, one, few, many) => {
@@ -105,7 +104,3 @@ const fact = (count, one, few, many) => {
   return { value: digits.reverse().join('\u00A0'), name };
 };
 
-const year = time => new Date(time).getUTCFullYear();
-const withYear = (from, to) => (year(from) === year(to)
-  ? `за ${period(from, to)} ${year(to)} года`
-  : `с ${day(from)} ${year(from)} года по ${day(to)} ${year(to)} года`);

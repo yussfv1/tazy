@@ -9,6 +9,8 @@ export const LEVELS = [
 
 export const SUSPICIOUS = 70;
 
+const MAX_REASONS = 3, MAX_TOGETHER = 3;
+
 export const levelOf = score => LEVELS.find(level => score >= level.from);
 
 /**
@@ -25,5 +27,14 @@ export function combine(reasons, hasAlibi = false) {
 /** Самая весомая причина. */
 export const mainReason = reasons => reasons.reduce((best, reason) => (reason.weight > best.weight ? reason : best));
 
-/** Самые важные причины первыми, не больше трёх. */
-export const topReasons = reasons => [...reasons].sort((a, b) => b.weight - a.weight).slice(0, 3);
+/**
+ * Не больше трёх причин, самые важные первыми. Если их больше, последние собираем в одну строку с общим весом:
+ * тогда по весам на экране можно пересчитать оценку.
+ */
+export function topReasons(reasons) {
+  const sorted = [...reasons].sort((a, b) => b.weight - a.weight);
+  if (sorted.length <= MAX_REASONS) return sorted;
+  const rest = sorted.slice(MAX_REASONS - 1);
+  const text = rest.slice(0, MAX_TOGETHER).map(reason => reason.text).join('. ');
+  return [...sorted.slice(0, MAX_REASONS - 1), { ...rest[0], weight: combine(rest), text }];
+}

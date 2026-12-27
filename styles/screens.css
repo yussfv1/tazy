@@ -40,7 +40,7 @@ summary { cursor: pointer; }
 .skipped { margin: -16px 0 32px; }
 .skipped ul { margin: 8px 0 0 18px; list-style: disc; max-height: 220px; overflow: auto; color: var(--mute); font-size: 15px; }
 
-.table-wrap { overflow-x: auto; border-block: 1px solid var(--line); }
+.table-wrap { overflow-x: auto; border-block: 1px solid var(--line); scroll-margin-top: 76px; }
 table { border-collapse: collapse; }
 .table-wrap table { width: 100%; font-size: 15px; font-variant-numeric: tabular-nums; }
 .table-wrap th { padding: 0; text-align: left; white-space: nowrap; }
@@ -58,12 +58,16 @@ table { border-collapse: collapse; }
 .pager span { margin-right: auto; color: var(--mute); }
 
 /* Риски: список слева, объяснение справа */
-.ethics { margin: -8px 0 20px; color: var(--mute); }
+.lead-in { margin: -8px 0 20px; }
+.lead-in p + p { margin-top: 2px; color: var(--mute); }
+.drop-down { display: flex; align-items: center; gap: 8px; }
+.card { outline: none; }
+.card-back { display: block; margin-bottom: 14px; text-align: left; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-bottom: 14px; }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-bottom: 18px; }
 .split { display: grid; grid-template-columns: minmax(0, 500px) minmax(0, 1fr); gap: 36px; }
 .split.wide { grid-template-columns: minmax(0, 1fr) 390px; gap: 28px; }
-.card-side { position: sticky; top: 76px; align-self: start; max-height: calc(100vh - 92px); overflow-y: auto; padding: 2px 6px 20px 2px; }
+.card-side { position: sticky; top: 76px; align-self: start; max-height: calc(100vh - 92px); overflow-y: auto; scrollbar-width: thin; padding: 2px 6px 20px 2px; }
 .back { display: none; }
 
 .list li + li { border-top: 1px solid var(--line); }
@@ -128,7 +132,7 @@ table { border-collapse: collapse; }
   .split, .split.wide { grid-template-columns: minmax(0, 1fr); }
   .card-side { position: static; max-height: none; overflow: visible; }
   .risks:not(.has-card) .card-side { display: none; }
-  .risks.has-card :is(.list-side, .filters, .toolbar, .ethics) { display: none; }
+  .risks.has-card :is(.list-side, .filters, .toolbar, .lead-in) { display: none; }
   .back { display: block; margin-bottom: 18px; }
 }
 @media (max-width: 720px) {
@@ -143,5 +147,3 @@ table { border-collapse: collapse; }
   .signs, .columns-2 { grid-template-columns: minmax(0, 1fr); }
   .toolbar input[type=search] { width: 100%; }
 }
-
-.money-now { margin-top: 10px; }

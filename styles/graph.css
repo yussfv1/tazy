@@ -4,7 +4,7 @@
 .account-picker { display: flex; align-items: center; gap: 8px; }
 .account-picker input { width: 152px; }
 
-.board { overflow: auto; border: 1px solid var(--line); border-radius: 12px; background: linear-gradient(#fff, #eff8f9); }
+.board { max-height: max(420px, calc(100vh - 250px)); overflow: auto; scroll-margin: 76px 0 20px; border: 1px solid var(--line); border-radius: 12px; background: linear-gradient(#fff, #eff8f9); }
 .graph { display: block; margin: 0 auto; }
 .graph text { font-family: var(--text); }
 .node text { text-anchor: middle; }
@@ -19,6 +19,11 @@
 .link .line { fill: none; stroke: #a9c3c9; stroke-width: 1.5; }
 .link[class*=hot] { cursor: pointer; }
 .link.calm:hover .line { stroke: var(--mute); stroke-width: 2.5; }
+.link.alarm { cursor: pointer; }
+.link.alarm .line { stroke: var(--high); stroke-width: 2; }
+.link.alarm:hover .line, .link.alarm.chosen .line { stroke-width: 3.5; }
+.link { outline: none; }
+.link:focus-visible .wide { stroke: var(--collar); stroke-opacity: .45; }
 .link.hot .wide { stroke: var(--fox); stroke-opacity: .15; }
 .link.hot:hover .wide, .link.chosen .wide { stroke-opacity: .34; }
 .link.hot .line { stroke: none; }
@@ -26,6 +31,7 @@
 .prints { fill: var(--fox); }
 #arrow-calm path { fill: #8aa9b0; }
 #arrow-hot path { fill: var(--fox); }
+#arrow-alarm path { fill: var(--high); }
 
 .link-label { font-size: 14px; paint-order: stroke; stroke: #fbfefe; stroke-width: 5px; stroke-linejoin: round; font-variant-numeric: tabular-nums; pointer-events: none; }
 .link-label .sum { font-weight: 700; }
@@ -48,6 +54,8 @@
 .node:focus-visible .body { stroke: var(--collar); stroke-width: 4; }
 .node.more .body { fill: #fff; stroke: var(--mute); stroke-width: 1.2; stroke-dasharray: 3 3; }
 .node.more .score { fill: var(--mute); }
+.node.more.alarm .body { stroke: var(--high); stroke-width: 2; }
+.node.more.alarm .score { fill: var(--high); }
 
 /* Пока пёс бежит, впереди всё бледное, а пройденный след яркий */
 .running .link:not(.lit), .running .node:not(.lit) { opacity: .28; }
@@ -62,6 +70,18 @@
 .legend .medium { background: var(--medium); }
 .legend .low { background: var(--low); box-shadow: inset 0 0 0 1.5px var(--low-line); }
 .legend .trail { width: 30px; height: 10px; border-radius: 5px; background: radial-gradient(circle, var(--fox) 2.6px, transparent 3px) 0 0 / 10px 10px, rgb(228 80 27 / .15); }
+.legend .rest { border: 1.2px dashed var(--mute); }
+.legend .alarm { width: 30px; border-top: 3px solid var(--high); }
 .legend .plain { width: 30px; border-top: 2px solid #a9c3c9; }
 
 @media (prefers-reduced-motion: reduce) { .running :is(.link, .node) { transition: none; } }
+
+/* Граф стоит на месте, а карточка рядом прокручивается вместе со страницей */
+.graph-side { position: sticky; top: 76px; align-self: start; min-width: 0; }
+.graph-page .card-side { position: static; max-height: none; overflow: visible; scroll-margin-top: 76px; }
+
+/* Уже 1180 карточка уходит под граф, и след виден целиком */
+@media (max-width: 1180px) {
+  .split.wide { grid-template-columns: minmax(0, 1fr); }
+  .graph-side { position: static; }
+}

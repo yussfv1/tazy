@@ -29,6 +29,18 @@ export function fill(node, ...children) {
   return node;
 }
 
+/** Перерисовать кусок страницы и вернуть фокус на ту же кнопку. Иначе с клавиатуры после каждого нажатия пришлось бы начинать сначала. */
+export function keepFocus(box, redraw) {
+  const active = box.contains(document.activeElement) && document.activeElement !== box ? document.activeElement : null;
+  const name = node => node.getAttribute('aria-label') ?? node.textContent;
+  const same = active && (() => [...box.querySelectorAll(active.tagName)]);
+  const place = same?.().indexOf(active);
+  redraw();
+  if (!active || active.isConnected) return;
+  const now = same();
+  (now.find(node => name(node) === name(active)) ?? now[place])?.focus({ preventScroll: true });
+}
+
 /** Группа кнопок, из которых выбрана одна. options: [{ id, title, count }] */
 export function choice(label, options, current, onPick) {
   return el('div.choice', { role: 'group', 'aria-label': label }, options.map(option =>

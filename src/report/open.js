@@ -12,6 +12,7 @@ export async function openReport() {
   await styles;
   if (document.querySelector('.report')) return; // нажали дважды, пока грузились стили
   const report = buildReport({ result: app.result, marked: app.marked, file: app.file });
+  app.saved = true;
   const place = window.scrollY;
   const page = reportPage(report, { onPrint: () => window.print(), onClose: () => history.back() });
 

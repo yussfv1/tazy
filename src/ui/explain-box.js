@@ -1,6 +1,6 @@
 // «Объяснить этот счёт»: черновик под оценкой счёта. У каждого факта стоят операции, на них можно нажать.
 import { explainAccount, explainText } from '../core/explain.js';
-import { select } from './app.js';
+import { dive } from './app.js';
 import { el } from './dom.js';
 
 const MAX_LINKS = 6;
@@ -27,5 +27,5 @@ export function explainBox(account) {
 const list = facts => el('ul', null, facts.map(({ text, rows }) => el('li', null, text, rows.length > 0 && [' ', links(rows)])));
 
 const links = rows => el('span.draft-links', null,
-  rows.slice(0, MAX_LINKS).map((row, i) => [i > 0 && ', ', el('button.link', { type: 'button', onclick: () => select('row', row.id) }, row.id)]),
+  rows.slice(0, MAX_LINKS).map((row, i) => [i > 0 && ', ', el('button.link', { type: 'button', onclick: () => dive('row', row.id) }, row.id)]),
   rows.length > MAX_LINKS && ` и ещё ${rows.length - MAX_LINKS}`);

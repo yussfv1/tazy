@@ -6,10 +6,11 @@ import { moneyNow } from './money-now.js';
 export function describeCases(found, book) {
   const cases = found.map(item => {
     const { rows } = item, accounts = [...new Set(rows.flatMap(row => [row.from, row.to]))];
-    const card = TEXT[item.kind](item, rows, accounts);
+    const card = TEXT[item.kind](item, rows, accounts), score = highest(rows, row => row.risk.score);
     return {
-      ...item, ...card, accounts, now: moneyNow(rows, book),
-      score: highest(rows, row => row.risk.score),
+      ...item, ...card, accounts, score, now: moneyNow(rows, book),
+      name: `${card.title}, ${day(rows[0].time)}`,
+      top: rows.find(row => row.risk.score === score), // самый подозрительный перевод: его причины объясняют оценку дела
       start: rows[0].time, end: rows.at(-1).time,
       amount: card.amount ?? highest(rows, row => row.amount),
       when: `${day(rows[0].time)}, ${clock(rows[0].time)}`,
@@ -22,7 +23,7 @@ export function describeCases(found, book) {
 
 const span = rows => duration(Math.max(MINUTE, rows.at(-1).time - rows[0].time));
 const cashOut = rows => (rows.at(-1).channel === 'atm' ? ' В конце деньги ушли через банкомат.' : '');
-const askOwner = row => `Спросите владельца ${row.from}, сам ли он отправил ${money(row.amount)}`;
+export const askOwner = row => `Спросите владельца ${row.from}, сам ли он отправил ${money(row.amount)}`;
 
 const TEXT = {
   chain: (item, rows) => ({

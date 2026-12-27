@@ -1,19 +1,23 @@
 // Что показать на графе: какие счета, на каком шаге, какие связи. Про экран и координаты этот файл не знает.
 //
 // layer  шаг денег: слева те, от кого пришло, справа те, кому ушло
-// place  main: счёт из дела; calm: спокойный сосед в том же столбце;
-//        above, below, outer: сосед рядом со своим счётом (сверху платил он, снизу платили ему, сбоку «ещё столько-то»)
+// place  main: счёт из дела; calm: сосед в том же столбце;
+//        above, below, outer: сосед рядом со своим счётом (сверху платили ему, снизу платил он, сбоку «ещё столько-то»)
+import { SUSPICIOUS } from '../core/score.js';
 
-const MAX_RISKY = 14;       // соседей из дела показываем почти всех
-const CALM_BY_STEP = [7, 3]; // спокойных понемногу: на первом и на втором шаге
-const CALM_NEAR = 2;        // и рядом с каждым счётом дела
+const MAX_RISKY = 14;  // рискованных соседей показываем почти всех
+const CALM_NEAR = 2;   // спокойных понемногу: рядом со счётом дела
+const CALM_FIRST = 7;  // и вокруг выбранного счёта
+/** На втором шаге спокойных тем меньше, чем больше счетов на первом: иначе граф не влезет на экран. */
+const calmSecond = parents => (parents <= 4 ? 2 : parents <= 8 ? 1 : 0);
 
 /** Дело целиком: все его счета по шагам. neighbours добавляет тех, с кем они связаны. */
 export function caseGraph(result, item, neighbours = false) {
   const picture = new Picture(result, [item]);
   const layers = caseLayers(item.rows), steps = [...layers.values()];
   for (const [id, layer] of layers) picture.add(id, layer, 'main');
-  if (!neighbours) return picture.finish(shapeOf(item));
+  const finish = () => ({ ...picture.finish(item.kind === 'ring' ? 'ring' : 'columns'), city: item.kind === 'teleport' });
+  if (!neighbours) return finish();
 
   for (const [id, layer] of layers) {
     const alone = item.kind === 'ring' || steps.filter(step => step === layer).length === 1;
@@ -23,7 +27,7 @@ export function caseGraph(result, item, neighbours = false) {
     } else if (layer === Math.min(...steps)) picture.addCount(id, layer, -1);
     else if (layer === Math.max(...steps)) picture.addCount(id, layer, +1);
   }
-  return picture.finish(shapeOf(item));
+  return finish();
 }
 
 /** Группа дел: общий счёт стоит в одном месте, а каждое дело пристраивается к тому, что уже нарисовано. */
@@ -40,8 +44,6 @@ export function groupGraph(result, group) {
   return { ...picture.finish('columns'), route: group.rows };
 }
 
-const shapeOf = item => (item.kind === 'ring' ? 'ring' : 'columns');
-
 /** Счёт и его соседи на один или два шага: откуда деньги пришли и куда ушли дальше. */
 export function accountGraph(result, id, steps = 1) {
   const picture = new Picture(result, result.accounts.get(id).cases);
@@ -49,10 +51,11 @@ export function accountGraph(result, id, steps = 1) {
   for (const side of [-1, +1]) {
     let border = [id];
     for (let step = 1; step <= steps; step++) {
-      border = border.flatMap(from => picture.addPartners(from, side * step, side, CALM_BY_STEP[step - 1], risky => (risky ? 'main' : 'calm'), step === 1));
+      const calm = step === 1 ? CALM_FIRST : calmSecond(border.length);
+      border = border.flatMap(from => picture.addPartners(from, side * step, side, calm, risky => (risky ? 'main' : 'calm'), step === 1));
     }
   }
-  return picture.finish('columns');
+  return picture.finish('columns', true);
 }
 
 class Picture {
@@ -61,7 +64,8 @@ class Picture {
   constructor(result, cases) {
     this.accounts = result.accounts;
     this.cases = cases;
-    this.hot = new Set(cases.flatMap(item => item.rows.map(row => row.id)));
+    this.rows = [...new Set(cases.flatMap(item => item.rows))].sort((a, b) => a.time - b.time);
+    this.hot = new Set(this.rows);
   }
 
   add(id, layer, place, parent = null, side = 0) {
@@ -76,7 +80,7 @@ class Picture {
   addPartners(id, layer, side, calmLimit, placeOf, balance = false) {
     const all = this.partners(id, side)
       .filter(partner => !this.nodes.has(partner.id) && (!balance || partner.risky || partner.amount >= partner.back));
-    const risky = all.filter(partner => partner.risky).slice(0, MAX_RISKY), calm = all.filter(partner => !partner.risky);
+    const risky = all.filter(partner => partner.risky || partner.high).slice(0, MAX_RISKY), calm = all.filter(partner => !risky.includes(partner));
     const extra = calm.length - calmLimit === 1 ? 1 : 0; // прятать одного незачем
     const shown = [...risky, ...calm.slice(0, calmLimit + extra)];
     shown.forEach(partner => this.add(partner.id, layer, placeOf(partner.risky), id, side));
@@ -92,8 +96,8 @@ class Picture {
 
   addMore(parent, layer, place, side, partners) {
     if (!partners.length) return;
-    const id = `more ${parent} ${side}`;
-    this.nodes.set(id, { id, more: true, count: partners.length, amount: partners.reduce((sum, partner) => sum + partner.amount, 0), layer, place, parent, side });
+    const id = `more ${parent} ${side}`, high = partners.filter(partner => partner.high).length;
+    this.nodes.set(id, { id, more: true, count: partners.length, high, layer, place, parent, side });
   }
 
   /** Соседи счёта с одной стороны: сначала из этого дела, потом рискованные, потом по сумме. */
@@ -101,11 +105,12 @@ class Picture {
     const account = this.accounts.get(id), groups = new Map();
     const collect = (rows, key, field) => {
       for (const row of rows) {
-        if (row[key] === id) continue;
-        if (!groups.has(row[key])) groups.set(row[key], { id: row[key], amount: 0, back: 0, risky: false, high: this.accounts.get(row[key]).risk.score >= 70 });
-        const group = groups.get(row[key]);
+        const other = row[key];
+        if (other === id) continue;
+        if (!groups.has(other)) groups.set(other, { id: other, amount: 0, back: 0, risky: false, high: this.accounts.get(other).risk.score >= SUSPICIOUS });
+        const group = groups.get(other);
         group[field] += row.amount;
-        if (field === 'amount' && this.hot.has(row.id)) group.risky = true;
+        if (field === 'amount' && this.hot.has(row)) group.risky = true;
       }
     };
     collect(side < 0 ? account.in : account.out, side < 0 ? 'from' : 'to', 'amount');
@@ -113,28 +118,26 @@ class Picture {
     return [...groups.values()].filter(group => group.amount).sort((a, b) => b.risky - a.risky || b.high - a.high || b.amount - a.amount);
   }
 
-  finish(shape) {
-    const links = new Map(), route = (this.cases[0]?.rows ?? []).filter(row => this.nodes.has(row.from) && this.nodes.has(row.to));
-    const put = (from, to, rows, hot, both = false) => links.set(`${from} ${to}`, { key: `${from} ${to}`, from, to, rows, hot, both });
+  /** own: только связи каждого счёта со своим соседом. Без этого вокруг счёта сплетаются чужие дела. */
+  finish(shape, own = false) {
+    const { nodes } = this, links = new Map();
+    const put = (from, to, rows, hot, both = false) => links.set(`${from} ${to}`, { key: `${from} ${to}`, from, to, rows, hot, both, alarm: rows.some(row => row.risk.score >= SUSPICIOUS) });
+    const near = ({ from, to }) => nodes.has(from) && nodes.has(to) && (!own || nodes.get(from).parent === to || nodes.get(to).parent === from);
 
-    // Подозрительные переводы: каждая стрелка отдельно
-    for (const item of this.cases) {
-      for (const row of item.rows) {
-        if (!this.nodes.has(row.from) || !this.nodes.has(row.to)) continue;
-        const link = links.get(`${row.from} ${row.to}`);
-        if (!link) put(row.from, row.to, [row], [row]);
-        else if (!link.hot.includes(row)) { link.rows.push(row); link.hot.push(row); }
-      }
+    // Переводы дела: каждая стрелка отдельно
+    for (const row of this.rows.filter(near)) {
+      const link = links.get(`${row.from} ${row.to}`);
+      if (link) { link.rows.push(row); link.hot.push(row); } else put(row.from, row.to, [row], [row]);
     }
-    // Обычные: по одной линии между соседом и его счётом, даже если они платили друг другу
-    for (const node of this.nodes.values()) {
+    // Остальные: по одной линии между соседом и его счётом, даже если они платили друг другу
+    for (const node of nodes.values()) {
       if (!node.parent || links.has(`${node.id} ${node.parent}`) || links.has(`${node.parent} ${node.id}`)) continue;
       const [from, to] = node.side < 0 ? [node.id, node.parent] : [node.parent, node.id];
       if (node.more) { put(from, to, [], []); continue; }
       const there = this.accounts.get(from).out.filter(row => row.to === to), back = this.accounts.get(to).out.filter(row => row.to === from);
       put(from, to, [...there, ...back], [], back.length > 0);
     }
-    return { shape, nodes: [...this.nodes.values()], links: [...links.values()], route };
+    return { shape, nodes: [...nodes.values()], links: [...links.values()], route: (this.cases[0]?.rows ?? []).filter(near) };
   }
 }
 

@@ -1,9 +1,10 @@
-// Маленький сервер, чтобы открыть приложение на своём компьютере.
-// Запуск: npm start, потом http://localhost:8000
+// Маленький сервер для тех, кто правит код или хочет установить приложение себе.
+// Запуск: npm start. Окно приложения откроется само.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { openWindow } from './window.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const TYPES = {
@@ -33,5 +34,9 @@ server.on('error', error => {
   port++; // порт занят, пробуем следующий
   server.listen(port, '127.0.0.1');
 });
-server.on('listening', () => console.log(`Тазы ждёт здесь: http://localhost:${port}\nОстановить: Ctrl+C`));
+server.on('listening', () => {
+  const address = `http://localhost:${port}`;
+  console.log(`Тазы ждёт здесь: ${address}\nОстановить: Ctrl+C`);
+  if (process.argv.includes('--open')) openWindow(address);
+});
 server.listen(port, '127.0.0.1');

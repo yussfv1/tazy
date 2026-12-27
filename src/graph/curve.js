@@ -10,7 +10,7 @@ export function connect(a, b, center, nodes) {
     const middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     c0 = c1 = { x: middle.x + (middle.x - center.x) * 0.55, y: middle.y + (middle.y - center.y) * 0.55 };
   } else if (b.x > a.x + 1) {
-    const half = (b.x - a.x) * 0.45, sag = Math.abs(a.y - b.y) < 2 ? 26 : 0; // ровная стрелка немного провисает, над ней место для подписи
+    const half = (b.x - a.x) * 0.45, sag = nodes.some(node => blocks(node, a, b)) ? 104 : 0; // на прямой стоит чужой счёт: обходим его снизу
     c0 = { x: a.x + half, y: a.y + sag };
     c1 = { x: b.x - half, y: b.y + sag };
   } else {
@@ -20,8 +20,11 @@ export function connect(a, b, center, nodes) {
     c0 = { x: a.x + bow, y: low };
     c1 = { x: b.x + bow, y: low };
   }
-  return [edgePoint(a, c0, a.r + 3), c0, c1, edgePoint(b, c1, b.r + 9)];
+  return [edgePoint(a, c0, a.r + 1), c0, c1, edgePoint(b, c1, b.r + 5)];
 }
+
+const blocks = (node, a, b) => node !== a && node !== b && node.x > a.x + 1 && node.x < b.x - 1
+  && Math.abs(a.y - b.y) < 2 && Math.abs(node.y - a.y) < node.r + 8;
 
 /** Короткая линия к соседу. Если сосед внизу, начинаем её под подписью главного счёта, чтобы не перечеркнуть текст. */
 function straight(a, b, main) {
@@ -31,7 +34,7 @@ function straight(a, b, main) {
     const under = (node.r + 34 + gap) / dy;
     return { x: node.x + dx * under, y: node.y + dy * under };
   };
-  const from = end(a, b, 3), to = end(b, a, 9);
+  const from = end(a, b, 1), to = end(b, a, 5);
   return [from, mix(from, to, 0.33), mix(from, to, 0.67), to];
 }
 

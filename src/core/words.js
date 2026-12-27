@@ -50,6 +50,8 @@ export const after = ms => (ms < MINUTE / 2 ? 'меньше чем через м
 export const clock = time => { const d = new Date(time); return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`; };
 export const day = time => { const d = new Date(time); return `${d.getUTCDate()}${NBSP}${MONTHS[d.getUTCMonth()]}`; };
 export const dayAndClock = time => `${day(time)}, ${clock(time)}`;
+/** «24 ноя»: для узких списков */
+export const shortDay = time => { const d = new Date(time); return `${d.getUTCDate()}${NBSP}${MONTHS[d.getUTCMonth()].slice(0, 3)}`; };
 
 /** «1–30 ноября» или «28 октября – 3 ноября» */
 export function period(from, to) {

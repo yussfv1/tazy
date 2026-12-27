@@ -1,8 +1,5 @@
 // Значок кошелька. Стоит там, где у счёта оценка: у кошелька риска нет, он только продолжает след.
+import { icon } from './icons.js';
 import { el } from './dom.js';
 
-/** Рисунок с серединой в точке 0, 0: такой же стоит на графе. */
-export const PURSE = 'M-10-7.500H7A2.500 2.500 0 0 1 9.500-5V-3.500H3A3.500 3.500 0 0 0 3 3.500H9.500V5A2.500 2.500 0 0 1 7 7.500H-7.500A2.500 2.500 0 0 1-10 5ZM3-1.700H10.500V1.700H3A1.700 1.700 0 0 1 3-1.700Z';
-
-export const purse = (big = false) => el(`span.purse${big ? '.big' : ''}`, { title: 'Кошелёк' },
-  el('svg', { viewBox: '-13 -11 26 22', 'aria-hidden': 'true' }, el('path', { d: PURSE })));
+export const purse = (big = false) => el(`span.purse${big ? '.big' : ''}`, { title: 'Кошелёк' }, icon('wallet'));

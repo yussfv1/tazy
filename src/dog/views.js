@@ -48,7 +48,7 @@ export const VIEWS = {
   decided: ({ how, alarm }) => {
     const route = routeOf(alarm.trail, alarm.accounts), own = how === 'trust';
     return {
-      title: own ? 'Понял, это свои' : 'Отметил для проверки', text: [own ? 'На этот путь больше не лаю.' : 'Дело ждёт вас на вкладке «Риски».'],
+      title: own ? 'Понял, это свои' : 'Отметил для проверки', text: [own ? 'На этот путь больше не лаю.' : 'Дело ждёт вас в разделе «Дела».'],
       links: [{ id: 'undo', title: 'Вернуть' }], close: true,
       picture: { mood: 'calm', pose: 'lie', spot: 0.47, dogSpot: 0.73, gap: 0.17, size: 0.8,
         ...(route ? { route: { ...route, here: route.stops.length - 1, whole: true, tone: own ? 'calm' : 'hot' } } : {}) },

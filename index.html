@@ -2,27 +2,30 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Приложение может обращаться только к своим файлам. Таблица с переводами остаётся на компьютере. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-IZCbaXVKTyZ8t86riqajql/qC6kJTCaM31dsosSRefo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Тазы</title>
   <meta name="description" content="Находит подозрительные переводы, показывает путь денег и объясняет, почему">
-  <meta name="theme-color" content="#62c8da">
+  <meta name="theme-color" content="#f4f5f7">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icons/icon-apple-180.png">
-  <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles/base.css">
-  <link rel="stylesheet" href="styles/screens.css">
+  <link rel="stylesheet" href="styles/shell.css">
+  <link rel="stylesheet" href="styles/cases.css">
   <link rel="stylesheet" href="styles/graph.css">
-  <link rel="stylesheet" href="styles/check.css">
+  <link rel="stylesheet" href="styles/pages.css">
   <link rel="stylesheet" href="styles/window.css">
-  <link rel="stylesheet" href="styles/dog-screen.css">
+  <link rel="stylesheet" href="styles/tour.css">
+  <link rel="stylesheet" href="styles/report.css">
+  <!-- Только для исходников. На сайте и по двойному щелчку сразу открываем сборку: она запускается быстрее -->
+  <script>if (location.protocol !== 'http:') location.replace('tazy.html');</script>
   <script type="module" src="src/main.js"></script>
+  <!-- конец -->
 </head>
-<body>
-  <header id="header"></header>
+<body class="bare">
+  <aside id="rail"></aside>
   <main id="main" tabindex="-1">
-    <p class="no-start">Приложение не запустилось. Откройте его через сервер: команда <code>npm start</code>, потом адрес http://localhost:8000. Двойной клик по файлу не сработает.</p>
+    <p class="no-start">Приложение не запустилось: браузер слишком старый или в нём выключен JavaScript. Попробуйте свежий Edge или Chrome.</p>
   </main>
 </body>
 </html>

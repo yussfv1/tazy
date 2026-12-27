@@ -1,14 +1,14 @@
 // Сценка в окошке: след денег на снегу, кружки счетов и пёс.
 // Рисуем под настоящий размер окна, поэтому при растягивании ничего не сплющивается.
 import { el, fill } from '../ui/dom.js';
-import { barking, lying, resting, standing } from './drawing.js';
+import { dog as hound, gallop } from './drawing.js';
 import { cloud, landscape } from './land.js';
 import { drawCities, drawCrowd, drawFan, drawRoute, drawSheets } from './trail.js';
 
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 // Размеры рисунков: насколько пёс высок и докуда достаёт его нос
-const POSES = { stand: { height: 119, nose: 100, room: 1 }, lie: { height: 44, nose: 126, room: 0.6 }, rest: { height: 72, nose: 112, room: 0.7 } };
-const BARK_NOSE = 128;
+const POSES = { stand: { height: 119, nose: 68, room: 1 }, lie: { height: 54, nose: 60, room: 0.6 }, rest: { height: 90, nose: 70, room: 0.8 } };
+const BARK_NOSE = 92;
 
 /**
  * Где что стоит. Тропа спускается слева с холма, проходит мимо пса на переднем плане и справа уходит за холм:
@@ -26,7 +26,7 @@ function geometry({ W, top, bottom }, { spot = 0.68, gap = 0.202, tags = true, p
     return low - room * 0.3 * (u < 0 ? Math.min(1.2, -u / spot) ** 1.4 : Math.min(1.3, u / (1 - spot)) ** 1.3);
   };
   const k = at => 0.78 + 0.22 * clamp((at - horizon) / (low - horizon), 0, 1.1);
-  return { W, bottom, r, low, horizon, x0, dogX: W * dogSpot, y, k, scale, gap: W * gap, small, wide, tip: x0 + 74 * scale };
+  return { W, bottom, r, low, horizon, x0, dogX: W * dogSpot, y, k, scale, gap: W * gap, small, wide, tip: x0 + 56 * scale };
 }
 
 /** Насколько открыта пасть через ms после начала лая: три раза по два «гав», потом пёс молча ждёт. */
@@ -68,7 +68,7 @@ export function steppe() {
     else if (at < goal) { at = Math.min(goal, at + step / 1600); running = at < goal; }       // потом пёс бежит к новому счёту
     else moved = false;
     speed += (Number(running) - speed) * Math.min(1, step / 110);
-    phase += step * 0.015 * speed;
+    phase += step * 0.02 * speed;
     if (moved) { drawLand(); drawTrail(); }
     drawDog(now);
   }
@@ -100,23 +100,19 @@ export function steppe() {
   }
 
   function asleep(now, sleep) {
-    const letters = sleep ? '<g class="zzz"><text x="96" y="-27" font-size="12">z</text><text x="105" y="-40" font-size="16">z</text><text x="116" y="-57" font-size="21">z</text></g>' : '';
-    return `<ellipse class="shade" cx="16" cy="1" rx="74" ry="7"/>${lying(Math.sin(now / 1300))}${letters}`;
+    const letters = sleep ? '<g class="zzz"><text x="47" y="-42" font-size="11">z</text><text x="57" y="-54" font-size="14">z</text><text x="69" y="-69" font-size="18">z</text></g>' : '';
+    return `<ellipse class="shade" cy="0" rx="54" ry="5"/>${hound('sleep', { breath: Math.sin(now / 1300) })}${letters}`;
   }
 
-  /** Раз в несколько секунд пёс поводит ухом. */
-  function listening(now) {
-    const twitch = now % 5200;
-    return `<ellipse class="shade" cx="14" cy="1" rx="72" ry="7"/>${resting(Math.sin(now / 1300), twitch < 360 ? Math.sin(twitch / 360 * Math.PI) * 16 : 0)}`;
-  }
+  const listening = now => `<ellipse class="shade" cy="0" rx="66" ry="5"/>${hound('rest', { breath: Math.sin(now / 1300) })}`;
 
   function onFeet(now, still) {
-    const shade = `<ellipse class="shade" cx="2" cy="0" rx="${(44 - speed * 10).toFixed(1)}" ry="5"/>`;
+    const shade = `<ellipse class="shade" cy="0" rx="${(50 - speed * 10).toFixed(1)}" ry="4.500"/>`;
     const arrived = bark.id && speed < 0.1 && at >= (picture.route?.here ?? 0);
     if (arrived && !still) bark.from ??= now;
     const open = still && arrived ? 1 : bark.from === null ? 0 : barkAt(now - bark.from);
-    if (open > 0.05) return `${shade}${barking(open, 8)}<path class="bark" style="opacity:${open.toFixed(2)}" d="M103-128L112-135M108-116H120M106-104L115-98"/>`;
-    return `${shade}${standing(phase, speed, Math.sin(now / 700) * 3 + 5, 14)}`;
+    if (open > 0.3) return `${shade}${hound('bark', { tail: 8 })}<path class="bark" style="opacity:${open.toFixed(2)}" d="M72-122L81-128M76-109H88M73-97L82-91"/>`;
+    return `${shade}${speed > 0.15 ? gallop(phase) : hound('stand', { tail: Math.sin(now / 700) * 3 + 4 })}`;
   }
 
   return { svg, paint, tick };

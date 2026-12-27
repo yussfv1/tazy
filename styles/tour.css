@@ -1,0 +1,54 @@
+/* Вступление: ролик на весь экран */
+.film { position: fixed; inset: 0; z-index: 100; display: grid; grid-template: auto auto minmax(0, 1fr) auto auto / minmax(0, 1fr); padding: 14px clamp(16px, 3vw, 40px) max(18px, env(safe-area-inset-bottom)); background: var(--bg); outline: none; animation: appear .3s; }
+@keyframes appear { from { opacity: 0; } }
+.film-bars { display: flex; gap: 6px; }
+.film-bars span { flex: 1; height: 3px; overflow: hidden; border-radius: 2px; background: var(--line); }
+.film-bars i { display: block; height: 100%; background: var(--ink); transform: scaleX(0); transform-origin: left; }
+.film header { display: flex; align-items: center; justify-content: space-between; padding-top: 10px; }
+.film .brand { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; }
+.film-stage { min-height: 0; cursor: pointer; }
+.film canvas { display: block; width: 100%; height: 100%; }
+.film-words { min-height: 118px; padding-top: 10px; text-align: center; }
+.film-words h2 { font-size: clamp(24px, 3.1vw, 42px); letter-spacing: -.025em; }
+.film-words p { max-width: 60ch; margin: 10px auto 0; color: #3b4350; font-size: clamp(16px, 1.35vw, 19px); text-wrap: balance; }
+.film footer { display: flex; justify-content: center; gap: 10px; min-height: 64px; padding-top: 14px; }
+.film footer button:not(.icon) { min-width: 230px; min-height: 50px; border-radius: 10px; font-size: 16px; }
+.film footer button.icon { width: 44px; min-height: 44px; border-radius: 50%; }
+.film:not(.last) footer { align-items: flex-start; }
+
+/* Обучение на настоящем экране: всё затемнено, кроме одного места */
+.tour { position: fixed; inset: 0; z-index: 90; pointer-events: none; }
+.tour .hole { position: absolute; border-radius: 12px; outline: 3px solid #fff; box-shadow: 0 0 0 200vmax rgb(15 18 24 / .56); }
+.tour.whole .hole { outline: 0; }
+.tour .ring { position: absolute; border-radius: 12px; outline: 3px solid var(--focus); animation: call 1.5s infinite; }
+@keyframes call { 0% { box-shadow: 0 0 0 0 rgb(47 91 211 / .5); } 70%, 100% { box-shadow: 0 0 0 16px rgb(47 91 211 / 0); } }
+.tour.moving :is(.hole, .ring, .coach) { transition: left .3s cubic-bezier(.2, .8, .2, 1), top .3s cubic-bezier(.2, .8, .2, 1), width .3s cubic-bezier(.2, .8, .2, 1), height .3s cubic-bezier(.2, .8, .2, 1); }
+.coach { position: absolute; width: min(384px, calc(100vw - 24px)); padding: 16px 18px 16px 20px; border-radius: 16px; background: var(--bg); box-shadow: 0 20px 50px rgb(15 18 24 / .35); outline: none; pointer-events: auto; animation: appear .25s; }
+.coach.away { visibility: hidden; }
+.coach .dog-art { position: absolute; right: 22px; bottom: calc(100% - 4px); height: 72px; }
+.coach .dog-art.stand { height: 68px; }
+.coach[data-look=left] .dog-art { transform: scaleX(-1); }
+.coach header { display: flex; justify-content: space-between; color: var(--mute); font-size: 13px; }
+.coach header button { color: var(--mute); }
+.coach h2 { margin-top: 6px; font-size: 22px; }
+.coach p { margin-top: 6px; font-size: 16px; line-height: 1.42; }
+.coach .task { display: flex; align-items: center; gap: 9px; margin-top: 12px; font-weight: 700; }
+.coach .task svg { width: 22px; height: 22px; }
+.coach footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.coach footer button { min-height: 40px; padding-inline: 16px; }
+.tour.whole .coach { width: min(430px, calc(100vw - 24px)); }
+.also { display: grid; gap: 9px; margin-top: 12px; }
+.also li { display: grid; grid-template-columns: 20px 92px minmax(0, 1fr); align-items: center; gap: 10px; }
+.also span { color: var(--mute); }
+.risk-line { position: relative; display: flex; gap: 3px; margin-top: 16px; font-size: 13px; }
+.risk-line i { display: block; height: 7px; margin-bottom: 5px; border-radius: 3px; background: currentColor; }
+.risk-line b { position: absolute; top: -5px; width: 5px; height: 17px; margin-left: -2px; border-radius: 3px; background: var(--ink); outline: 2px solid #fff; }
+
+@media (max-width: 759px) {
+  .film-words { min-height: 150px; }
+  .film footer { flex-direction: row; }
+  .film.last footer { flex-direction: column; align-items: stretch; }
+  .coach h2 { font-size: 20px; }
+  .coach p { font-size: 15px; }
+}
+@media (max-height: 620px) { .film-words { min-height: 92px; } }

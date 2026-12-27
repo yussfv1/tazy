@@ -13,7 +13,7 @@ const sorted = lines.sort((a, b) => timeOf(a).localeCompare(timeOf(b)));
 const past = sorted.filter(line => timeOf(line) < START), future = sorted.filter(line => timeOf(line) >= START && timeOf(line) <= END);
 
 writeFileSync(TO, `${[header, ...past].join('\n')}\n`);
-console.log(`Файл готов: ${TO}\nСейчас в нём ${past.length} строк, дальше они будут приходить сами.\n\n1. Откройте этот файл в приложении.\n2. На вкладке «Пёс» включите «Новые строки в этом файле».\n3. Нажмите Enter, и лента пойдёт. Остановить: Ctrl+C\n`);
+console.log(`Файл готов: ${TO}\nСейчас в нём ${past.length} строк, дальше они будут приходить сами.\n\n1. Откройте этот файл в приложении.\n2. В разделе «Дежурство» включите «Новые строки в файле».\n3. Нажмите Enter, и лента пойдёт. Остановить: Ctrl+C\n`);
 
 process.stdin.once('data', () => {
   const began = Date.now();

@@ -6,7 +6,8 @@
   "type": "module",
   "engines": { "node": ">=20" },
   "scripts": {
-    "start": "node tools/serve.mjs",
+    "start": "node tools/serve.mjs --open",
+    "build": "node tools/build.mjs",
     "test": "node --test",
     "results": "node tools/results.mjs",
     "pdf": "node tools/pdf.mjs",
@@ -14,8 +15,7 @@
     "limits": "node tools/limits.mjs",
     "duty": "node tools/duty.mjs",
     "live": "node tools/live.mjs",
-    "coins": "node tools/coins.mjs",
-    "offline": "node tools/offline.mjs"
+    "coins": "node tools/coins.mjs"
   },
   "dependencies": {}
 }

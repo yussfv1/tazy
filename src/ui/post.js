@@ -1,5 +1,7 @@
 // Пост: пёс на дежурстве. Здесь встречаются файл, глаза, показ, голос и окошко, а сами они друг о друге не знают.
-import { app, applyRows, find, forgetFile, go, isMarked, onOpen, openFile, openHandle, redraw, setMark, updateRows } from './app.js';
+import { applyRows, forgetFile, go, onOpen, open, openFile, openHandle, redraw, updateRows } from './app.js';
+import { app, find } from './state.js';
+import { isMarked, setMark } from './marks.js';
 import { clock } from '../core/words.js';
 import { standAbove } from '../dog/above.js';
 import { Alarms } from '../dog/alarms.js';
@@ -19,7 +21,7 @@ const PAUSE = 7000;       // сколько решение остаётся на
 export const post = { ...DEFAULTS, ...saved(), watching: false, looking: null, above: false, showing: false, trouble: '' };
 
 let changed = () => {};
-/** Зовём, когда у пса что-то поменялось: экран «Пёс» и вкладки обновят подписи. */
+/** Зовём, когда у пса что-то поменялось: экран «Дежурство» и меню обновят подписи. */
 export const onPost = callback => { changed = callback; };
 
 const real = { alarms: new Alarms(), duty: null };
@@ -96,10 +98,10 @@ function press(id, view) {
 
 function showPath(view) {
   applyRows();
-  const about = target(view), focus = about.type === 'row' ? (find(about).cases.length ? { type: 'case', id: find(about).cases[0].number } : { type: 'account', id: find(about).from }) : about;
+  const { type, id } = target(view);
   if (view.kind === 'alarm') { view.alarm.seen = true; dog.home(); }
   window.focus();
-  go('graph', { focus, selected: about });
+  open(type, id);
 }
 
 /** Тревогу закрывает только решение: «Это свои» или «Отметить для проверки». */

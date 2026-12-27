@@ -66,7 +66,7 @@ export function dogWindow({ data, home, on = {}, still = false }) {
 
   /** Слова пса: заголовок с оценкой, фраза и маленькие ссылки в конце. */
   function speech({ title, score, level, text, links = [], short }) {
-    const badge = score !== undefined && el(`span.badge.${levelOf(score).id}`, { title: 'Оценка риска' }, String(score));
+    const badge = score !== undefined && el(`span.score.${levelOf(score).id}`, { title: 'Оценка риска' }, String(score));
     const link = ({ id, title: name }, style = '') => [' ', el('button.link', { type: 'button', class: style, onclick: () => on.press(id, view) }, name)];
     return [
       title && el('h2', null, badge, el('span', null, words(title))),
@@ -85,7 +85,7 @@ export function dogWindow({ data, home, on = {}, still = false }) {
   const seenList = accounts => el('ul', { tabindex: accounts.length > 3 ? 0 : null }, accounts.map(({ id, risk, role }, i) => el('li', null,
     el('button', { type: 'button', title: role, 'aria-label': `${id}, ${role}, риск ${risk.score}`, onclick: () => show({ kind: 'account', id }) },
       el('i.bar', { style: `width:${[26, 40, 18][i % 3]}px` }), el('span', null, words(id)), el('i.bar', { style: `flex:${[3, 1.6, 4][i % 3]}` }), el('i.bar', { style: 'flex:1' }),
-      el(`span.badge.${risk.level.id}`, null, String(risk.score))))));
+      el(`span.score.${risk.level.id}`, null, String(risk.score))))));
 
   /** Суммы и номера кладём отдельно: их может закрыть снег. */
   const words = text => splitSecrets(text).map(part => (part.secret ? el('span.secret', { tabindex: data.hide ? 0 : null }, part.text) : part.text));

@@ -9,9 +9,11 @@ export async function standAbove(put, onClose) {
   const opened = await window.documentPictureInPicture.requestWindow(SIZE), page = opened.document;
   page.documentElement.lang = 'ru';
   page.title = 'Тазы';
-  await Promise.all(STYLES.map(href => new Promise(done => {
+  await Promise.all(STYLES.map(path => new Promise(done => {
+    const inside = document.querySelector(`style[data-file="${path}"]`); // в сборке одним файлом стили лежат прямо на странице
+    if (inside) return done(page.head.append(page.importNode(inside, true)));
     const link = page.createElement('link');
-    Object.assign(link, { rel: 'stylesheet', href: new URL(href, document.baseURI).href, onload: done, onerror: done });
+    Object.assign(link, { rel: 'stylesheet', href: new URL(path, document.baseURI).href, onload: done, onerror: done });
     page.head.append(link);
   })));
   const host = page.createElement('div');

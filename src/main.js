@@ -1,80 +1,78 @@
-// Начало приложения: шапка, переключение экранов, перетаскивание файла.
-import { app, go, onChange, openFile, openFromAddress, openHandle } from './ui/app.js';
-import { onPost, waitingAlarms } from './ui/post.js';
-import { dataScreen } from './ui/data-screen.js';
-import { risksScreen } from './ui/risks-screen.js';
-import { graphScreen } from './ui/graph-screen.js';
+// Начало приложения: панель слева, переключение экранов, перетаскивание файла.
+import { onChange, openFile, openFromAddress, openHandle, redraw } from './ui/app.js';
+import { app } from './ui/state.js';
+import { onPost } from './ui/post.js';
+import { listPane, markedWords } from './ui/list-pane.js';
+import { detail } from './ui/detail.js';
+import { rowsScreen } from './ui/rows-screen.js';
 import { checkScreen } from './ui/check-screen.js';
 import { dogScreen, refreshDogScreen } from './ui/dog-screen.js';
 import { rulesScreen } from './ui/rules-screen.js';
-import { installButton, prepareInstall } from './ui/install.js';
-import { el, fill, keepFocus } from './ui/dom.js';
-import { face } from './dog/face.js';
+import { errorBox, reading, welcome } from './ui/welcome.js';
+import { install, prepareInstall } from './ui/install.js';
+import { drawRail } from './ui/shell.js';
+import { titleOf } from './ui/titles.js';
+import { icon } from './ui/icons.js';
+import { el, fill, keepFocus, shown } from './ui/dom.js';
+import { openReport } from './report/open.js';
+import { firstTime, startTour } from './tour/tour.js';
 
-const SCREENS = {
-  data: { title: 'Данные', draw: dataScreen },
-  risks: { title: 'Риски', draw: risksScreen, needsFile: true },
-  graph: { title: 'Граф', draw: graphScreen, needsFile: true },
-  dog: { title: 'Пёс', draw: dogScreen },
-  check: { title: 'Проверка', draw: checkScreen },
-  rules: { title: 'Как считает', draw: rulesScreen },
+const SCREENS = { cases: work, accounts: work, rows: rowsScreen, dog: dogScreen, check: checkScreen, rules: rulesScreen };
+const rail = document.getElementById('rail'), main = document.getElementById('main'), doors = () => ({ onTour: startTour, install: install() });
+
+/** Дела и счета: слева список, справа то, что в нём выбрано. */
+function work() {
+  const marked = markedWords();
+  return el('div.work', { class: app.inside ? 'inside' : '' }, listPane(), detail(), marked && el('div.marked-bar', { 'data-tour': 'report' },
+    el('span', null, 'Отмечено: ', el('b', null, marked)), el('button.main', { type: 'button', onclick: openReport }, icon('report'), 'Отчёт')));
+}
+
+const screen = () => {
+  if (app.busy) return reading();
+  if (!app.result && ['cases', 'accounts', 'rows'].includes(app.tab)) return welcome(doors());
+  return [app.error && el('div.notice', null, errorBox(), el('button.icon.quiet', { type: 'button', 'aria-label': 'Закрыть', onclick: () => { app.error = null; redraw(); } }, icon('close'))), SCREENS[app.tab]()];
 };
 
-const header = document.getElementById('header'), main = document.getElementById('main');
-
-const tabs = el('nav', { 'aria-label': 'Экраны' }), corner = el('div.corner');
-fill(header, el('a.brand', { href: '#data', onclick: open('data') }, face(), 'Тазы'), tabs, corner);
-
-function open(tab) {
-  return event => { event.preventDefault(); go(tab); };
-}
-
-function drawTabs() {
-  fill(tabs, Object.entries(SCREENS).map(([id, { title, needsFile }]) => {
-    if (needsFile && !app.result) return el('span', { title: 'Сначала откройте файл' }, title);
-    const alarms = id === 'dog' && waitingAlarms();
-    return el('a', { href: `#${id}`, 'aria-current': app.tab === id ? 'page' : null, onclick: open(id) }, title, alarms > 0 && el('span.alarms', { title: 'Тревоги ждут решения' }, String(alarms)));
-  }));
-}
-
-let shown = {}; // какой экран и какая карточка были до этого
+let before = {}; // что было на экране до этого
 onChange(() => {
-  const { title, draw } = SCREENS[app.tab], active = document.activeElement;
-  const sameTab = shown.tab === app.tab, sameCard = sameTab && shown.card === JSON.stringify(app.selected);
-  const scroll = sameCard && main.querySelector('.card-side')?.scrollTop;
-  document.title = app.tab === 'data' ? 'Тазы' : `${title}, Тазы`;
-  document.body.classList.toggle('busy', app.busy);
-  drawTabs();
-  tabs.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
-  const place = !sameTab ? null : active?.closest?.('.list') ? '.list [aria-current]' : !sameCard && active?.closest?.('.card') ? '.card' : null;
-  const show = () => fill(main, app.busy ? el('p.busy-text', { role: 'status' }, 'Пёс читает файл…') : draw());
-  if (sameTab && !place) keepFocus(main, show); else show();
-  if (place) main.querySelector(place)?.focus({ preventScroll: true });
-  if (!sameTab) window.scrollTo(0, 0);
-  if (scroll) main.querySelector('.card-side').scrollTop = scroll;
-  shown = { tab: app.tab, card: JSON.stringify(app.selected) };
+  const { tab, inside } = app, focus = JSON.stringify(app.focus), sameTab = before.tab === tab, same = sameTab && before.focus === focus, opened = inside && !before.inside;
+  const scroll = same && main.querySelector('.detail, .page')?.scrollTop;
+  document.title = app.result ? `${titleOf(tab)}, Тазы` : 'Тазы';
+  document.body.classList.toggle('bare', !app.result && ['cases', 'accounts', 'rows'].includes(tab));
+  drawRail(rail, doors());
+  const show = () => { fill(main, screen()); shown(); };
+  if (sameTab) keepFocus(main, show); else show();
+  const page = main.querySelector('.detail, .page');
+  if (scroll && page) page.scrollTop = scroll;
+  if (opened && matchMedia('(max-width: 759px)').matches) page?.focus({ preventScroll: true });
+  before = { tab, focus, inside };
 });
 
 onPost(() => {
-  drawTabs();
+  drawRail(rail, doors());
   if (app.tab === 'dog') refreshDogScreen();
 });
 
 window.addEventListener('popstate', event => openFromAddress(event.state));
 
-// Отметки живут только в этой вкладке. Если они не попали в отчёт, перед закрытием браузер переспросит
-window.addEventListener('beforeunload', event => { if (app.marked.size && !app.saved) event.preventDefault(); });
+// Отметки живут только в этой вкладке. Если они не попали в отчёт, перед закрытием браузер переспросит. С нашим примером терять нечего
+window.addEventListener('beforeunload', event => { if (app.marked.size && !app.saved && !app.example) event.preventDefault(); });
 
 // Файл можно бросить на любой экран
+let inside = 0;
+const hover = step => { inside = Math.max(0, inside + step); document.body.classList.toggle('dropping', inside > 0); };
+document.addEventListener('dragenter', event => { if (event.dataTransfer.types.includes('Files')) hover(1); });
+document.addEventListener('dragleave', event => { if (event.dataTransfer.types.includes('Files')) hover(-1); });
 document.addEventListener('dragover', event => event.preventDefault());
 document.addEventListener('drop', async event => {
   event.preventDefault();
+  hover(-Infinity);
   const [file] = event.dataTransfer.files, item = [...event.dataTransfer.items].find(({ kind }) => kind === 'file');
   if (!file) return;
   const handle = await item?.getAsFileSystemHandle?.().catch(() => null);
   if (handle?.kind === 'file') openHandle(handle); else openFile(file);
 });
 
-prepareInstall(() => fill(corner, installButton()));
-
-openFromAddress(history.state?.selected ? null : history.state);
+prepareInstall(redraw);
+openFromAddress(history.state);
+if (firstTime()) startTour();

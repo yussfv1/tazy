@@ -48,6 +48,19 @@ export function choice(label, options, current, onPick) {
       option.title, option.count === undefined ? null : el('span.count', null, String(option.count)))));
 }
 
+/** Рисунок из готовой разметки: пёс, знак приложения. Чужих данных в такой разметке не бывает. */
+export function drawing(markup, viewBox, style = 'svg.dog-art', props = {}) {
+  const svg = el(style, { viewBox, 'aria-hidden': 'true', ...props });
+  svg.innerHTML = markup;
+  return svg;
+}
+
+const waiting = [];
+/** Выполнить, когда экран уже стоит на странице и у него есть размеры. */
+export const whenShown = callback => { waiting.push(callback); };
+/** Экран поставили на страницу: выполняем всё, что его ждало. */
+export const shown = () => { for (const callback of waiting.splice(0)) callback(); };
+
 /** Скачать текст или готовую картинку как файл. Всё происходит в браузере, на сервер ничего не уходит. */
 export function download(name, content) {
   const file = content instanceof Blob ? content : new Blob([content], { type: 'text/csv;charset=utf-8' });

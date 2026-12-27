@@ -1,26 +1,26 @@
 /* Отчёт. На экране это лист бумаги с двумя кнопками, при печати остаётся только лист. */
-.reporting > :is(#header, #main) { display: none; }
-.report { min-height: 100vh; padding: 0 16px 56px; background: var(--panel); outline: none; }
-.report-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; max-width: 210mm; margin: 0 auto; padding: 14px 0; background: var(--panel); }
-.report-bar p { color: var(--mute); font-size: 15px; }
+.reporting > :is(#rail, #main) { display: none; }
+.report { grid-area: 1 / 1 / -1 / -1; overflow: auto; padding: 0 16px 56px; background: var(--hover); outline: none; }
+.report-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; max-width: 210mm; margin: 0 auto; padding: 14px 0; background: var(--hover); }
+.report-bar p { color: var(--mute); font-size: 14px; }
 
-.sheet { max-width: 210mm; margin: 0 auto; padding: 14mm; background: #fff; box-shadow: 0 1px 4px rgb(14 34 41 / .18); font-size: 10pt; line-height: 1.35; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.sheet { max-width: 210mm; margin: 0 auto; padding: 14mm; background: #fff; box-shadow: 0 1px 4px rgb(21 24 30 / .18); font-size: 10pt; line-height: 1.35; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 .sheet h1 { font-size: 25pt; }
 .sheet h2 { font-size: 14pt; }
 .sheet h3 { font-size: 11pt; }
-.sheet h3 span { color: var(--mute); font: 400 9pt var(--text); font-stretch: normal; }
+.sheet h3 span { color: var(--mute); font: 400 9pt var(--text); }
 .sheet > * + * { margin-top: 6mm; }
-.sheet .badge { width: 8mm; height: 4.4mm; border-radius: 1mm; font-size: 9.5pt; }
-.sheet .badge.big { width: 13mm; height: 10mm; border-radius: 1.6mm; font-size: 18pt; }
+.sheet .score { font-size: 10pt; }
+.sheet .score.big { min-width: 13mm; font-size: 30pt; line-height: 1; }
 .sheet .purse.big { width: 13mm; height: 10mm; border-radius: 1.6mm; }
 .sheet .purse.big svg { width: 8mm; }
 
 .report-head > * + * { margin-top: 3mm; }
-.report-brand { display: flex; align-items: center; gap: 2mm; font-family: var(--title); font-size: 14pt; font-weight: 700; font-stretch: 80%; }
+.report-brand { display: flex; align-items: center; gap: 2mm; font-size: 14pt; font-weight: 700; }
 .report-brand svg { width: 10mm; height: 9.7mm; }
 .report-head dl { display: flex; flex-wrap: wrap; gap: 3mm 9mm; margin-block: 5mm; }
 .report-head dl div { display: flex; flex-direction: column-reverse; }
-.report-head dd { font-family: var(--title); font-size: 17pt; font-weight: 700; font-stretch: 80%; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.report-head dd { font-size: 16pt; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .report-head dt { color: var(--mute); font-size: 9pt; }
 
 .report-case { padding-top: 5mm; border-top: 1px solid var(--line); }
@@ -29,7 +29,7 @@
 .report-case header p, .report-note { color: var(--mute); }
 .report-case ul { padding-left: 5mm; list-style: disc; }
 .report-note { font-size: 9pt; }
-.report-advice { padding: 1.8mm 3mm; border-radius: 2mm; background: var(--panel); }
+.report-advice { padding: 1.8mm 3mm; border-radius: 2mm; background: var(--rail); }
 
 .report-score { display: flex; align-items: center; gap: 4mm; font-size: 12pt; }
 .report-score strong { font-weight: 600; }
@@ -51,20 +51,20 @@
 .sheet .right { padding-right: 5mm; text-align: right; }
 .sheet .report-why td { padding-top: 0; color: var(--mute); white-space: normal; }
 .report-why .report-advice { margin-top: 1.5mm; color: var(--ink); }
-.report-ending { margin-top: 2mm; font-size: 11pt; font-weight: 600; }
 
 /* Строки, причины и короткие дела не разрезаем между страницами. Шапка таблицы повторяется сама. */
-.sheet :is(tbody, tr, li, p, dl, footer), .whole, .report-picture { break-inside: avoid; }
+.sheet :is(tbody, tr, li, p, dl), .whole, .report-picture { break-inside: avoid; }
 .sheet :is(h2, h3, header) { break-after: avoid; }
 
 @page {
   size: A4;
   margin: 14mm 14mm 17mm;
-  @bottom-left { content: "Тазы. Решение принимает человек"; color: #4b6068; font: 8.5pt "Segoe UI", system-ui, sans-serif; }
-  @bottom-right { content: counter(page) " из " counter(pages); color: #4b6068; font: 8.5pt "Segoe UI", system-ui, sans-serif; }
+  @bottom-left { content: "Тазы. Решение принимает человек"; color: #5a6270; font: 8.5pt "Segoe UI", system-ui, sans-serif; }
+  @bottom-right { content: counter(page) " из " counter(pages); color: #5a6270; font: 8.5pt "Segoe UI", system-ui, sans-serif; }
 }
 @media print {
-  .report { min-height: 0; padding: 0; background: none; }
+  html, body.reporting { display: block; height: auto; overflow: visible; }
+  .report { overflow: visible; padding: 0; background: none; }
   .report-bar { display: none; }
   .sheet { max-width: none; padding: 0; box-shadow: none; }
   :is(.report-table, .report-picture) { overflow: visible; }

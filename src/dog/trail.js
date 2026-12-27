@@ -3,14 +3,13 @@
 import { levelOf } from '../core/score.js';
 import { clock, money, number } from '../core/words.js';
 import { curveLength, pointAt } from '../graph/curve.js';
+import { PAW } from '../graph/paw.js';
 import { el } from '../ui/dom.js';
 
 const n = value => value.toFixed(1);
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
-// Лисья лапа, та же, что на графе
-const PRINT = 'M-3.300 0a2.500 2.300 0 1 0 5 0a2.500 2.300 0 1 0-5 0M1.500-3.200a1.150 1.050 0 1 0 2.300 0a1.150 1.050 0 1 0-2.300 0M3-.9a1.150 1.050 0 1 0 2.300 0a1.150 1.050 0 1 0-2.300 0M3 1.100a1.150 1.050 0 1 0 2.300 0a1.150 1.050 0 1 0-2.300 0M1.500 3.200a1.150 1.050 0 1 0 2.300 0a1.150 1.050 0 1 0-2.300 0';
 
-/** Путь денег: кружки, лисий след между ними и пустое место впереди. at: у какого счёта пёс, reach: докуда дошли деньги. */
+/** Путь денег: кружки, следы между ними и пустое место впереди. at: у какого счёта пёс, reach: докуда дошли деньги. */
 export function drawRoute(route, place, at, reach) {
   const ground = [], marks = [], last = route.stops.length - 1;
   const spot = i => { const x = place.x0 + (i - at) * place.gap, y = place.y(x), k = place.k(y); return { x, y, k, r: place.r * k }; };
@@ -19,10 +18,11 @@ export function drawRoute(route, place, at, reach) {
   for (let i = 0; i < last; i++) {
     const a = spot(i), b = spot(i + 1), part = clamp(reach - i, 0, 1);
     if (!part || !(seen(a) || seen(b))) continue;
-    const curve = between(a, b), k = (a.k + b.k) / 2;
-    ground.push(band(curve, k, part, route.tone), ...prints(curve, k, part, route.tone));
+    const curve = between(a, b), k = (a.k + b.k) / 2, sums = place.wide || route.sums;
+    const tag = !place.small && route.tone !== 'calm' && (a.x + b.x) / 2 > 24 && tagPoint(a, b, sums, i + 1 === route.here);
+    ground.push(band(curve, k, part, route.tone), ...prints(curve, k, part, route.tone, tag));
     if (part < 1) marks.push(coin(pointAt(curve, part)));
-    else if (!place.small && route.tone !== 'calm' && (a.x + b.x) / 2 > 24) marks.push(...linkTag(route.links[i], a, b, place.wide || route.sums, i + 1 === route.here));
+    else if (tag) marks.push(...linkTag(route.links[i], tag, sums));
   }
   for (let i = 0; i <= last; i++) {
     const point = spot(i), inside = point.x > 25 && point.x < place.W - 25, grown = clamp((reach - i + 0.06) / 0.06, 0, 1);
@@ -102,11 +102,13 @@ function straight(a, b) {
 const line = ([p0, c0, c1, p1]) => `M${n(p0.x)} ${n(p0.y)}C${n(c0.x)} ${n(c0.y)} ${n(c1.x)} ${n(c1.y)} ${n(p1.x)} ${n(p1.y)}`;
 const band = (curve, k, part, tone) => el(`path.band.${tone}`, { d: line(curve), 'stroke-width': n(15 * k), pathLength: 1, 'stroke-dasharray': part < 1 ? `${part.toFixed(3)} 2` : null });
 
-function prints(curve, k, part, tone) {
+/** tag: где стоит время перевода. Под ним отпечатков не рисуем, иначе цифры не прочитать. */
+function prints(curve, k, part, tone, tag) {
   const count = Math.max(2, Math.round(curveLength(curve) / (13 * k))), list = [];
   for (let i = 0; i < count && (i + 0.5) / count <= part; i++) {
     const { x, y, angle } = pointAt(curve, (i + 0.5) / count);
-    list.push(el(`path.paw.${tone}`, { d: PRINT, style: tone === 'next' ? `--i:${i};--fade:${(1 - i / count).toFixed(2)}` : null, transform: `translate(${n(x)} ${n(y)}) rotate(${angle.toFixed(0)}) scale(${(1.12 * k).toFixed(2)}) translate(0 ${i % 2 ? 3.8 : -3.8})` }));
+    if (tag && Math.abs(x - tag.x) < 21 && Math.abs(y - tag.y + 4) < 11) continue;
+    list.push(el(`path.paw.${tone}`, { d: PAW, style: tone === 'next' ? `--i:${i};--fade:${(1 - i / count).toFixed(2)}` : null, transform: `translate(${n(x)} ${n(y)}) rotate(${angle.toFixed(0)}) scale(${(1.12 * k).toFixed(2)}) translate(0 ${i % 2 ? 3.8 : -3.8})` }));
   }
   return list;
 }
@@ -123,9 +125,11 @@ function stop({ id, score, name }, { x, y, r }, { here, grown, tag, tone }) {
     tag && (name ? el('text.id', { y: n(r + 14 + (here ? 3 : 0)) }, name) : secret(id, 0, r + 14 + (here ? 3 : 0), 'id')));
 }
 
-/** Время, а если есть место, то и сумма. Ставим над следом. dogNear: у дальнего кружка стоит пёс, отодвигаем подпись от его хвоста. */
-function linkTag({ amount, time }, a, b, sums, dogNear) {
-  const x = (a.x + b.x) / 2 + (sums && b.y > a.y ? (dogNear ? -9 : 5) : 0), y = (a.y + b.y) / 2 - 3;
+/** Подпись перевода стоит над следом. dogNear: у дальнего кружка стоит пёс, отодвигаем её от его хвоста. */
+const tagPoint = (a, b, sums, dogNear) => ({ x: (a.x + b.x) / 2 + (sums && b.y > a.y ? (dogNear ? -9 : 5) : 0), y: (a.y + b.y) / 2 - 3 });
+
+/** Время, а если есть место, то и сумма. */
+function linkTag({ amount, time }, { x, y }, sums) {
   const when = el('text.when', { x: n(x), y: n(y) }, clock(time));
   return sums ? [secret(money(amount), x, y - 16, 'sum'), when] : [when];
 }

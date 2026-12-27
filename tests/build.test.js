@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { Script } from 'node:vm';
+import { runInNewContext, Script } from 'node:vm';
 import { build, print } from '../tools/build.mjs';
 import { commandFor } from '../tools/window.mjs';
 
@@ -44,6 +44,20 @@ test('установленное приложение открывает сбо�
   const manifest = JSON.parse(read('manifest.webmanifest'));
   for (const path of [manifest.start_url, manifest.file_handlers[0].action]) assert.equal(path, './tazy.html');
   for (const { src } of manifest.icons) assert.ok(!src.startsWith('/') && existsSync(new URL(`../${src}`, import.meta.url)), src);
+});
+
+test('главный адрес сайта и без интернета ведёт на сборку, а у npm start показывает исходники', () => {
+  const answerTo = (page, asked) => {
+    const heard = {}, self = { location: new URL('sw.js', page), addEventListener: (name, what) => { heard[name] = what; } };
+    runInNewContext(read('sw.js'), { self, URL, Response, caches: null, fetch: null });
+    let answer = null;
+    heard.fetch({ request: { method: 'GET', url: new URL(asked, page).href }, respondWith: given => { answer = given; } });
+    return answer?.headers?.get('location') ?? null;
+  };
+  const site = 'https://example.com/tazy/';
+  for (const asked of ['./', './?from=link', 'index.html']) assert.equal(answerTo(site, asked), `${site}tazy.html`);
+  for (const asked of ['docs/tazy.pdf', 'results.csv']) assert.equal(answerTo(site, asked), null);
+  assert.equal(answerTo('http://127.0.0.1:8000/', './'), null);
 });
 
 test('npm start открывает отдельное окно, а если Chrome и Edge нет, обычную вкладку', () => {

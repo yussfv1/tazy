@@ -54,7 +54,7 @@ export function lesson({ own }) {
     },
     {
       title: 'Три ответа',
-      text: 'Почему такая оценка, что было с деньгами и что сделать. Без терминов, для любого человека.',
+      text: 'Почему такая оценка, что было с деньгами и что сделать. Нажмите на номер операции, и она откроется.',
       target: '[data-tour=strip]',
       before: () => { if (app.selected?.id !== middle) select({ type: 'account', id: middle }); },
     },

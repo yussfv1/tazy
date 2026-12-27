@@ -6,7 +6,7 @@ import { parseAmount, parseTime, readTransactions } from '../src/core/csv.js';
 import { buildLedger } from '../src/core/ledger.js';
 import { findWallets } from '../src/crypto/match.js';
 import { readAnswers } from '../src/fox/answers.js';
-import { caseGraph } from '../src/graph/picture.js';
+import { arrow, caseGraph } from '../src/graph/picture.js';
 import { buildAccountReport } from '../src/report/account.js';
 import { pay, study } from './help.js';
 
@@ -154,6 +154,9 @@ test('граф: счета «A B» и «A» не склеиваются в од�
   const result = study([pay(at(0), 'A B', 'C', 30_000), pay(at(1), 'C', 'A', 30_000), pay(at(2), 'A', 'B C', 30_000)]);
   assert.deepEqual(caseGraph(result, result.cases[0]).links.map(({ from, to }) => [from, to]),
     [['A B', 'C'], ['C', 'A'], ['A', 'B C']]);
+  const { links, route } = caseGraph(result, result.cases[0]), known = new Set(links.map(link => link.key));
+  assert.equal(route.length, 3);
+  assert.ok(route.every(row => known.has(arrow(row.from, row.to))), 'пёс найдёт каждую стрелку, по которой бежать');
 });
 
 test('перевод самому себе это одна операция, а не две', () => {

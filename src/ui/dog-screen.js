@@ -8,7 +8,10 @@ import { app } from './state.js';
 import { el, fill } from './dom.js';
 import { chooseFile } from './file-button.js';
 import { icon } from './icons.js';
-import { dog, forget, look, post, setHide, setLimit, setSound, stand, startShow, stopShow, watch } from './post.js';
+import { post } from './desk.js';
+import { dog, forget, setHide, setLimit, setSound, stand } from './post.js';
+import { startShow, stopShow } from './post-show.js';
+import { look, watch } from './post-watch.js';
 
 const FROM = 40, TO = 95;
 let refresh = () => {};

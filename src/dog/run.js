@@ -1,4 +1,5 @@
 // Пёс бежит по следу: от первого перевода к последнему, а граф загорается за ним.
+import { arrow } from '../graph/picture.js';
 import { after, clock, money } from '../core/words.js';
 import { el } from '../ui/dom.js';
 import { curveLength, pointAt } from '../graph/curve.js';
@@ -22,7 +23,7 @@ export function runAlong({ svg, scene, parts, route, ending, say, follow, done }
   const curves = new Map(scene.links.map(link => [link.key, link.curve]));
   // отдыхает пёс на самом кружке: так он не закрывает суммы на стрелках
   const tops = new Map(scene.nodes.map(({ id, x, y, r }) => [id, { x, y: y - r + LIFT }]));
-  const steps = route.map(row => ({ row, key: `${row.from} ${row.to}` })).filter(step => curves.has(step.key));
+  const steps = route.map(row => ({ row, key: arrow(row.from, row.to) })).filter(step => curves.has(step.key));
   const hurry = Math.max(1, steps.length / 7); // длинное дело проходим быстрее
   const runner = el('g.runner', { 'aria-hidden': 'true' });
   svg.querySelector('.runner')?.remove(); // бежит не первый раз: прежние следы стираем

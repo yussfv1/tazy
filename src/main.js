@@ -2,7 +2,7 @@
 import { closeError, onChange, onLosingMarks, openFile, openFromAddress, openHandle, redraw } from './ui/app.js';
 import { ask } from './ui/ask.js';
 import { app } from './ui/state.js';
-import { onPost } from './ui/post.js';
+import { onPost } from './ui/desk.js';
 import { listPane, markedWords } from './ui/list-pane.js';
 import { detail } from './ui/detail.js';
 import { rowsScreen } from './ui/rows-screen.js';

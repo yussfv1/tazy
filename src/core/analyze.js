@@ -57,5 +57,6 @@ function summarize(rows, book, cases) {
     suspicious: rows.filter(row => row.risk.score >= SUSPICIOUS).length,
     riskyAccounts: accounts.filter(account => account.risk.score >= SUSPICIOUS).length,
     cases: cases.length,
+    scale: book.scale, // меньше единицы, если суммы в файле мелкие и границы в тенге пришлось уменьшить
   };
 }

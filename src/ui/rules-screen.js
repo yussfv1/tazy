@@ -2,7 +2,7 @@
 import { ALIBI_LIMIT, NOSE, QUIET, VICTIM_LIMIT } from '../core/nose.js';
 import { LEVELS, combine } from '../core/score.js';
 import { FINDS } from '../core/signs/index.js';
-import { HOUR, duration, plural } from '../core/words.js';
+import { HOUR, duration, money, plural } from '../core/words.js';
 import { goBack } from './app.js';
 import { app, find } from './state.js';
 import { nameOf } from './detail.js';
@@ -16,6 +16,7 @@ export function rulesScreen() {
     el('header.page-head', null, el('h1', null, 'Как пёс считает риск')),
     item && sums(item, `Откуда ${item.risk.score} у ${item.row ? 'перевода' : 'счёта'} ${item.id}`),
     el('p.lead', null, `${SIGNS}. Чем больше число слева, тем сильнее признак.`),
+    smaller(app.result?.summary.scale) && el('p', null, smaller(app.result.summary.scale)),
     el('ul.signs', null, [...FINDS].sort((a, b) => b.weight - a.weight).map(sign => el('li', null,
       el('b.num', null, String(sign.weight)),
       el('h3', null, sign.name, sign.own && el('small', null, 'придумали мы')),
@@ -30,7 +31,7 @@ export function rulesScreen() {
         'Сбор на подарок: одинаковые суммы от многих людей, деньги остались на счёте или ушли в магазин.',
         'Крупная покупка: этому получателю в разные дни платят разные люди.')),
       more('Чего пёс не знает', points(
-        'Кто виноват. Первый счёт в цепочке часто принадлежит обманутому человеку, поэтому ему мы ставим средний риск.',
+        'Кто виноват. Первый счёт в цепочке часто принадлежит обманутому человеку, поэтому ему мы ставим средний риск. Выше он бывает, только если этот счёт заметили и в другой схеме.',
         'Что было до первой строки файла.',
         'Почему человек отправил крупную сумму. Иногда это честный перевод, и пёс ошибается.',
         'Чем торгует продавец. Если за два дня ему заплатили пятеро и он сразу рассчитался с поставщиком, он похож на сборщика.',
@@ -44,6 +45,10 @@ export function rulesScreen() {
           `Должны сойтись время и сумма: деньги пришли не позже чем через ${duration(NOSE.coin.wait)}, и потерялось не больше ${NOSE.coin.fee * 100}%. Если на других днях и часах суммы совпадают так же хорошо, пёс молчит. На оценки кошельки не влияют.`))),
     el('p.ending', null, 'Оценка не доказывает вину. Решает человек.'));
 }
+
+/** Границы в описаниях обычные. Если в файле всё мельче, говорим, какие они на самом деле. */
+const smaller = scale => scale < 1
+  && `Суммы в этом файле небольшие, поэтому границы в тенге пёс уменьшил: вместо ${money(NOSE.amount.minAmount)} берёт ${money(NOSE.amount.minAmount * scale)}, и так же все остальные.`;
 
 const SIGNS = `${plural(FINDS.length, 'признак', 'признака', 'признаков')}, ${plural(FINDS.filter(sign => sign.own).length, 'придумали', 'придумали', 'придумали')} мы сами`;
 

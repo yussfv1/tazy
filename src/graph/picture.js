@@ -228,4 +228,4 @@ export function caseLayers(rows) {
 }
 
 /** Имя стрелки. В номере счёта может быть пробел, поэтому через пробел склеивать нельзя. */
-const arrow = (from, to) => JSON.stringify([from, to]);
+export const arrow = (from, to) => JSON.stringify([from, to]);

@@ -8,7 +8,7 @@ import { drawing, el, fill } from './dom.js';
 import { chooseFile } from './file-button.js';
 import { icon } from './icons.js';
 import { menu } from './menu.js';
-import { waitingAlarms } from './post.js';
+import { waitingAlarms } from './desk.js';
 import { PARTS } from './titles.js';
 
 /** onTour: человек хочет пройти обучение ещё раз. */

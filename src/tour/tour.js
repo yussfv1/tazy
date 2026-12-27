@@ -3,7 +3,7 @@
 import { bringBack, onOpen, openExample, putAside } from '../ui/app.js';
 import { app } from '../ui/state.js';
 import { chooseFile } from '../ui/file-button.js';
-import { pausePost } from '../ui/post.js';
+import { pausePost } from '../ui/post-watch.js';
 import { coach } from './coach.js';
 import { playFilm } from './film.js';
 import { lesson } from './steps.js';

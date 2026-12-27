@@ -1,0 +1,96 @@
+// Откуда пёс узнаёт новое: следит за файлом на диске и смотрит на окно, которое ему показали.
+import { Duty } from '../dog/duty.js';
+import { pickFile, watchFile } from '../dog/watch-file.js';
+import { lookAtWindow } from '../eyes/look.js';
+import { printOf } from '../core/ledger.js';
+import { app } from './state.js';
+import { connect, updateRows } from './app.js';
+import { changed, desk, here, post, raise, tell } from './desk.js';
+
+let stopWatching = () => {}, eyes = null;
+
+/** Следить за новыми строками открытого файла. Если он открыт без доступа к диску, просим выбрать его ещё раз. */
+export async function watch(on) {
+  post.trouble = '';
+  desk.real.chosen = true;
+  if (on && !app.handle) {
+    const handle = await pickFile().catch(() => null);
+    if (handle) await connect(handle, 'dog');
+  }
+  if (on && app.handle && app.result) {
+    desk.real.duty = new Duty(app.result.rows, post.limit);
+    post.watching = true;
+    guard();
+  } else stopGuard();
+  desk.dog.home();
+  tell();
+}
+
+export function guard() {
+  stopWatching();
+  stopWatching = watchFile(app.handle, {
+    clock: here(),
+    onTrouble: text => { if (post.trouble !== text) { post.trouble = text; changed(); } },
+    onRows: rows => {
+      const now = new Set(rows.map(printOf));
+      const stays = row => now.has(printOf(row));
+      const old = app.result.rows;
+      const news = desk.real.duty.reread(rows);
+      post.trouble = '';
+      desk.real.alarms.keep(stays);
+      if (rows.length !== old.length || !old.every(stays)) updateRows(rows);
+      raise(desk.real, news);
+      // часть строк исчезла: вдруг окошко говорит как раз о них
+      if (!news.length && (desk.dog.view.kind === 'doze' || !old.every(stays))) desk.dog.home();
+      tell();
+    },
+  });
+}
+
+export function stopGuard() {
+  stopWatching();
+  stopWatching = () => {};
+  post.watching = false;
+}
+
+/** На время обучения пёс откладывает свои дела. Возвращает функцию, которая вернёт и тревоги, и слежку за файлом. */
+export function pausePost() {
+  const saved = { ...desk.real }, { watching } = post;
+  return () => {
+    Object.assign(desk.real, saved);
+    if (watching) { post.watching = true; guard(); }
+    desk.dog.home();
+    tell();
+  };
+}
+
+/** Показать псу одно окно или закрыть ему глаза. */
+export async function look(on) {
+  eyes?.stop();
+  if (!on) return;
+  post.trouble = '';
+  try {
+    eyes = await lookAtWindow([...app.result.accounts.keys()], {
+      clock: here(),
+      onSee: ids => {
+        if (!post.looking) return;
+        post.looking.ids = ids;
+        if (['seen', 'doze'].includes(desk.dog.view.kind) && !desk.dog.view.pasted) desk.dog.home();
+      },
+      onEnd: reason => {
+        eyes = post.looking = null;
+        const text = reason === 'closed'
+          ? 'Показ окна закончился.'
+          : 'Не получилось разобрать картинку. Покажите окно ещё раз.';
+        const next = reason === 'stopped' ? desk.home() : { kind: 'note', title: 'Больше не смотрю', text };
+        if (['seen', 'doze'].includes(desk.dog.view.kind)) desk.dog.show(next);
+        changed();
+      },
+    });
+    post.looking = { ids: [], title: eyes.title };
+    desk.dog.home();
+  } catch (problem) {
+    if (problem.name !== 'NotAllowedError') post.trouble = problem.message; // NotAllowedError: человек передумал
+  }
+  changed();
+}

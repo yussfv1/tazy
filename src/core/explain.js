@@ -11,23 +11,23 @@ const HACKED = new Set(['burst', 'card']); // картой или телефон
 
 /**
  * @returns {{ who: string, facts: [{ text, rows }], calm: [{ text, rows }], unknown: string, questions: string[] }}
- * rows: операции, на которых держится факт, name: как называть счета, если не по номеру
+ * rows: операции, на которых держится факт, name: как называть счета, если не по номеру, about: дело, с которого начать вопросы
  */
-export function explainAccount(account, name = id => id) {
+export function explainAccount(account, name = id => id, about = null) {
   const { risk, role } = account, facts = account.notes.slice(0, MAX_FACTS).map(note => fact(account.id, note, name));
   return {
     who: `Счёт ${name(account.id)}: ${role}. Риск ${risk.score} из 100, ${risk.level.name}.${account.victim ? ' Этот человек мог сам пострадать.' : ''}`,
     facts: facts.length ? facts : [quietFact(account)],
     calm: calmFacts(account),
     unknown: facts.length ? 'По переводам не видно, знал ли владелец, откуда эти деньги и куда они идут дальше.' : '',
-    questions: questionsFor(account),
+    questions: questionsFor(account, about),
   };
 }
 
 /** О чём спросить владельца. Если счёт могли взломать, начинаем с этого: тогда и остальное сделал не он. */
-function questionsFor({ id, shop, notes }) {
+function questionsFor({ id, shop, notes }, about) {
   if (shop || !notes.length) return [];
-  const main = notes.find(({ role }) => HACKED.has(role)) ?? notes[0];
+  const main = notes.find(({ item }) => item === about) ?? notes.find(({ role }) => HACKED.has(role)) ?? notes[0];
   const next = notes.find(note => note.role !== main.role);
   const ask = ({ role, item }) => {
     const rows = ownRows(id, item);

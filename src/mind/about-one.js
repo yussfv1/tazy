@@ -3,8 +3,8 @@
 import { adviceFor, adviceForRow, explainAccount, idsOf } from '../core/explain.js';
 import { total } from '../core/ledger.js';
 import { nextStep } from '../core/next.js';
-import { channelName, dayAndClock, duration, money, transfers } from '../core/words.js';
-import { HOT, button, card, cards, cases } from './cards.js';
+import { channelName, dayAndClock, duration, few, money, transfers } from '../core/words.js';
+import { HOT, button, capital, card, cards, cases } from './cards.js';
 import { itemOf } from './about-file.js';
 import { letterAbout } from './letter.js';
 
@@ -34,10 +34,12 @@ const about = answer => world => {
 /** «Объясни этот счёт»: тот же черновик, что на странице счёта, только короче. У каждого факта стоят номера операций. */
 function draftOf(account) {
   const { who, facts } = explainAccount(account), side = (rows, word) => rows.length && `${word} ${transfers(rows.length)} на ${money(total(rows))}`;
+  const others = (rows, key, word) => { const ids = [...new Set(rows.map(row => row[key]))]; return ids.length > 0 && `${word} ${few(ids, 3)}`; };
   return {
     say: who,
     more: [
       [side(account.in, 'Получил'), side(account.out, 'отправил')].filter(Boolean).join(', ').replace(/^о/, 'О') + '.',
+      `${capital([others(account.in, 'from', 'деньги пришли от'), others(account.out, 'to', 'ушли на')].filter(Boolean).join(', '))}.`,
       ...facts.map(({ text, rows }) => [text, proof(rows)].filter(Boolean).join(' ')),
       account.notes.length > 0 && 'Это черновик из посчитанных признаков. Проверьте его перед звонком.',
     ],
@@ -115,7 +117,7 @@ export const ABOUT_ONE = {
   },
 
   call: about((world, item, subject) => {
-    const owner = ownerOf(world, subject, item), { questions } = explainAccount(owner), [first, ...rest] = questions;
+    const owner = ownerOf(world, subject, item), { questions } = explainAccount(owner, undefined, subject.type === 'account' ? null : caseOf(subject, item)), [first, ...rest] = questions;
     if (!first) return { say: `Счёт ${owner.id} спокойный, звонить владельцу незачем.`, chips: ['С чего начать?'] };
     return {
       say: `Позвоните владельцу ${owner.id} и спросите: «${first}»`,

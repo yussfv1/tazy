@@ -15,9 +15,10 @@ const NOUNS = {
 const UNIT = /^(миллион|млн|лям|тыс|к$)/, MEASURE = /^(тенге|тг|руб|доллар|евро|процент|раз|минут|час|дн[яей]|день|год|лет|человек|перевод|операци)/;
 const KINDS = {
   chain: /^цепоч/, ring: /^(кольц|колец)/, diamond: /^ромб/, collector: /^сборщик/, split: /^дробл/, fan: /^веер/, night: /^ночн\p{L}+$/u,
-  teleport: /^телепорт/, bait: /^нажив/, pyramid: /^пирамид/, copy: /^копирк/, double: /^дубл/, exchange: /^обменник/,
+  teleport: /^телепорт/, bait: /^нажив/, pyramid: /^пирамид/, copy: /^копирк/, double: /^дубл/, swap: /^подмен/, exchange: /^обменник/,
   pack: /^ста[яеию]$/, path: /^троп/,
 };
+const NIGHT = /^ноч(ь|ью|и|ам|н\p{L}+)$/u;
 const MORE = /^(больше|свыше|выше|дороже|крупнее|более|от|минимум)$/, LESS = /^(меньше|дешевле|менее|ниже|до)$/;
 
 /** Слова и числа вопроса по отдельности: «ACC0162» → «acc», «0162» */
@@ -25,7 +26,7 @@ const split = text => text.toLowerCase().replaceAll('ё', 'е').replace(/(\d)[ \
 
 /**
  * @returns {{ accounts: string[], rows: object[], cases: object[], groups: object[], strangers: string[], one: { type, id }|null,
- *   period: { from, to, title }|null, city: string|null, kind: string|null, min: number, max: number, bare: boolean }}
+ *   period: { from, to, title }|null, night: boolean, city: string|null, channel: string|null, kind: string|null, min: number, max: number, bare: boolean }}
  * one: если спросили ровно про одно. bare: в вопросе только номер и больше ничего
  */
 export function askedAbout(text, result) {
@@ -46,13 +47,14 @@ export function askedAbout(text, result) {
   const names = [...accounts, ...found.rows.map(({ id }) => id)].map(id => twins(id.toLowerCase()));
   const bare = words.every(word => /\d/.test(word) || word.length < 2 || names.some(name => name.includes(twins(word))));
   return {
-    ...asked, one: single(asked), period: periodOf(words, result), city: cityOf(words, result), kind: kindOf(words), ...sumsOf(words), bare,
+    ...asked, one: single(asked), period: periodOf(words, result), night: words.some(word => NIGHT.test(word)),
+    city: cityOf(words, result), channel: channelOf(words), kind: kindOf(words), ...sumsOf(words), bare,
   };
 }
 
 /** Ничего не открыто или спросили не про файл. */
 export const NOTHING = {
-  accounts: [], rows: [], cases: [], groups: [], strangers: [], one: null, period: null, city: null, kind: null, min: 0, max: Infinity, bare: false,
+  accounts: [], rows: [], cases: [], groups: [], strangers: [], one: null, period: null, night: false, city: null, channel: null, kind: null, min: 0, max: Infinity, bare: false,
 };
 
 function single({ accounts, rows, cases, groups }) {
@@ -159,6 +161,15 @@ function cityOf(words, { rows }) {
     if (stem.length > 3 && words.some(word => word.startsWith(stem) && word.length <= stem.length + 3)) return city;
   }
   return null;
+}
+
+/** Чем платили: «картой», «через приложение», «с сайта». Просто «карта» не считается: «украли карту» это не про способ. */
+function channelOf(words) {
+  const after = /^(через|по|с|со|из|картой)$/, has = name => words.some((word, i) => name.test(word) && after.test(words[i - 1] ?? ''));
+  if (words.includes('картой') || has(/^карт[уеы]$/)) return 'card';
+  if (has(/^(приложени|телефон|мобильн)/)) return 'mobile';
+  if (has(/^(сайт|интернет)/)) return 'web';
+  return words.some(word => /^банкомат/.test(word)) ? 'atm' : null;
 }
 
 const kindOf = words => Object.keys(KINDS).find(kind => words.some(word => KINDS[kind].test(word))) ?? null;

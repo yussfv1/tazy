@@ -10,7 +10,8 @@ const TROUBLE = {
 };
 
 export class Guard {
-  /** place: за чем следим, limit: с какой оценки лаять. on.row({ row, score, bark }), on.bark(тревоги), on.trouble(слова) */
+  /** place: за чем следим, limit: с какой оценки лаять. on.rows([{ row, score, bark }]), on.bark(тревоги),
+   *  on.moved(again): файл изменился, again(тревога) скажет, что пёс думает о ней теперь, on.trouble(слова) */
   constructor(place, { limit = 70, on }) { Object.assign(this, {
     place, limit, on, duty: null, rows: [], version: 1, came: 0, barked: 0, said: '', gaps: '',
   }); }
@@ -41,6 +42,7 @@ export class Guard {
     this.version++;
     this.came += fresh.length;
     this.barked += alarms.length;
+    this.on.moved?.(alarm => this.duty.again(alarm));
     if (fresh.length) this.on.rows(fresh.map(row => ({ row, score: this.duty.scoreOf(row.id), bark: barks.has(row.id) })));
     if (alarms.length) this.on.bark(alarms);
   }

@@ -50,11 +50,16 @@ function strangeRows(out, book) {
     if (met.has(row.to)) return false;
     met.add(row.to);
     if (old.length >= history) return row.amount >= old[old.length >> 1] * ratio;
-    // Своей обычной суммы ещё нет: берём заметную для всего файла. А если счёт вообще ничего не отправлял, молчим:
-    // так начинается зарплата у новой фирмы
-    return old.length > 0 && row.amount >= book.typicalLarge * noHistory && !likeOffice(row);
+    // Своей обычной суммы ещё нет: берём заметную для всего файла
+    return (old.length > 0 || isSilent(row)) && row.amount >= book.typicalLarge * noHistory && !likeOffice(row);
   });
 }
+
+/**
+ * Счёт раньше ничего не отправлял. Если он давний и вдруг платит с телефона, это странно, а с нового счёта так
+ * начинается зарплата у новой фирмы.
+ */
+const isSilent = ({ channel, age }) => channel === 'mobile' && age >= CALM.salary.age;
 
 /** Давний счёт днём платит с сайта: так делает небольшая фирма, а не человек, которого торопят по телефону. */
 function likeOffice({ channel, age, time }) {

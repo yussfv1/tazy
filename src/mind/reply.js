@@ -3,6 +3,7 @@
 import { ABOUT_APP } from './about-app.js';
 import { ABOUT_BANK } from './about-bank.js';
 import { ABOUT_FILE, itemOf } from './about-file.js';
+import { ABOUT_MOST } from './about-most.js';
 import { ABOUT_ONE } from './about-one.js';
 import { ABOUT_ROWS } from './about-rows.js';
 import { NOTHING, askedAbout } from './asked.js';
@@ -15,9 +16,10 @@ const SURE = 0.3;    // уверена меньше: сначала смотри
 const HINT = 0.12;   // такую тему ещё предложим кнопкой, если не поняли
 const HELLO = new RegExp('^(?:(?:приветик|привет|здравствуйте|здравствуй|здрасьте|салем|сәлем|салам|добрый день|добрый вечер|доброе утро'
   + '|как дела|как жизнь)(?!\\p{L})[\\s,.!?]*(?:тазы(?!\\p{L})[\\s,.!?]*)?)+', 'iu');
-const ANSWERS = { ...ABOUT_FILE, ...ABOUT_ROWS, ...ABOUT_ONE, ...ABOUT_APP, ...ABOUT_BANK };
-const NEED_FILE = new Set([...Object.keys(ABOUT_FILE), ...Object.keys(ABOUT_ROWS), ...Object.keys(ABOUT_ONE)]);
+const ANSWERS = { ...ABOUT_FILE, ...ABOUT_ROWS, ...ABOUT_MOST, ...ABOUT_ONE, ...ABOUT_APP, ...ABOUT_BANK };
+const NEED_FILE = new Set([...Object.keys(ABOUT_FILE), ...Object.keys(ABOUT_ROWS), ...Object.keys(ABOUT_MOST), ...Object.keys(ABOUT_ONE)]);
 const ONE = new Set(Object.keys(ABOUT_ONE)), LISTS = new Set(['danger', 'biggest', 'night', 'cash', 'city', 'date']);
+const LOUD = /ла[йяе]|гав|трево|буди|беспоко|порог|планк|чувствит|границ|сигнал/; // просят лаять чаще или реже, а не спрашивают про оценку
 
 /** Как спросить о каждой теме. Эти же слова стоят на кнопках, когда пёс не уверен. */
 export const QUESTIONS = {
@@ -27,6 +29,8 @@ export const QUESTIONS = {
   top: 'Кто самый опасный?', groups: 'Есть связанные дела?',
   wallets: 'Ушли ли деньги в крипту?', biggest: 'Самый крупный перевод', night: 'Что было ночью?', cash: 'Кто снимал наличные?',
   kinds: 'Какие схемы нашлись?', city: 'В каком городе больше опасных?',
+  leaders: 'Кто получил больше всех?', way: 'Чем чаще платят?', hours: 'В какие часы больше опасных?', banks: 'Какие банки в файле?',
+  power: 'Можешь перевести деньги?', price: 'Это бесплатно?',
   date: 'Самый опасный день', count: 'Сколько всего переводов?', marked: 'Что я отметил?', next: 'Сколько времени осталось?',
   safe: 'Можно ли доверять этому счёту?', open: 'Открой это дело',
   run: 'Пусти пса по следу', mark: 'Отметь это для проверки', letter: 'Напиши письмо об этом', more: 'Покажи ещё', who: 'Что ты умеешь?',
@@ -59,7 +63,7 @@ export function reply(question, world) {
   net ??= unpack(NET);
   const text = digits(question); // «сто шестьдесят два» → «162»
   const asked = world.result ? askedAbout(text, world.result) : NOTHING, guesses = understand(text);
-  const topic = choose(guesses, asked, world), subject = asked.one ?? world.subject ?? null;
+  const topic = choose(guesses, asked, world, text.toLowerCase()), subject = asked.one ?? world.subject ?? null;
   const answer = answerFor(topic, { ...world, asked, subject, text, guesses });
   return {
     topic, subject: null, now: null, draft: null, ...answer, more: list(answer.more), items: list(answer.items), buttons: list(answer.buttons),
@@ -77,10 +81,13 @@ function understand(text) {
 }
 
 /** Тема вопроса. Нейросеть видит слова, но не знает, есть ли такой счёт в файле, поэтому последнее слово за найденным номером. */
-function choose([best, ...rest], asked, { result }) {
+function choose([best, ...rest], asked, { result, subject }, text) {
   const named = asked.one || asked.accounts.length || asked.cases.length;
   if (asked.strangers.length && !named && (best.share < 0.6 || ONE.has(best.topic))) return 'missing';
   if (asked.bare && named) return 'about';
+  if (asked.accounts.length === 2 && /(связ|знаком|общ|между|друг|вместе|плат|перевод)/.test(text)) return 'pair';
+  if (asked.kind && !named && /что (это )?(такое|значит|за)|как работает/.test(text)) return 'scheme';
+  if (best.topic === 'limit' && !LOUD.test(text)) return named || subject ? 'why' : 'risk';
   // назвали номер из файла, а тема про всё сразу или совсем про другое
   const loose = ['summary', 'parts', 'other', 'count', 'more', 'iban', 'hello', 'mood', ...(asked.one?.type === 'row' ? ['biggest'] : [])];
   if (named && best.topic === 'risk') return 'why';
@@ -90,7 +97,13 @@ function choose([best, ...rest], asked, { result }) {
   if (asked.city) return 'city';
   if (asked.kind) return 'kinds';
   if (asked.min > 0 || asked.max < Infinity) return 'biggest';
-  return 'unsure';
+  return isForeign(text) ? 'foreign' : 'unsure';
+}
+
+/** Спросили по-казахски или по-английски. Названия вроде Kaspi и номера счетов не в счёт. */
+function isForeign(text) {
+  const letters = text.match(/\p{L}/gu) ?? [], latin = letters.filter(letter => /[a-z]/.test(letter)).length;
+  return /[әғқңөұүһі]/.test(text) || latin > letters.length / 2;
 }
 
 function answerFor(topic, world) {

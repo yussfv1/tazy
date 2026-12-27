@@ -14,7 +14,7 @@ export function describeCases(found, book) {
     const { rows } = item, accounts = [...new Set(rows.flatMap(row => [row.from, row.to]))];
     const card = STORIES[item.kind](item, rows, book), score = highest(rows, row => row.risk.score);
     return {
-      ...item, ...card, accounts, score, now: moneyNow(rows, item.hub),
+      ...item, ...card, accounts, score, now: moneyNow(rows, item),
       name: `${card.title}, ${day(rows[0].time)}`,
       // самый подозрительный перевод: его причины объясняют оценку дела
       top: rows.find(row => row.risk.score === score),

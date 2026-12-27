@@ -73,6 +73,7 @@ test('общая касса: сложились на один счёт, а вы�
   assert.deepEqual(kinds, ['ring']);
   assert.ok(alarm(rows));
   assert.equal(item.title.replaceAll('\u00a0', ' '), 'Общая касса: 4 человека');
+  assert.match(plain(item.now.text), /^Разошлись по 2 счетам\. Судя по файлу, там ещё 52 000 ₸/);
   assert.equal(accounts.get('Касса').role, 'общая касса');
   assert.equal(accounts.get('Марат').role, 'платил в общую кассу');
   assert.match(

@@ -8,7 +8,7 @@ const NOTHING = { text: '', left: 0, sum: null, note: '' };
 
 /**
  * Деньги всех дел считаем вместе: один и тот же расход нельзя вычесть из двух поступлений сразу.
- * @returns функция: переводы дела и главный счёт, если он есть → {{ text: string, left: number, sum: number|null,
+ * @returns функция: переводы дела и само дело → {{ text: string, left: number, sum: number|null,
  * note: string }}
  * text: одной фразой. sum и note: то же по частям, чтобы сумму показать крупно, а остальное рядом
  * left: сколько из этих денег ещё не ушло с последних счетов. С таких дел стоит начинать: деньги можно успеть вернуть
@@ -19,16 +19,16 @@ export function moneyTracker(cases, book) {
     if (!known.has(id)) known.set(id, leftovers(book.get(id), hot));
     return known.get(id);
   };
-  return (rows, hub) => moneyNow(rows, hub, book, hot, restOf);
+  return (rows, item) => moneyNow(rows, item, book, hot, restOf);
 }
 
-function moneyNow(all, hub, book, hot, restOf) {
+function moneyNow(all, { hub, winners }, book, hot, restOf) {
   const rows = all.filter(row => row.from !== row.to); // перевод самому себе деньги никуда не двигает
   if (!rows.length) return NOTHING;
   const senders = new Set(rows.map(row => row.from)), last = rows.at(-1);
-  const ring = last.to === rows[0].from; // деньги обошли круг и вернулись
+  const ring = !winners && last.to === rows[0].from; // деньги обошли круг и вернулись
   const stopped = id => (ring ? id === last.to : !senders.has(id)) && !book.get(id).shop;
-  const places = new Set(rows.map(row => row.to)), found = [...places].filter(stopped);
+  const places = new Set(rows.map(row => row.to)), found = winners ?? [...places].filter(stopped);
   // платили только те, кому потом вернули: след замкнулся, а деньги лежат у того, кто их собирал
   const ends = (found.length || !places.has(hub) ? found : [hub]).map(id => {
     const account = book.get(id);

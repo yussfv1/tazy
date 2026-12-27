@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Приложение может обращаться только к своим файлам. Таблица с переводами остаётся на компьютере. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-C7hH+q0ODzwSrsHwmE7LHFmr2yfL1/qwSx4HH8whesM='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-A8N1ah9aBPC83NV6jOchJBf4xYocgTasyoiNoLmCiLU='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Тазы</title>
   <meta name="description" content="Находит подозрительные переводы, показывает путь денег и объясняет, почему">
   <meta name="theme-color" content="#f4f5f7">
@@ -3075,9 +3075,10 @@ const standard = {
       }
     }
     for (const { rows, till, payer } of findPots(book, free, minAmount)) {
-      report.open('ring', rows, { till, payer });
       const bets = rows.filter(row => row.to === till), back = rows.filter(row => row.from === payer);
-      const text = `${people(distinct(bets, 'from'))} сложили ${money(total(bets))} на один счёт, а ${people(distinct(back, 'to'))} из них получили деньги обратно с другого`;
+      const winners = [...new Set(back.map(row => row.to))];
+      report.open('ring', rows, { till, payer, winners });
+      const text = `${people(distinct(bets, 'from'))} сложили ${money(total(bets))} на один счёт, а ${people(winners.length)} из них получили деньги обратно с другого`;
       for (const row of rows) report.note(row, 'ring', weight, text);
     }
     for (const account of book.accounts.values()) {
@@ -4979,7 +4980,7 @@ const NOTHING = { text: '', left: 0, sum: null, note: '' };
 
 /**
  * Деньги всех дел считаем вместе: один и тот же расход нельзя вычесть из двух поступлений сразу.
- * @returns функция: переводы дела и главный счёт, если он есть → {{ text: string, left: number, sum: number|null,
+ * @returns функция: переводы дела и само дело → {{ text: string, left: number, sum: number|null,
  * note: string }}
  * text: одной фразой. sum и note: то же по частям, чтобы сумму показать крупно, а остальное рядом
  * left: сколько из этих денег ещё не ушло с последних счетов. С таких дел стоит начинать: деньги можно успеть вернуть
@@ -4990,16 +4991,16 @@ function moneyTracker(cases, book) {
     if (!known.has(id)) known.set(id, leftovers(book.get(id), hot));
     return known.get(id);
   };
-  return (rows, hub) => moneyNow(rows, hub, book, hot, restOf);
+  return (rows, item) => moneyNow(rows, item, book, hot, restOf);
 }
 
-function moneyNow(all, hub, book, hot, restOf) {
+function moneyNow(all, { hub, winners }, book, hot, restOf) {
   const rows = all.filter(row => row.from !== row.to); // перевод самому себе деньги никуда не двигает
   if (!rows.length) return NOTHING;
   const senders = new Set(rows.map(row => row.from)), last = rows.at(-1);
-  const ring = last.to === rows[0].from; // деньги обошли круг и вернулись
+  const ring = !winners && last.to === rows[0].from; // деньги обошли круг и вернулись
   const stopped = id => (ring ? id === last.to : !senders.has(id)) && !book.get(id).shop;
-  const places = new Set(rows.map(row => row.to)), found = [...places].filter(stopped);
+  const places = new Set(rows.map(row => row.to)), found = winners ?? [...places].filter(stopped);
   // платили только те, кому потом вернули: след замкнулся, а деньги лежат у того, кто их собирал
   const ends = (found.length || !places.has(hub) ? found : [hub]).map(id => {
     const account = book.get(id);
@@ -5625,7 +5626,7 @@ function describeCases(found, book) {
     const { rows } = item, accounts = [...new Set(rows.flatMap(row => [row.from, row.to]))];
     const card = STORIES[item.kind](item, rows, book), score = highest(rows, row => row.risk.score);
     return {
-      ...item, ...card, accounts, score, now: moneyNow(rows, item.hub),
+      ...item, ...card, accounts, score, now: moneyNow(rows, item),
       name: `${card.title}, ${day(rows[0].time)}`,
       // самый подозрительный перевод: его причины объясняют оценку дела
       top: rows.find(row => row.risk.score === score),

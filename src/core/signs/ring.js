@@ -32,9 +32,10 @@ export default {
       }
     }
     for (const { rows, till, payer } of findPots(book, free, minAmount)) {
-      report.open('ring', rows, { till, payer });
       const bets = rows.filter(row => row.to === till), back = rows.filter(row => row.from === payer);
-      const text = `${people(distinct(bets, 'from'))} сложили ${money(total(bets))} на один счёт, а ${people(distinct(back, 'to'))} из них получили деньги обратно с другого`;
+      const winners = [...new Set(back.map(row => row.to))];
+      report.open('ring', rows, { till, payer, winners });
+      const text = `${people(distinct(bets, 'from'))} сложили ${money(total(bets))} на один счёт, а ${people(winners.length)} из них получили деньги обратно с другого`;
       for (const row of rows) report.note(row, 'ring', weight, text);
     }
     for (const account of book.accounts.values()) {

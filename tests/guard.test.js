@@ -8,6 +8,7 @@ import test from 'node:test';
 import { analyze } from '../src/core/analyze.js';
 import { readTransactions } from '../src/core/csv.js';
 import { Duty } from '../src/dog/duty.js';
+import { awakeBy } from '../tools/guard/awake.mjs';
 import { Guard } from '../tools/guard/guard.mjs';
 import { alarmLetter, firstLetter, morningLetter } from '../tools/guard/letters.mjs';
 import { explain, isAddress, postOf, sendMail } from '../tools/guard/mail.mjs';
@@ -157,6 +158,12 @@ test('сторожит папку: видит новую строку, нову�
     assert.match(trouble[0], /чужой\.csv: В файле не хватает колонок/);
     assert.deepEqual(guard.take(), { came: 2, barked: 2 });
   } finally { rmSync(folder, { recursive: true }); }
+});
+
+test('просит компьютер не спать только там, где умеет', () => {
+  assert.match(awakeBy('win32', 42).args.join(' '), /SetThreadExecutionState/);
+  assert.deepEqual(awakeBy('darwin', 42), { program: 'caffeinate', args: ['-i', '-w', '42'] }, 'на Mac просьба кончится вместе со сторожем');
+  assert.equal(awakeBy('linux', 42), null);
 });
 
 test('знает, где взять пароль приложения, и узнаёт адрес почты', () => {

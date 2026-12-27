@@ -9,8 +9,8 @@ const SAVED = fileURLToPath(new URL('../../guard.json', import.meta.url)); // п
 const TRIES = 3, WRONG = [534, 535]; // так почта отвечает на неверный пароль
 const unquoted = path => path.replace(/^"|"$/g, ''); // Windows копирует путь в кавычках
 
-/** Ответы с прошлого раза или новые вопросы: { watch, mail: { user, server, port } | null, numbers, dog, limit } */
-export async function answers({ demo, again, canSit }) {
+/** Ответы с прошлого раза или новые вопросы: { watch, mail: { user, server, port } | null, numbers, dog, awake, limit } */
+export async function answers({ demo, again, canSit, canStay }) {
   const old = existsSync(SAVED) && !again && JSON.parse(readFileSync(SAVED, 'utf8'));
   if (old && (demo || existsSync(old.watch))) return old;
 
@@ -21,8 +21,9 @@ export async function answers({ demo, again, canSit }) {
   const mail = user ? { user, ...await serverFor(user) } : null;
   const numbers = user ? await yes('Писать в письмах суммы и номера счетов? Почту могут увидеть и другие.', false) : true;
   const dog = canSit && await yes('Посадить пса на рабочий стол, прямо поверх окон?', true);
+  const awake = !demo && canStay && await yes('Не давать компьютеру уснуть, пока я на посту? Экран погаснет как обычно.', true);
 
-  const found = { watch, mail, numbers, dog, limit: 70 };
+  const found = { watch, mail, numbers, dog, awake, limit: 70 };
   if (!demo) {
     writeFileSync(SAVED, `${JSON.stringify(found, null, 2)}\n`);
     console.log('\nЗапомнил ответы в файле guard.json. Пароля там нет.');

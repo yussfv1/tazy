@@ -3,6 +3,7 @@
 //   npm run guard -- --demo   показать на учебном дне, свой файл не нужен
 //   npm run guard -- --new    ответить на вопросы заново
 import { clock, dayAndClock, money, transfers } from '../src/core/words.js';
+import { awakeBy, stayAwake } from './guard/awake.mjs';
 import { startBridge } from './guard/bridge.mjs';
 import { barkOf, canSit, sayOf, sitDown } from './guard/desk.mjs';
 import { Guard } from './guard/guard.mjs';
@@ -18,7 +19,8 @@ const LOOK = 3000, MORNING = 8, SHOWN = 12; // как часто смотрим 
 const demo = process.argv.includes('--demo');
 
 console.log('\nТазы, ночной сторож. Работает, пока открыто это окно и включён компьютер. Остановить: Ctrl+C\n');
-const settings = await answers({ demo, again: process.argv.includes('--new'), canSit: canSit() });
+const settings = await answers({ demo, again: process.argv.includes('--new'), canSit: canSit(), canStay: Boolean(awakeBy(process.platform)) });
+if (settings.awake) stayAwake();
 const future = demo ? prepare().future : null, place = placeOf(demo ? LIVE : settings.watch);
 
 const guard = new Guard(place, { limit: settings.limit, on: { rows: show, bark, trouble: text => console.log(`! ${text}`) } });

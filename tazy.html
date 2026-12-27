@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Приложение может обращаться только к своим файлам. Таблица с переводами остаётся на компьютере. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VKebrXB3DDyf0sq+k5e3sHB662RLPJn7PYnhU4C1as0='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sEwblpijR4R+ijh6M6wCg5AXQsFxW5xkj1hGTEeDJr8='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Тазы</title>
   <meta name="description" content="Находит подозрительные переводы, показывает путь денег и объясняет, почему">
   <meta name="theme-color" content="#f4f5f7">
@@ -9142,7 +9142,7 @@ const ABOUT_APP = {
   }),
   mail: () => ({
     say: 'Сайт засыпает вместе с вкладкой и сам писем не отправляет. Для ночи есть ночной сторож: он работает на вашем компьютере без отдыха и пишет вам на почту.',
-    more: ['Его запускают командой npm run guard или двойным щелчком по файлу guard.cmd в папке приложения. Письма идут из вашего ящика на ваш же адрес, пароль нигде не хранится, а суммы и номера в письме спрятаны, пока вы сами не разрешите.'],
+    more: ['Его запускают командой npm run guard или двойным щелчком по файлу guard.cmd в папке приложения. Компьютер должен быть включён, а уснуть ему сторож не даст. Письма идут из вашего ящика на ваш же адрес, пароль нигде не хранится, а суммы и номера в письме спрятаны, пока вы сами не разрешите.'],
     buttons: [button('Открыть «Дежурство»', 'go', { tab: 'dog' })], chips: ['Как включить дежурство?', 'Напиши письмо об этом'],
   }),
   accuracy: () => ({

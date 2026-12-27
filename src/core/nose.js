@@ -72,6 +72,8 @@ export const NOSE = {
     trusted: { payers: 3, large: 3, rest: DAY, apart: 30 * MINUTE, weight: 55 },
     // Вслед за крупным переводом на тот же счёт ушло ещё: всё это одно дело
     beside: 2 * HOUR, tiny: 0.01,
+    // Крупная сумма по частям: подряд и одному человеку. large: во сколько раз вместе больше заметных сумм файла
+    pieces: { count: 3, period: HOUR, large: 2, weight: 74 },
   },
   // Небольшие странности: сами по себе тревогу не поднимают
   small: { newAccountDays: 30, newAccount: 10, cash: 10, firstTime: 12, bigAmount: 100_000, extraWages: 50 },

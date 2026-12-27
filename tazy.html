@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Приложение может обращаться только к своим файлам. Таблица с переводами остаётся на компьютере. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-WdzvVoe7TZSWxLJzUXQZkrLGahlXKO62K6W+hX0pzhs='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qofmzREEW+4s6sqJ0IqB03yMa8qyElZeEgp/lP73f3U='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Тазы</title>
   <meta name="description" content="Находит подозрительные переводы, показывает путь денег и объясняет, почему">
   <meta name="theme-color" content="#f4f5f7">
@@ -2537,6 +2537,8 @@ const NOSE = {
   // Под копирку: разные люди повторяют одни и те же платежи, и суммы растут. ratio: во сколько раз больше следующая,
   // cards, quick, burst: сколько карт, как быстро идёт второе списание и за сколько времени проверили все карты
   copy: { people: 3, ratio: 2, pause: 3 * DAY, near: 15, cards: 4, quick: 30 * MINUTE, burst: 6 * HOUR, weight: 78 },
+  // Дубль: ту же сумму тут же заплатили второй раз, и всегда одному и тому же. count: сколько разных сумм
+  double: { count: 3, wait: 6 * HOUR, period: 7 * DAY, minTotal: 50_000, weight: 78 },
   // Дробление: несколько переводов чуть ниже круглой суммы. rounds: какие суммы считаем круглыми
   split: {
     rounds: [
@@ -2570,6 +2572,8 @@ const NOSE = {
     trusted: { payers: 3, large: 3, rest: DAY, apart: 30 * MINUTE, weight: 55 },
     // Вслед за крупным переводом на тот же счёт ушло ещё: всё это одно дело
     beside: 2 * HOUR, tiny: 0.01,
+    // Крупная сумма по частям: подряд и одному человеку. large: во сколько раз вместе больше заметных сумм файла
+    pieces: { count: 3, period: HOUR, large: 2, weight: 74 },
   },
   // Небольшие странности: сами по себе тревогу не поднимают
   small: { newAccountDays: 30, newAccount: 10, cash: 10, firstTime: 12, bigAmount: 100_000, extraWages: 50 },
@@ -2600,8 +2604,8 @@ const ALIBI_LIMIT = 35;
 /** Вес роли в деле, по нему считаем риск счёта. Город сам по себе счёт опасным не делает, поэтому у card меньше 70. */
 const ROLE_WEIGHT = {
   transit: 85, collector: 85, bait: 85, pyramid: 85, pack: 82, ring: 80, splitter: 78, target: 78, end: 75, burst: 74,
-  card: 66,
-  start: 55, spike: 55, odd: 55, payer: 45, lured: 45, tested: 45, receiver: 45,
+  double: 82, card: 66,
+  start: 55, spike: 55, odd: 55, payer: 45, lured: 45, tested: 45, doubled: 55, receiver: 45,
 };
 
 /** Возможного пострадавшего и простого получателя держим на среднем уровне. */
@@ -3289,6 +3293,60 @@ function findPayouts(account, free, minAmount) {
 return { standard };
 })();
 
+// src/core/signs/double.js
+const src_core_signs_double_js = (() => {
+// СВОЙ ПРИЗНАК. Дубль: ту же сумму сразу платят второй раз, но уже другому, и этот другой всё время один и тот же.
+// Так бывает внутри фирмы: в ведомость вписали несуществующих людей, а возврат покупателю провели дважды.
+const { duration, money, times } = src_core_words_js;
+const { between, distinct, eachWindow, groupBy, total } = src_core_ledger_js;
+const { NOSE } = src_core_nose_js;
+
+const standard = {
+  finds: [
+    {
+      id: 'double', name: 'Дубль', own: true, weight: NOSE.double.weight,
+      about: 'Со счёта платят разным людям, а потом те же самые суммы ещё раз уходят на один и тот же счёт: '
+        + `три и больше разных сумм, каждая не позже чем через ${duration(NOSE.double.wait)} после первой.`,
+    },
+  ],
+
+  find(book, report, alibi) {
+    const { count, period, weight } = NOSE.double, minTotal = book.scaled(NOSE.double.minTotal);
+    for (const account of book.accounts.values()) {
+      if (account.out.length < count * 2) continue;
+      for (const [to, rows] of groupBy(account.out, row => row.to)) {
+        if (rows.length < count || book.get(to).shop) continue;
+        const copies = findCopies(account, rows).filter(row => !report.isTaken(row));
+        eachWindow(copies, period, ['amount'], (start, end, sums) => {
+          const batch = copies.slice(start, end);
+          if (sums < count || total(batch) < minTotal) return;
+          report.open('double', batch);
+          const text = `На этот счёт ${times(batch.length)} ушла та же сумма, что незадолго до этого ушла кому-то другому, `
+            + `вместе ${money(total(batch))}`;
+          for (const row of batch) {
+            alibi.delete(row.id); // платёж провели вместе с зарплатой, но зарплатой он не был
+            report.note(row, 'double', weight, text);
+          }
+          return end;
+        });
+      }
+    }
+  },
+};
+
+/** Переводы, у которых есть двойник: ровно та же сумма незадолго до этого ушла с того же счёта другому человеку. */
+function findCopies(account, rows) {
+  const used = new Set();
+  return rows.filter(row => {
+    const first = between(account.out, row.time - NOSE.double.wait - 1, row.time)
+      .findLast(other => other.amount === row.amount && other.to !== row.to && !used.has(other.id));
+    if (first) used.add(first.id);
+    return first;
+  });
+}
+return { standard };
+})();
+
 // src/core/signs/chain.js
 const src_core_signs_chain_js = (() => {
 // Цепочка посредников: деньги пришли на счёт и скоро ушли дальше, и так несколько раз подряд.
@@ -3764,16 +3822,17 @@ return { standard, distance };
 
 // src/core/signs/amount.js
 const src_core_signs_amount_js = (() => {
-// Сумма сильно выше обычной для этого счёта.
-const { money, times } = src_core_words_js;
-const { between, distinct, total, usualAmount } = src_core_ledger_js;
+// Сумма сильно выше обычной для этого счёта: одним переводом или по частям, но подряд и одному человеку.
+const { duration, money, times, transfers } = src_core_words_js;
+const { between, distinct, eachWindow, groupBy, total, usualAmount } = src_core_ledger_js;
 const { NOSE } = src_core_nose_js;
 
 const standard = {
   finds: [
     {
       id: 'amount', name: 'Скачок суммы', own: false, weight: NOSE.amount.weight,
-      about: `Сумма от ${money(NOSE.amount.minAmount)}, в ${NOSE.amount.ratio} и больше раз выше обычной для счёта, а получатель не магазин.`,
+      about: `Сумма от ${money(NOSE.amount.minAmount)}, в ${NOSE.amount.ratio} и больше раз выше обычной для счёта, а получатель не магазин. `
+        + `Или ${NOSE.amount.pieces.count} и больше перевода за ${duration(NOSE.amount.pieces.period)} одному и тому же человеку, вместе тоже крупные.`,
     },
   ],
 
@@ -3811,8 +3870,34 @@ const standard = {
         report.note(row, 'amount', inCaseWeight, text);
       }
     }
+    inPieces(book, report, alibi);
   },
 };
+
+/** Крупную сумму отправили по частям: каждая часть не так заметна, но все подряд ушли одному и тому же человеку. */
+function inPieces(book, report, alibi) {
+  const { count, period, large, weight } = NOSE.amount.pieces;
+  const least = Math.max(book.typicalLarge * large, book.scaled(NOSE.amount.minAmount));
+  const free = row => !alibi.has(row.id) && !report.isTaken(row) && !book.get(row.to).shop && row.from !== row.to;
+  for (const account of book.accounts.values()) {
+    if (account.out.length < count) continue;
+    for (const list of groupBy(account.out.filter(free), row => row.to).values()) {
+      eachWindow(list, period, [], (start, end) => {
+        const batch = list.slice(start, end), sum = total(batch);
+        if (batch.length < count || sum < least || isPayday(account, batch, period, alibi)) return;
+        report.open('amount', batch, { pieces: true });
+        const text = `${transfers(batch.length)} подряд одному и тому же человеку, вместе ${money(sum)}: `
+          + 'похоже на одну сумму по частям';
+        for (const row of batch) report.note(row, 'amount', weight, text);
+        return end;
+      });
+    }
+  }
+}
+
+/** В день зарплаты одному человеку могут заплатить несколько раз: оклад, премию, отпускные. */
+const isPayday = ({ out }, batch, period, alibi) =>
+  between(out, batch[0].time - period, batch.at(-1).time + period).some(row => alibi.get(row.id)?.kind === 'salary');
 
 /** Вслед за крупным переводом на тот же счёт часто уходит ещё: вор или обманутый человек отправляет всё, что есть. */
 function openCase(row, book, report, alibi, text) {
@@ -3916,6 +4001,7 @@ const { standard: bait } = src_core_signs_bait_js;
 const { standard: pack } = src_core_signs_pack_js;
 const { standard: copy } = src_core_signs_copy_js;
 const { standard: pyramid } = src_core_signs_pyramid_js;
+const { standard: double } = src_core_signs_double_js;
 const { standard: chain } = src_core_signs_chain_js;
 const { standard: collector } = src_core_signs_collector_js;
 const { standard: split } = src_core_signs_split_js;
@@ -3924,7 +4010,7 @@ const { standard: teleport } = src_core_signs_teleport_js;
 const { standard: amount } = src_core_signs_amount_js;
 const { standard: small } = src_core_signs_small_js;
 
-const SIGNS = [ring, bait, pyramid, copy, pack, chain, collector, night, split, teleport, amount, small];
+const SIGNS = [ring, bait, pyramid, copy, double, pack, chain, collector, night, split, teleport, amount, small];
 
 /** Всё, что умеют находить признаки: название, вес, описание и наш ли это признак. */
 const FINDS = SIGNS.flatMap(sign => sign.finds);
@@ -4096,7 +4182,7 @@ return { moneyNow };
 const src_core_roles_js = (() => {
 // Риск счёта. Он зависит от роли в деле: тот, кто первым отправил деньги, скорее всего пострадавший,
 // а не мошенник. Поэтому у начала следа риск средний и совет «спросить владельца», а не высокий.
-const { after, clock, gap, lowerFirst, money, people, plural, share, took, transfers } = src_core_words_js;
+const { after, clock, gap, lowerFirst, money, people, plural, share, times, took, transfers } = src_core_words_js;
 const { distinct, groupBy, total } = src_core_ledger_js;
 const { QUIET, ROLE_WEIGHT, VICTIM_LIMIT } = src_core_nose_js;
 const { combine, levelOf, mainReason, topReasons } = src_core_score_js;
@@ -4104,14 +4190,14 @@ const { combine, levelOf, mainReason, topReasons } = src_core_score_js;
 const ROLES = {
   start: 'начало следа', transit: 'посредник', end: 'конец следа', collector: 'сборщик', payer: 'платил сборщику',
   bait: 'раздаёт наживку', pyramid: 'собирает на пирамиду', pack: 'счёт из стаи', lured: 'возможно, обманут',
-  tested: 'карту могли украсть',
+  tested: 'карту могли украсть', doubled: 'платит дважды', double: 'получает дубли',
   ring: 'участник кольца', splitter: 'дробит сумму', target: 'получатель', burst: 'ночная серия',
   receiver: 'получатель', card: 'карта в двух городах', spike: 'крупный перевод', odd: 'странный перевод',
   shop: 'магазин', plain: 'обычный счёт',
 };
 
 // Эти люди скорее сами пострадали: им звонят, а не подозревают
-const VICTIMS = new Set(['start', 'payer', 'lured', 'tested', 'spike', 'odd', 'receiver']);
+const VICTIMS = new Set(['start', 'payer', 'lured', 'tested', 'doubled', 'spike', 'odd', 'receiver']);
 
 function scoreAccounts(book, cases) {
   const notes = new Map(), casesOf = new Map();
@@ -4168,6 +4254,11 @@ const BY_KIND = {
       note(id, 'receiver',
         `Почти одновременно получил деньги от ${plural(own.length, 'счёта', 'счетов', 'счетов')}, вместе ${money(total(own))}`);
   },
+  double({ rows }, note) {
+    const [{ from, to }] = rows, sum = money(total(rows));
+    note(from, 'doubled', `Уже заплаченные суммы ушли отсюда ещё раз: ${transfers(rows.length)}, вместе ${sum}`);
+    note(to, 'double', `Получил ${times(rows.length)} те же суммы, что перед этим ушли другим людям, вместе ${sum}`);
+  },
   copy({ rows }, note) {
     const senders = distinct(rows, 'from');
     const one = distinct(rows, 'to') === 1;
@@ -4215,9 +4306,10 @@ const BY_KIND = {
     note(rows[0].from, 'card',
       `Оплата в городах ${cities} с разницей в ${pause}. Возможно, картой пользуется кто-то ещё`);
   },
-  amount({ rows }, note) {
-    note(rows[0].from, 'spike', `Отправил необычно крупную для себя сумму: ${money(total(rows))}`);
-    note(rows[0].to, 'receiver', `Получил ${money(total(rows))}, а для отправителя это необычно много`);
+  amount({ rows, pieces }, note) {
+    const sum = money(total(rows)), parts = `${sum} по частям, ${transfers(rows.length)} подряд`;
+    note(rows[0].from, 'spike', pieces ? `Отправил ${parts}` : `Отправил необычно крупную для себя сумму: ${sum}`);
+    note(rows[0].to, 'receiver', `Получил ${pieces ? parts : `${sum}, а для отправителя это необычно много`}`);
   },
   mixed({ rows: [row] }, note) {
     note(row.from, 'odd', `Отправил ${money(row.amount)}, и в этом переводе сразу несколько странностей`);
@@ -4302,7 +4394,7 @@ return { scoreAccounts, sentFirst };
 // src/core/cases.js
 const src_core_cases_js = (() => {
 // Дела: каждую найденную схему превращаем в понятную карточку с заголовком, историей и советом.
-const { clock, day, duration, gap, money, number, people, plural, share, took, transfers } = src_core_words_js;
+const { clock, day, duration, gap, money, number, people, plural, share, times, took, transfers } = src_core_words_js;
 const { distinct, groupBy, highest, total } = src_core_ledger_js;
 const { moneyNow } = src_core_money_now_js;
 const { NOSE } = src_core_nose_js;
@@ -4336,8 +4428,8 @@ const middlemen = rows => distinct(rows.filter(row => rows.some(item => item.fro
 function longestStop({ next }, rows) {
   const ends = new Set(rows.filter(row => !next[row.id].length).map(row => row.to));
   if (ends.size > 1) return `Дальше след теряется сразу на ${plural(ends.size, 'счёте', 'счетах', 'счетах')}.`;
-  const times = new Map(rows.map(row => [row.id, row.time]));
-  const longest = highest(rows, row => Math.max(0, ...next[row.id].map(id => gap(row.time, times.get(id)))));
+  const timeOf = new Map(rows.map(row => [row.id, row.time]));
+  const longest = highest(rows, row => Math.max(0, ...next[row.id].map(id => gap(row.time, timeOf.get(id)))));
   return longest > NOSE.chain.pairWait
     ? `Дольше всего они пролежали на одном счёте ${duration(longest)}.`
     : 'Нигде деньги не задержались.';
@@ -4427,6 +4519,16 @@ const TEXT = {
       amount: total(rows),
     };
   },
+  double: (item, rows) => {
+    const [{ from, to }] = rows;
+    return {
+      title: `Дубль: ${transfers(rows.length)}`,
+      story: `Со счёта ${from} платили разным людям, а потом те же суммы ещё раз ушли на один счёт ${to}: ${times(rows.length)}, всего ${money(total(rows))}. `
+        + 'Так бывает, когда внутри фирмы кто-то проводит платёж второй раз, уже себе.',
+      ask: `Сверьте с владельцем ${from}, за что он ${times(rows.length)} платил счёту ${to}`,
+      amount: total(rows),
+    };
+  },
   split: (item, rows) => ({
     title: `Дробление: ${transfers(rows.length)}`,
     story: `${money(total(rows))} отправили кусками чуть ниже круглой суммы за ${span(rows)}, `
@@ -4455,12 +4557,16 @@ const TEXT = {
     const row = rows.reduce((best, other) => (other.amount > best.amount ? other : best));
     const { out } = book.get(row.from);
     const before = out.slice(0, out.indexOf(rows[0]));
-    const odd = highest(before, item => item.amount) < row.amount
+    const odd = item.pieces
+      ? 'Похоже на одну сумму, которую отправили по частям.'
+      : highest(before, other => other.amount) < row.amount
       ? 'Раньше он таких сумм не отправлял.'
       : 'Обычно он отправляет намного меньше.';
     const many = rows.length > 1, how = many ? ` за ${span(rows)}, ${transfers(rows.length)} на один счёт` : '';
     return {
-      title: many ? `Необычно крупная сумма: ${transfers(rows.length)}` : 'Необычно крупный перевод',
+      title: item.pieces
+        ? `Крупная сумма по частям: ${transfers(rows.length)}`
+        : many ? `Необычно крупная сумма: ${transfers(rows.length)}` : 'Необычно крупный перевод',
       story: `Со счёта ${row.from} ушло ${money(total(rows))}${how}. ${odd}`, odd, ask: askOwner(row),
       amount: total(rows),
     };
@@ -5856,6 +5962,10 @@ const SHORT = {
   pack: ({ amount, rows }) => [
     { strong: `${bills(distinct(rows, 'from'))} отправили ${money(amount)}` },
     ' одним и тем же людям', { wide: `, и всё за ${span(rows)}. Похоже, ими управляет один человек` }, '.',
+  ],
+  double: ({ amount, rows }) => [
+    { strong: `${money(amount)} заплатили второй раз` },
+    ', и всё на один счёт', { wide: '. Те же суммы перед этим ушли другим людям' }, '.',
   ],
   copy: ({ rows }) => [
     { strong: `${people(distinct(rows, 'from'))} заплатили под копирку` },
@@ -8286,7 +8396,7 @@ return { listPane, pickOne, markedWords };
 const src_core_explain_js = (() => {
 // «Объясни этот счёт»: черновик простыми словами. Складываем его только из того, что пёс уже посчитал,
 // и у каждого факта пишем номера операций, чтобы его можно было проверить. Выдумать здесь нечего.
-const { age, day, dayAndClock, few, money, people, transfers } = src_core_words_js;
+const { age, day, dayAndClock, few, money, people, times, transfers } = src_core_words_js;
 const { askOwner } = src_core_cases_js;
 const { distinct, movesOf, total } = src_core_ledger_js;
 
@@ -8421,6 +8531,11 @@ const QUESTIONS = {
     `Это вы заплатили ${sum(rows)} ${when(rows[0])}?`, 'Карта сейчас у вас?',
     'Говорили ли вы кому-нибудь номер карты или код из СМС?',
   ],
+  doubled: rows => [
+    `Кто у вас проводит платежи?`, `За что вы ${times(rows.length)} платили счёту ${rows[0].to}?`,
+    'Сходятся ли эти суммы с вашей ведомостью и чеками?',
+  ],
+  double: RECEIVED,
   ring: (rows, { sent: [row] }) => [
     `Кому и за что вы отправили ${money(row.amount)} ${when(row)}?`,
     'Знаете ли вы, что эти деньги прошли по кругу и вернулись?',

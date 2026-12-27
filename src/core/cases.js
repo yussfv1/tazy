@@ -129,7 +129,7 @@ const TEXT = {
     return {
       title: `Дубль: ${transfers(rows.length)}`,
       story: `Со счёта ${from} платили разным людям, а потом те же суммы ещё раз ушли на один счёт ${to}: ${times(rows.length)}, всего ${money(total(rows))}. `
-        + 'Так крадут зарплату и возвраты: платёж проводят второй раз, уже себе.',
+        + 'Так бывает, когда внутри фирмы кто-то проводит платёж второй раз, уже себе.',
       ask: `Сверьте с владельцем ${from}, за что он ${times(rows.length)} платил счёту ${to}`,
       amount: total(rows),
     };
@@ -162,12 +162,16 @@ const TEXT = {
     const row = rows.reduce((best, other) => (other.amount > best.amount ? other : best));
     const { out } = book.get(row.from);
     const before = out.slice(0, out.indexOf(rows[0]));
-    const odd = highest(before, item => item.amount) < row.amount
+    const odd = item.pieces
+      ? 'Похоже на одну сумму, которую отправили по частям.'
+      : highest(before, other => other.amount) < row.amount
       ? 'Раньше он таких сумм не отправлял.'
       : 'Обычно он отправляет намного меньше.';
     const many = rows.length > 1, how = many ? ` за ${span(rows)}, ${transfers(rows.length)} на один счёт` : '';
     return {
-      title: many ? `Необычно крупная сумма: ${transfers(rows.length)}` : 'Необычно крупный перевод',
+      title: item.pieces
+        ? `Крупная сумма по частям: ${transfers(rows.length)}`
+        : many ? `Необычно крупная сумма: ${transfers(rows.length)}` : 'Необычно крупный перевод',
       story: `Со счёта ${row.from} ушло ${money(total(rows))}${how}. ${odd}`, odd, ask: askOwner(row),
       amount: total(rows),
     };

@@ -1,13 +1,14 @@
-// Сумма сильно выше обычной для этого счёта.
-import { money, times } from '../words.js';
-import { between, distinct, total, usualAmount } from '../ledger.js';
+// Сумма сильно выше обычной для этого счёта: одним переводом или по частям, но подряд и одному человеку.
+import { duration, money, times, transfers } from '../words.js';
+import { between, distinct, eachWindow, groupBy, total, usualAmount } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
 export default {
   finds: [
     {
       id: 'amount', name: 'Скачок суммы', own: false, weight: NOSE.amount.weight,
-      about: `Сумма от ${money(NOSE.amount.minAmount)}, в ${NOSE.amount.ratio} и больше раз выше обычной для счёта, а получатель не магазин.`,
+      about: `Сумма от ${money(NOSE.amount.minAmount)}, в ${NOSE.amount.ratio} и больше раз выше обычной для счёта, а получатель не магазин. `
+        + `Или ${NOSE.amount.pieces.count} и больше перевода за ${duration(NOSE.amount.pieces.period)} одному и тому же человеку, вместе тоже крупные.`,
     },
   ],
 
@@ -45,8 +46,34 @@ export default {
         report.note(row, 'amount', inCaseWeight, text);
       }
     }
+    inPieces(book, report, alibi);
   },
 };
+
+/** Крупную сумму отправили по частям: каждая часть не так заметна, но все подряд ушли одному и тому же человеку. */
+function inPieces(book, report, alibi) {
+  const { count, period, large, weight } = NOSE.amount.pieces;
+  const least = Math.max(book.typicalLarge * large, book.scaled(NOSE.amount.minAmount));
+  const free = row => !alibi.has(row.id) && !report.isTaken(row) && !book.get(row.to).shop && row.from !== row.to;
+  for (const account of book.accounts.values()) {
+    if (account.out.length < count) continue;
+    for (const list of groupBy(account.out.filter(free), row => row.to).values()) {
+      eachWindow(list, period, [], (start, end) => {
+        const batch = list.slice(start, end), sum = total(batch);
+        if (batch.length < count || sum < least || isPayday(account, batch, period, alibi)) return;
+        report.open('amount', batch, { pieces: true });
+        const text = `${transfers(batch.length)} подряд одному и тому же человеку, вместе ${money(sum)}: `
+          + 'похоже на одну сумму по частям';
+        for (const row of batch) report.note(row, 'amount', weight, text);
+        return end;
+      });
+    }
+  }
+}
+
+/** В день зарплаты одному человеку могут заплатить несколько раз: оклад, премию, отпускные. */
+const isPayday = ({ out }, batch, period, alibi) =>
+  between(out, batch[0].time - period, batch.at(-1).time + period).some(row => alibi.get(row.id)?.kind === 'salary');
 
 /** Вслед за крупным переводом на тот же счёт часто уходит ещё: вор или обманутый человек отправляет всё, что есть. */
 function openCase(row, book, report, alibi, text) {

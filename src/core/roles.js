@@ -74,7 +74,7 @@ const BY_KIND = {
   },
   double({ rows }, note) {
     const [{ from, to }] = rows, sum = money(total(rows));
-    note(from, 'doubled', `Отсюда ${times(rows.length)} второй раз ушли уже заплаченные суммы, вместе ${sum}`);
+    note(from, 'doubled', `Уже заплаченные суммы ушли отсюда ещё раз: ${transfers(rows.length)}, вместе ${sum}`);
     note(to, 'double', `Получил ${times(rows.length)} те же суммы, что перед этим ушли другим людям, вместе ${sum}`);
   },
   copy({ rows }, note) {
@@ -124,9 +124,10 @@ const BY_KIND = {
     note(rows[0].from, 'card',
       `Оплата в городах ${cities} с разницей в ${pause}. Возможно, картой пользуется кто-то ещё`);
   },
-  amount({ rows }, note) {
-    note(rows[0].from, 'spike', `Отправил необычно крупную для себя сумму: ${money(total(rows))}`);
-    note(rows[0].to, 'receiver', `Получил ${money(total(rows))}, а для отправителя это необычно много`);
+  amount({ rows, pieces }, note) {
+    const sum = money(total(rows)), parts = `${sum} по частям, ${transfers(rows.length)} подряд`;
+    note(rows[0].from, 'spike', pieces ? `Отправил ${parts}` : `Отправил необычно крупную для себя сумму: ${sum}`);
+    note(rows[0].to, 'receiver', `Получил ${pieces ? parts : `${sum}, а для отправителя это необычно много`}`);
   },
   mixed({ rows: [row] }, note) {
     note(row.from, 'odd', `Отправил ${money(row.amount)}, и в этом переводе сразу несколько странностей`);

@@ -255,3 +255,28 @@ test('масштаб файла: суммы в десять раз меньше,
   const usual = alarms(1);
   for (const scale of [0.01, 0.1, 0.5, 2, 10, 100]) assert.deepEqual(alarms(scale), usual, `суммы × ${scale}`);
 });
+
+test('дубль: ту же сумму второй раз платят на один и тот же счёт', () => {
+  const wages = [182_000, 214_500, 167_300, 240_000];
+  const paid = wages.map((sum, i) => pay(`2026-11-10 11:0${i}`, 'ФИРМА', `рабочий ${i}`, sum));
+  const again = wages.map((sum, i) => pay(`2026-11-10 12:1${i}`, 'ФИРМА', 'СВОЙ', sum));
+  const { cases, accounts } = study([...paid, ...again]);
+  assert.deepEqual(cases.map(item => item.kind), ['double']);
+  assert.deepEqual(cases[0].rows, again, 'настоящую зарплату не трогаем');
+  assert.ok(again.every(row => row.risk.score >= 70) && paid.every(row => row.risk.score < 70));
+  assert.ok(accounts.get('СВОЙ').risk.score >= 70 && accounts.get('ФИРМА').victim);
+  const kids = [1, 2, 3, 4].flatMap(day => ['дочь', 'сын'].map((kid, i) =>
+    pay(`2026-11-1${day} 09:0${i}`, 'МАМА', kid, 15_000)));
+  assert.deepEqual(study(kids).kinds, [], 'двоим детям поровну: сумма каждый раз одна и та же');
+});
+
+test('крупная сумма по частям: подряд и одному человеку', () => {
+  const life = Array.from({ length: 12 }, (_, i) => usualLife(`Ж${i}`, 20_000)).flat();
+  const parts = [146_300, 98_750, 171_200].map((sum, i) => pay(`2026-11-20 14:1${i * 3}`, 'A', 'Z', sum));
+  const { cases, accounts } = study([...life, ...parts]);
+  assert.equal(cases.length, 1);
+  assert.match(cases[0].title, /^Крупная сумма по частям/);
+  assert.ok(accounts.get('A').victim, 'отправителя могли обмануть');
+  const slow = parts.map((row, i) => ({ ...row, time: row.time + i * 20 * 60 * 60 * 1000 }));
+  assert.deepEqual(study([...life, ...slow]).kinds, [], 'в разные дни это просто переводы');
+});

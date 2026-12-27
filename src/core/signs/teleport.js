@@ -1,6 +1,6 @@
 // СВОЙ ПРИЗНАК. Телепорт: картой одного счёта заплатили в двух городах так быстро, что доехать туда нельзя.
 // Значит, картой пользуется кто-то ещё. Дело не в самом городе, а в том, что на дорогу не было времени.
-import { HOUR, duration, number } from '../words.js';
+import { HOUR, number, took } from '../words.js';
 import { NOSE } from '../nose.js';
 
 // Для этих каналов приходить никуда не надо, поэтому город ничего не доказывает
@@ -46,9 +46,10 @@ export default {
         const before = visits[i - 1], after = visits[i];
         const km = distance(before.city, after.city), pause = after.time - before.time;
         if (km < 100 || pause >= airport + km / flight * HOUR) continue;
+        const spent = took(before.time, after.time);
         report.open('teleport', [before, after], { km });
-        report.note(after, 'teleport', weight, `${before.city} → ${after.city}: ${number(km)} км за ${duration(pause)}, так быстро не доехать`);
-        report.note(before, 'teleport', firstWeight, `Через ${duration(pause)} с этого же счёта заплатили в городе ${after.city}`);
+        report.note(after, 'teleport', weight, `${before.city} → ${after.city}: ${number(km)} км за ${spent}, так быстро не доехать`);
+        report.note(before, 'teleport', firstWeight, `Через ${spent} с этого же счёта заплатили в городе ${after.city}`);
       }
     }
   },

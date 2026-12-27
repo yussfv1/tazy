@@ -1,14 +1,11 @@
 // Что говорит пёс. Здесь только слова и числа из разбора: про окошко и рисунок этот файл не знает.
 // Фраза это список кусков: { strong } главное, { wide } подробность, её видно только в большом окошке.
-import { MINUTE, clock, duration, money, number, people, plural, transfers } from '../core/words.js';
+import { clock, money, number, people, plural, took, transfers } from '../core/words.js';
 import { distinct, total } from '../core/ledger.js';
 
 export const bills = count => plural(count, 'счёт', 'счёта', 'счетов');
 
-/** Минуты считаем по часам, которые видны на экране: с 11:52 до 12:41 прошло 49 минут. */
-const minutes = (from, to) => plural(Math.max(1, Math.floor(to / MINUTE) - Math.floor(from / MINUTE)), 'минуту', 'минуты', 'минут');
-
-const span = rows => duration(Math.max(MINUTE, rows.at(-1).time - rows[0].time));
+const span = rows => took(rows[0].time, rows.at(-1).time);
 
 /** Схемы, где деньги уже дошли. В окошке помещается две строки, поэтому рассказ короче, чем в карточке дела. */
 const SHORT = {
@@ -55,18 +52,18 @@ export function alarmText({ item, trail, next }) {
   if (last.channel === 'atm') {
     return [
       { strong: `${money(last.amount)} ушли через банкомат` },
-      `. Весь путь занял ${minutes(first.time, last.time)}`,
+      `. Весь путь занял ${span(trail)}`,
       { wide: `, деньги прошли через ${bills(passed)}` }, '.',
     ];
   }
   if (passed === 1) {
     return [
-      { strong: `Через ${minutes(first.time, last.time)} ${Math.round(last.amount / first.amount * 100)}% ушли дальше` },
+      { strong: `Через ${span(trail)} ${Math.round(last.amount / first.amount * 100)}% ушли дальше` },
       { wide: `, на счёт ${last.to}` }, '. Деньги не задержались.',
     ];
   }
   return [
-    { strong: `${money(first.amount)} за ${minutes(first.time, last.time)}` },
+    { strong: `${money(first.amount)} за ${span(trail)}` },
     ` прошли через ${bills(passed)}`, { wide: ' и идут дальше' },
     '. Похоже на цепочку.',
   ];

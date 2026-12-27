@@ -1,6 +1,6 @@
 // Цепочка посредников: деньги пришли на счёт и скоро ушли дальше, и так несколько раз подряд.
 // СВОЙ ПРИЗНАК внутри: «ромб». По дороге деньги разделили на части, а потом снова собрали на одном счёте.
-import { HOUR, MINUTE, after, duration, money, transfers } from '../words.js';
+import { HOUR, after, gap, money, took, transfers } from '../words.js';
 import { between, distinct, total } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
@@ -80,16 +80,17 @@ function isGathered(path, next) {
 function notePair(path, report) {
   const wait = path.at(-1).time - path[0].time;
   if (wait > NOSE.chain.pairWait) return;
-  for (const row of path) report.note(row, 'chain', NOSE.chain.pairWeight, `Деньги пришли на счёт и ${after(wait)} почти целиком ушли дальше`);
+  const text = `Деньги пришли на счёт и ${after(gap(path[0].time, path.at(-1).time))} почти целиком ушли дальше`;
+  for (const row of path) report.note(row, 'chain', NOSE.chain.pairWeight, text);
 }
 
 function noteTrail(kind, path, next, report) {
-  const length = Math.max(MINUTE, path.at(-1).time - path[0].time), straight = path.every(row => onward(row, next).length < 2);
+  const straight = path.every(row => onward(row, next).length < 2);
   report.open(kind, path, { next: Object.fromEntries(path.map(row => [row.id, onward(row, next).map(item => item.id)])) });
-  report.note(path[0], kind, NOSE.chain.weight, `Отсюда пошёл след: ${transfers(path.length)} друг за другом за ${duration(length)}`);
+  report.note(path[0], kind, NOSE.chain.weight, `Отсюда пошёл след: ${transfers(path.length)} друг за другом за ${took(path[0].time, path.at(-1).time)}`);
   path.slice(1).forEach((row, i) => {
     const text = kind === 'diamond' ? 'Деньги разделили на части, провели через разные счета и снова собрали'
-      : straight ? `Шаг ${i + 2} из ${path.length}: деньги пришли и ${after(row.time - path[i].time)} ушли дальше`
+      : straight ? `Шаг ${i + 2} из ${path.length}: деньги пришли и ${after(gap(path[i].time, row.time))} ушли дальше`
         : 'Деньги пришли на счёт, их разделили и частями отправили дальше';
     report.note(row, kind, NOSE.chain.weight, text);
   });

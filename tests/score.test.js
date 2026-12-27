@@ -6,7 +6,7 @@ import { analyze } from '../src/core/analyze.js';
 import { readTransactions } from '../src/core/csv.js';
 import { ALIBI_LIMIT, VICTIM_LIMIT } from '../src/core/nose.js';
 import { combine, topReasons } from '../src/core/score.js';
-import { age, duration, few, fullPeriod } from '../src/core/words.js';
+import { after, age, duration, few, fullPeriod, gap, took } from '../src/core/words.js';
 
 const { rows, accounts, cases } = analyze(readTransactions(readFileSync(new URL('../data/transactions.csv', import.meta.url), 'utf8')).rows);
 const plain = text => text.replaceAll('\u00A0', ' ');
@@ -49,6 +49,9 @@ test('где деньги: ушли через банкомат, ещё на с�
 
 test('слова: время, возраст, период и длинный список', () => {
   const minute = 60_000;
+  // На экране времена без секунд. 11:52:47 и 12:41:15 человек видит как 11:52 и 12:41, значит, прошло 49 минут, а не 48
+  const early = Date.parse('2026-11-24T11:52:47Z'), late = Date.parse('2026-11-24T12:41:15Z');
+  assert.deepEqual([took(early, late), took(early, early + 5000), after(gap(early, early + 5000))].map(plain), ['49 минут', '1 минуту', 'меньше чем через минуту']);
   assert.deepEqual([81, 120, 149, 27 * 60].map(minutes => plain(duration(minutes * minute))), ['81 минуту', '2 часа', '2 ч 29 мин', '27 часов']);
   assert.deepEqual([17, 400, 1905, 21 * 365].map(days => plain(age(days))), ['17 дней', 'больше 1 года', 'больше 5 лет', 'больше 21 года']);
   assert.equal(plain(fullPeriod(Date.UTC(2026, 10, 1), Date.UTC(2026, 10, 30))), '1–30 ноября 2026');

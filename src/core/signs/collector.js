@@ -1,5 +1,5 @@
 // Сборщик: много разных людей прислали деньги на один счёт, и почти всё сразу ушло дальше.
-import { HOUR, duration, people } from '../words.js';
+import { HOUR, duration, gap, people } from '../words.js';
 import { eachWindow, distinct, range, sums, total } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
@@ -58,7 +58,7 @@ function whereItWent({ out }, last, sum, free) {
 }
 
 function openCase(batch, out, report) {
-  const percent = Math.round(total(out) / total(batch) * 100), time = Math.max(HOUR, batch.at(-1).time - batch[0].time);
+  const percent = Math.round(total(out) / total(batch) * 100), time = Math.max(HOUR, gap(batch[0].time, batch.at(-1).time));
   const text = `Деньги прислали ${people(distinct(batch, 'from'))} за ${duration(time)}, потом ${percent}% ушло дальше`;
   report.open('collector', [...batch, ...out]);
   for (const row of [...batch, ...out]) report.note(row, 'collector', NOSE.collector.weight, text);

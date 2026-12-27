@@ -2,7 +2,7 @@
 import { adviceFor, adviceForRow } from '../core/explain.js';
 import { total } from '../core/ledger.js';
 import { ALIBI_LIMIT, VICTIM_LIMIT } from '../core/nose.js';
-import { MINUTE, after, age, channelName, dayAndClock, duration, money, number, plural, transfers } from '../core/words.js';
+import { after, age, channelName, dayAndClock, money, number, plural, took, transfers } from '../core/words.js';
 import { aboutWallet, boughtBy, trace } from '../crypto/words.js';
 import { openAccountReport } from '../report/open.js';
 import { go, open, select, walletsOf } from './app.js';
@@ -77,7 +77,7 @@ const STRIPS = {
 function moneyNow(item) {
   const { now, rows, kind, accounts } = item, last = rows.at(-1);
   if (now.note) return ['Где деньги', 'money', now.sum && el('p.big', null, money(now.sum)), el('p', null, withLinks(`${now.note}.`, accounts)), purses(rows)];
-  if (kind === 'teleport') return ['Два города', 'money', el('p.big', null, `${number(item.km)} км`), el('p', null, `${rows[0].city} и через ${duration(Math.max(MINUTE, last.time - rows[0].time))} ${last.city}.`)];
+  if (kind === 'teleport') return ['Два города', 'money', el('p.big', null, `${number(item.km)} км`), el('p', null, `${rows[0].city} и через ${took(rows[0].time, last.time)} ${last.city}.`)];
   if (kind === 'ring') return ['Где деньги', 'money', el('p.big', null, money(last.amount)), el('p', null, withLinks(`вернулись на счёт ${last.to}.`, [last.to])), purses(rows)];
   return ['Где деньги', 'money', el('p', null, 'По файлу не видно.'), purses(rows)];
 }

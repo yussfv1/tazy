@@ -1,5 +1,5 @@
 // Дела: каждую найденную схему превращаем в понятную карточку с заголовком, историей и советом.
-import { MINUTE, clock, day, duration, money, number, people, plural, transfers } from './words.js';
+import { clock, day, duration, gap, money, number, people, plural, took, transfers } from './words.js';
 import { distinct, highest, total } from './ledger.js';
 import { moneyNow } from './money-now.js';
 import { NOSE } from './nose.js';
@@ -22,13 +22,13 @@ export function describeCases(found, book) {
   return cases;
 }
 
-const span = rows => duration(Math.max(MINUTE, rows.at(-1).time - rows[0].time));
+const span = rows => took(rows[0].time, rows.at(-1).time);
 /** Сколько счетов только передали деньги дальше. */
 const middlemen = rows => distinct(rows.filter(row => rows.some(item => item.from === row.to)), 'to');
 
 function longestStop({ next }, rows) {
   const times = new Map(rows.map(row => [row.id, row.time]));
-  const longest = highest(rows, row => Math.max(0, ...next[row.id].map(id => times.get(id) - row.time)));
+  const longest = highest(rows, row => Math.max(0, ...next[row.id].map(id => gap(row.time, times.get(id)))));
   return longest > NOSE.chain.pairWait ? `Дольше всего они пролежали на одном счёте ${duration(longest)}.` : 'Нигде деньги не задержались.';
 }
 

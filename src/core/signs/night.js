@@ -1,5 +1,5 @@
 // Серии: много переводов разным людям за несколько минут. Ночью это особенно похоже на взломанный счёт.
-import { clock, duration, money, transfers } from '../words.js';
+import { clock, money, took, transfers } from '../words.js';
 import { eachWindow, hour, total } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
@@ -34,9 +34,9 @@ function nightSeries(rows, report) {
     if (receivers < count) return;
     // Серия длиннее часа: добираем хвост, пока паузы между переводами короткие
     while (end < rows.length && rows[end].time - rows[end - 1].time <= pause) end++;
-    const batch = rows.slice(start, end), time = batch.at(-1).time - batch[0].time, large = total(batch) >= minTotal;
+    const batch = rows.slice(start, end), large = total(batch) >= minTotal;
     if (large) report.open('night', batch);
-    const text = `Ночью за ${duration(time)} со счёта ушло ${transfers(batch.length)} разным людям`;
+    const text = `Ночью за ${took(batch[0].time, batch.at(-1).time)} со счёта ушло ${transfers(batch.length)} разным людям`;
     for (const row of batch) report.note(row, 'night', large ? weight : NOSE.burst.weight, text);
     return end;
   });
@@ -47,7 +47,7 @@ function daySeries(rows, report) {
   let noted = 0; // до этого места переводы уже получили пометку
   eachWindow(rows, period, ['to'], (start, end, receivers) => {
     if (receivers < count) return;
-    const text = `За ${duration(rows[end - 1].time - rows[start].time)} со счёта ушло ${transfers(end - start)} разным людям`;
+    const text = `За ${took(rows[start].time, rows[end - 1].time)} со счёта ушло ${transfers(end - start)} разным людям`;
     for (noted = Math.max(noted, start); noted < end; noted++) report.note(rows[noted], 'burst', weight, text);
   });
 }

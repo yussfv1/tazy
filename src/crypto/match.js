@@ -2,7 +2,7 @@
 // Оценки переводов и счетов второй файл не меняет: пёс только показывает, где след продолжается.
 import { between, lowerBound, total } from '../core/ledger.js';
 import { NOSE } from '../core/nose.js';
-import { DAY, HOUR, MINUTE } from '../core/words.js';
+import { DAY, HOUR, MINUTE, gap } from '../core/words.js';
 
 const { wait, fee, chance: MAX_CHANCE, rare: RARE } = NOSE.coin;
 const MAX_DAYS = 30, SIDE = 3 * HOUR, STEP = 30 * MINUTE; // на сколько сдвигаем переводы, когда ищем случайные совпадения
@@ -61,7 +61,7 @@ function connect(tests) {
     // сначала берём перевод из дела, а из них последний
     const free = fit.filter(row => !used.has(row)), row = free.findLast(({ cases }) => cases.length) ?? free.at(-1);
     used.add(row);
-    return row ? [{ coin, row, delay: coin.time - row.time }] : [];
+    return row ? [{ coin, row, delay: gap(row.time, coin.time) }] : [];
   });
 }
 

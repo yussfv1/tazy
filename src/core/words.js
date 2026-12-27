@@ -44,6 +44,11 @@ export function duration(ms) {
   return plural(Math.round(ms / DAY), 'день', 'дня', 'дней');
 }
 
+/** Сколько прошло по часам, которые видит человек: с 11:52 до 12:41 это 49 минут, потому что секунд на экране нет. */
+export const gap = (from, to) => (Math.floor(to / MINUTE) - Math.floor(from / MINUTE)) * MINUTE;
+/** То же самое словами. Меньше минуты не бывает: «за 1 минуту». */
+export const took = (from, to) => duration(Math.max(MINUTE, gap(from, to)));
+
 /** «через 19 минут» или «меньше чем через минуту» */
 export const after = ms => (ms < MINUTE / 2 ? 'меньше чем через минуту' : `через ${duration(ms)}`);
 

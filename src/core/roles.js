@@ -1,6 +1,6 @@
 // Риск счёта. Он зависит от роли в деле: тот, кто первым отправил деньги, скорее всего пострадавший,
 // а не мошенник. Поэтому у начала следа риск средний и совет «спросить владельца», а не высокий.
-import { clock, duration, lowerFirst, money, people, transfers } from './words.js';
+import { after, clock, gap, lowerFirst, money, people, took, transfers } from './words.js';
 import { distinct, total } from './ledger.js';
 import { QUIET, ROLE_WEIGHT, VICTIM_LIMIT } from './nose.js';
 import { combine, levelOf, mainReason, topReasons } from './score.js';
@@ -63,7 +63,7 @@ const BY_KIND = {
     for (const row of rows) note(row.to, 'receiver', `Получил ${money(row.amount)} во время ночной серии в ${clock(row.time)}`);
   },
   teleport({ rows }, note) {
-    const cities = `${rows[0].city} и ${rows[1].city}`, pause = duration(rows[1].time - rows[0].time);
+    const cities = `${rows[0].city} и ${rows[1].city}`, pause = took(rows[0].time, rows[1].time);
     note(rows[0].from, 'card', `Оплата в городах ${cities} с разницей в ${pause}. Возможно, картой пользуется кто-то ещё`);
   },
   amount({ rows: [row] }, note) {
@@ -79,8 +79,8 @@ function noteTrail({ rows }, note) {
   for (const id of new Set(rows.map(row => row.to))) {
     const income = rows.filter(row => row.to === id), out = rows.filter(row => row.from === id);
     if (out.length) {
-      const wait = duration(out[0].time - income[0].time), percent = Math.round(total(out) / total(income) * 100);
-      note(id, 'transit', `Получил ${money(total(income))} и через ${wait} отправил дальше ${percent}%`);
+      const wait = after(gap(income[0].time, out[0].time)), percent = Math.round(total(out) / total(income) * 100);
+      note(id, 'transit', `Получил ${money(total(income))} и ${wait} отправил дальше ${percent}%`);
     } else {
       const cash = income.some(row => row.channel === 'atm');
       note(id, 'end', `Сюда пришёл конец следа: ${money(total(income))}${cash ? ' через банкомат' : ''}`);

@@ -14,7 +14,9 @@ const WEEK = [/^воскресен/, /^понедельник/, /^вторник
 const NOUNS = { account: /^(сч[её]т[а-я]{0,3}|клиент[а-я]{0,2}|acc|асс)$/, row: /^(перевод[а-я]{0,2}|операци[а-я]{0,2}|транзакци[а-я]{0,2}|плат[её]ж[а-я]{0,2})$/,
   case: /^(дел[оауе]|делом|случа[йяюе]|случаем)$/, group: /^групп[ауые]$/ };
 const UNIT = /^(миллион|млн|лям|тыс|к$)/;
-const KINDS = { chain: /^цепоч/, ring: /^(кольц|колец)/, diamond: /^ромб/, collector: /^сборщик/, split: /^дробл/, night: /^ночн\p{L}+$/u, teleport: /^телепорт/ };
+const KINDS = {
+  chain: /^цепоч/, ring: /^(кольц|колец)/, diamond: /^ромб/, collector: /^сборщик/, split: /^дробл/, fan: /^веер/, night: /^ночн\p{L}+$/u, teleport: /^телепорт/,
+};
 const MORE = /^(больше|свыше|выше|дороже|крупнее|более|от|минимум)$/, LESS = /^(меньше|дешевле|менее|ниже|до)$/;
 
 /** Слова и числа вопроса по отдельности: «ACC0162» → «acc», «0162» */
@@ -41,7 +43,9 @@ export function askedAbout(text, result) {
 }
 
 /** Ничего не открыто или спросили не про файл. */
-export const NOTHING = { accounts: [], rows: [], cases: [], groups: [], strangers: [], one: null, period: null, city: null, kind: null, min: 0, max: Infinity, bare: false };
+export const NOTHING = {
+  accounts: [], rows: [], cases: [], groups: [], strangers: [], one: null, period: null, city: null, kind: null, min: 0, max: Infinity, bare: false,
+};
 
 function single({ accounts, rows, cases, groups }) {
   if (rows.length === 1 && accounts.every(id => id === rows[0].from || id === rows[0].to)) return { type: 'row', id: rows[0].id };
@@ -66,7 +70,8 @@ function numbersNear(words, noun) {
   const found = [];
   words.forEach((word, i) => {
     if (!noun.test(word)) return;
-    const from = ['номер', 'под', 'n'].includes(words[i + 1]) ? i + 2 : i + 1, after = numberAt(words, from), here = after?.value > 0 && !isDate(words, from + after.size);
+    const from = ['номер', 'под', 'n'].includes(words[i + 1]) ? i + 2 : i + 1, after = numberAt(words, from),
+      here = after?.value > 0 && !isDate(words, from + after.size);
     if (here && !/^(тыс|млн|миллион)/.test(words[from + after.size] ?? '')) return found.push(after.value);
     for (const back of [3, 2, 1]) { const before = numberAt(words, i - back); if (before?.size === back) return found.push(before.value); }
   });
@@ -75,7 +80,8 @@ function numbersNear(words, noun) {
 const isDate = (words, i) => /^числ/.test(words[i] ?? '') || monthAt(words[i]) >= 0;
 
 /** «acc 162»: номер продиктовали голосом, и буквы отделились от цифр. */
-const tail = (words, result) => words.flatMap((word, i) => (/^(acc|асс|аcc|акк)$/.test(word) && /^\d+$/.test(words[i + 1] ?? '') ? [tails(result).accounts.get(Number(words[i + 1]))] : []));
+const tail = (words, result) => words.flatMap((word, i) => (/^(acc|асс|аcc|акк)$/.test(word) && /^\d+$/.test(words[i
+  + 1] ?? '') ? [tails(result).accounts.get(Number(words[i + 1]))] : []));
 
 const known = new WeakMap(); // разбор файла → короткие номера: 162 → ACC0162. Если на 162 кончаются два счёта, такой номер не понимаем
 function tails(result) {
@@ -91,9 +97,11 @@ const dayStart = time => Math.floor(time / DAY) * DAY;
 
 /** Какие дни имеют в виду. Считаем от последнего дня в файле: «за неделю» это последние семь дней выписки. */
 function periodOf(words, { summary: { from, to } }) {
-  const last = dayStart(to), one = time => ({ from: time, to: time + DAY - 1, title: day(time) }), many = count => ({ from: last - (count - 1) * DAY, to: last + DAY - 1, title: `последние ${plural(count, 'день', 'дня', 'дней')}` });
+  const last = dayStart(to), one = time => ({ from: time, to: time + DAY - 1, title: day(time) }),
+    many = count => ({ from: last - (count - 1) * DAY, to: last + DAY - 1, title: `последние ${plural(count, 'день', 'дня', 'дней')}` });
   for (let i = 0; i < words.length; i++) {
-    const [, d, m] = (UNIT.test(words[i + 1] ?? '') ? null : /^(\d{1,2})\.(\d{1,2})$/.exec(words[i])) ?? [], number = d ? null : numberAt(words, i), next = number && words[i + number.size];
+    const [, d, m] = (UNIT.test(words[i + 1] ?? '') ? null : /^(\d{1,2})\.(\d{1,2})$/.exec(words[i])) ?? [], number = d ? null : numberAt(words, i),
+      next = number && words[i + number.size];
     const month = d ? Number(m) - 1 : monthAt(next), date = d ? Number(d) : number?.value;
     if (date > 0 && date < 32 && month >= 0 && month < 12) return one(inFile(date, month, from, to));
     if (date > 0 && date < 32 && /^числ/.test(next ?? '')) return one(inFile(date, null, from, to));
@@ -117,7 +125,8 @@ function wholeMonth(month, from, to) {
 
 /** Число и месяц ставим в тот год, который есть в файле. Месяц не назвали: берём последний подходящий. */
 function inFile(date, month, from, to) {
-  for (let time = dayStart(to); time >= dayStart(from); time -= DAY) { const d = new Date(time); if (d.getUTCDate() === date && (month === null || d.getUTCMonth() === month)) return time; }
+  for (let time = dayStart(to); time >= dayStart(from); time -= DAY) { const d = new Date(time); if (d.getUTCDate() === date && (month === null
+    || d.getUTCMonth() === month)) return time; }
   const end = new Date(to);
   return Date.UTC(end.getUTCFullYear(), month ?? end.getUTCMonth(), date);
 }
@@ -137,7 +146,8 @@ const kindOf = words => Object.keys(KINDS).find(kind => words.some(word => KINDS
 function sumsOf(words) {
   const at = (word, i) => {
     if (!MORE.test(word) && !LESS.test(word)) return null;
-    const own = /^(миллион|млн|лям)/.test(words[i + 1] ?? ''), start = own ? 1 : Number((words[i + 1] ?? '').replace(',', '.')) || SMALL[words[i + 1]];
+    const own = /^(миллион|млн|лям)/.test(words[i + 1] ?? ''),
+      start = own ? 1 : Number((words[i + 1] ?? '').replace(',', '.')) || SMALL[words[i + 1]];
     const unit = own ? words[i + 1] : words[i + 1] === 'полмиллиона' ? 'млн' : words[i + 2] ?? '';
     const sum = start * (/^(миллион|млн|лям)/.test(unit) ? 1e6 : /^(тыс|к$)/.test(unit) ? 1000 : 1);
     return sum >= 1000 ? { [MORE.test(word) ? 'min' : 'max']: sum } : null;

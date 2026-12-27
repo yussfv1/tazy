@@ -33,14 +33,18 @@ function alive(words, { chance, whole, pick }) {
   if (chance(0.3)) list = chance(0.7) ? [pick(EXTRA), ...list] : [...list, pick(EXTRA)];
   if (chance(0.3)) {
     const i = whole(0, list.length - 1), word = list[i], at = whole(0, Math.max(0, word.length - 2)), start = word.slice(0, at);
-    if (word.length > 3) list[i] = pick([start + word.slice(at + 1), start + word[at] + word.slice(at), start + word[at + 1] + word[at] + word.slice(at + 2)]);
+    if (word.length > 3) list[i] = pick([
+      start + word.slice(at + 1), start + word[at] + word.slice(at), start + word[at + 1] + word[at] + word.slice(at + 2),
+    ]);
   }
   return list;
 }
 
 export function teach(questions, { rounds = ROUNDS, seed = 7 } = {}) {
   const random = randomFrom(seed), topics = [...new Set(questions.map(({ topic }) => topic))];
-  const net = { topics, input: new Float64Array(PIECES * WIDTH), output: new Float64Array(topics.length * WIDTH), bias: new Float64Array(topics.length) };
+  const net = {
+    topics, input: new Float64Array(PIECES * WIDTH), output: new Float64Array(topics.length * WIDTH), bias: new Float64Array(topics.length),
+  };
   for (const layer of [net.input, net.output]) for (let i = 0; i < layer.length; i++) layer[i] = (random.next() - 0.5) * 0.4;
 
   // Все темы показываем одинаково часто, иначе сеть любила бы те, у которых список длиннее. Шаблоны и готовые фразы берём пополам
@@ -85,7 +89,10 @@ export function pack({ topics, input, output, bias }) {
 export function exam(net, questions) {
   const said = questions.map(item => ({ ...item, said: guess(item.text, net) }));
   const wrong = said.filter(item => item.said[0].topic !== item.topic);
-  return { all: said.length, right: said.length - wrong.length, wrong, near: said.filter(item => item.said.slice(0, 3).some(({ topic }) => topic === item.topic)).length };
+  return {
+    all: said.length, right: said.length - wrong.length, wrong,
+    near: said.filter(item => item.said.slice(0, 3).some(({ topic }) => topic === item.topic)).length,
+  };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

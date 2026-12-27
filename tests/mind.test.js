@@ -12,7 +12,10 @@ import { exam, printOf, readQuestions } from '../tools/teach.mjs';
 
 const result = analyze(readTransactions(readFileSync(new URL('../data/transactions.csv', import.meta.url), 'utf8')).rows);
 const can = { watch: true, above: true, hear: true, speak: true, install: false };
-const EMPTY = { result: null, crypto: null, file: null, now: Date.UTC(2026, 11, 28, 12), subject: null, marked: [], shown: null, watching: false, waiting: 0, above: false, looking: null, hide: false, speaking: false, limit: 70, eyes: 'ничего не видит', can };
+const EMPTY = {
+  result: null, crypto: null, file: null, now: Date.UTC(2026, 11, 28, 12), subject: null, marked: [], shown: null, watching: false, waiting: 0,
+  above: false, looking: null, hide: false, speaking: false, limit: 70, eyes: 'ничего не видит', can,
+};
 const WORLD = { ...EMPTY, result, file: 'transactions.csv', eyes: 'видит только файл transactions.csv' };
 const plain = text => text.replace(/[\u00A0\u202F]/g, ' ');
 const said = (question, world = WORLD) => { const answer = reply(question, world); return plain([answer.say, ...answer.more].join(' ')); };
@@ -38,7 +41,10 @@ test('сеть обучена на нынешних фразах', () => {
 test('у каждой темы есть ответ: с файлом, без файла, когда псу всё можно и когда ничего нельзя', () => {
   const nothing = Object.fromEntries(Object.keys(can).map(name => [name, false])), topics = new Set(readQuestions('teach').map(({ topic }) => topic));
   const subjects = [null, { type: 'case', id: 1 }, { type: 'group', id: 1 }, { type: 'account', id: 'ACC0162' }, { type: 'row', id: 'T000755' }];
-  const worlds = [EMPTY, { ...EMPTY, can: nothing }, { ...WORLD, can: nothing, watching: true, above: true, speaking: true, hide: true, waiting: 2 }, ...subjects.map(subject => ({ ...WORLD, subject, marked: subject ? [subject] : [] }))];
+  const worlds = [
+    EMPTY, { ...EMPTY, can: nothing }, { ...WORLD, can: nothing, watching: true, above: true, speaking: true, hide: true, waiting: 2 },
+    ...subjects.map(subject => ({ ...WORLD, subject, marked: subject ? [subject] : [] })),
+  ];
   for (const topic of topics) {
     const question = QUESTIONS[topic] ?? { thanks: 'спасибо', bye: 'пока', other: 'какая завтра погода' }[topic];
     assert.ok(question, `нет вопроса для темы ${topic}`);
@@ -70,9 +76,13 @@ test('числа в ответах из файла, а не из головы', 
 });
 
 test('понимает номер, сказанный голосом, и помнит, о чём говорили', () => {
-  for (const question of ['что за счёт 162', 'расскажи про ACC0162', 'счёт номер 162 опасный?', 'acc 162']) assert.deepEqual(reply(question, WORLD).subject, { type: 'account', id: 'ACC0162' }, question);
+  for (const question of ['что за счёт 162', 'расскажи про ACC0162', 'счёт номер 162 опасный?', 'acc 162']) assert.deepEqual(
+    reply(question, WORLD).subject, { type: 'account', id: 'ACC0162' }, question
+  );
   assert.deepEqual(reply('открой пятое дело', WORLD).now, { what: 'open', type: 'case', id: 5 });
-  assert.deepEqual(reply('почему он опасный?', { ...WORLD, subject: { type: 'account', id: 'ACC0162' } }).subject, { type: 'account', id: 'ACC0162' });
+  assert.deepEqual(
+    reply('почему он опасный?', { ...WORLD, subject: { type: 'account', id: 'ACC0162' } }).subject, { type: 'account', id: 'ACC0162' }
+  );
   assert.equal(reply('что за счёт ACC9999', WORLD).topic, 'missing', 'про чужой счёт честно говорит, что не знает');
 });
 
@@ -82,7 +92,9 @@ test('вежливые слова и длинная живая речь смыс
 });
 
 test('пёс ничего не блокирует и никого не обвиняет', () => {
-  for (const question of Object.values(QUESTIONS)) assert.doesNotMatch(said(question, { ...WORLD, subject: { type: 'case', id: 1 } }), /виновен|преступник|заблокирую/i, question);
+  for (const question of Object.values(QUESTIONS)) assert.doesNotMatch(
+    said(question, { ...WORLD, subject: { type: 'case', id: 1 } }), /виновен|преступник|заблокирую/i, question
+  );
   assert.match(said('заблокируй этот счёт'), /только банк/);
 });
 

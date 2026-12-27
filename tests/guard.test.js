@@ -43,7 +43,9 @@ async function post({ password = 'secret', busy = 0 } = {}) {
     });
   });
   await new Promise(ready => server.listen(0, '127.0.0.1', ready));
-  return { talk, letters, mail: { server: '127.0.0.1', port: server.address().port, user: 'dog@test.kz', password: 'secret' }, close: () => server.close() };
+  return {
+    talk, letters, mail: { server: '127.0.0.1', port: server.address().port, user: 'dog@test.kz', password: 'secret' }, close: () => server.close(),
+  };
 }
 const words = letter => letter.split(/\r\n--tazy-[^\r]+/).filter(part => part.includes('base64\r\n\r\n')).map(part => Buffer.from(part.split('\r\n\r\n')[1], 'base64').toString());
 const subjectOf = letter => [...letter.match(/Subject: ([\s\S]*?)\r\n\S/)[1].matchAll(/=\?UTF-8\?B\?(.*?)\?=/g)].map(([, code]) => Buffer.from(code, 'base64').toString()).join('');
@@ -56,7 +58,9 @@ test('письмо доходит целым: русская тема, текс�
   assert.equal(subjectOf(got), letter.subject);
   assert.deepEqual(words(got), [letter.text, letter.html]);
   assert.ok(got.split('\r\n').every(line => line.length <= 998 && /^[\x20-\x7e]*$/.test(line)), 'в письме только простые символы');
-  assert.deepEqual(server.talk.filter(line => /^(MAIL|RCPT)/.test(line)), ['MAIL FROM:<dog@test.kz>', 'RCPT TO:<dog@test.kz>'], 'письмо идёт только самому человеку');
+  assert.deepEqual(
+    server.talk.filter(line => /^(MAIL|RCPT)/.test(line)), ['MAIL FROM:<dog@test.kz>', 'RCPT TO:<dog@test.kz>'], 'письмо идёт только самому человеку'
+  );
 });
 
 test('с неверным паролем говорит, что нужен пароль приложения, а сам пароль не показывает', async () => {
@@ -71,7 +75,10 @@ test('с неверным паролем говорит, что нужен па�
 test('без связи письмо не теряется и уходит позже', async () => {
   let now = 0, broken = true;
   const sent = [], news = [];
-  const box = new Postbox({ send: async letter => { if (broken) throw Object.assign(new Error('x'), { code: 'ENOTFOUND' }); sent.push(letter); }, onNews: ({ problem }) => news.push(problem ? explain(problem) : 'ушло'), now: () => now });
+  const box = new Postbox({
+    send: async letter => { if (broken) throw Object.assign(new Error('x'), { code: 'ENOTFOUND' }); sent.push(letter); },
+    onNews: ({ problem }) => news.push(problem ? explain(problem) : 'ушло'), now: () => now,
+  });
   box.bark(chain[0]);
   await box.tick();
   await box.tick();
@@ -110,7 +117,10 @@ test('сумм и номеров счетов в письме нет, пока �
 });
 
 test('в письмах нет ссылок, вложений и обвинений', () => {
-  const all = [...barks.map(news => alarmLetter(news, { numbers: true })), alarmLetter(barks.flat()), firstLetter({ count: 1000, found: 27 }), morningLetter({ came: 5, barked: 1 }), morningLetter({ came: 0, barked: 0 })];
+  const all = [
+    ...barks.map(news => alarmLetter(news, { numbers: true })), alarmLetter(barks.flat()), firstLetter({ count: 1000, found: 27 }),
+    morningLetter({ came: 5, barked: 1 }), morningLetter({ came: 0, barked: 0 }),
+  ];
   for (const letter of all) {
     assert.doesNotMatch(JSON.stringify(letter), /https?:|<a |<img|виновен|преступник|\.\./i);
     assert.ok(letter.subject.length < 90, letter.subject);
@@ -128,7 +138,9 @@ test('сторожит папку: видит новую строку, нову�
   const seen = [], barked = [], trouble = [], past = lines.filter(line => !day.includes(line));
   try {
     save('a.csv', past);
-    const guard = new Guard(placeOf(folder), { on: { rows: news => seen.push(...news), bark: news => barked.push(...news), trouble: words => trouble.push(words) } });
+    const guard = new Guard(
+      placeOf(folder), { on: { rows: news => seen.push(...news), bark: news => barked.push(...news), trouble: words => trouble.push(words) } }
+    );
     assert.deepEqual(await guard.start(), { count: past.length, found: analyze(readTransactions([header, ...past].join('\n')).rows).cases.length });
     await guard.look();
     assert.equal(seen.length, 0, 'про старые переводы молчит');

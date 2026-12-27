@@ -9,7 +9,9 @@ import { startBridge } from '../tools/guard/bridge.mjs';
 import { art, barkOf, lineOf, sayOf } from '../tools/guard/desk.mjs';
 
 const { rows } = readTransactions(readFileSync(new URL('../data/transactions.csv', import.meta.url), 'utf8'));
-const strip = row => ({ id: row.id, time: row.time, from: row.from, to: row.to, amount: row.amount, channel: row.channel, city: row.city, age: row.age });
+const strip = row => ({
+  id: row.id, time: row.time, from: row.from, to: row.to, amount: row.amount, channel: row.channel, city: row.city, age: row.age,
+});
 
 /** Мостик на свободном порту. heard: что услышал сторож. */
 async function build() {
@@ -38,7 +40,10 @@ test('без ключа, с чужого сайта и к настройкам �
     }
     const { status, headers } = await new Promise(ready => { // чужой сайт, который прикинулся нашим адресом
       const { hostname, port, pathname } = new URL(at('table'));
-      request({ hostname, port, path: pathname, headers: { host: `evil.example:${port}` } }, answer => { answer.resume(); ready({ status: answer.statusCode, headers: answer.headers }); }).end();
+      request(
+        { hostname, port, path: pathname, headers: { host: `evil.example:${port}` } },
+        answer => { answer.resume(); ready({ status: answer.statusCode, headers: answer.headers }); }
+      ).end();
     });
     assert.equal(status, 404);
     assert.equal(headers['access-control-allow-origin'], undefined);

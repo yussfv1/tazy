@@ -3,11 +3,16 @@ import { analyze } from '../../src/core/analyze.js';
 import { printOf } from '../../src/core/ledger.js';
 import { Duty } from '../../src/dog/duty.js';
 
-const TROUBLE = { ENOENT: 'файл пропал: его удалили или переименовали', EBUSY: 'файл занят другой программой', EACCES: 'нет доступа к файлу', EPERM: 'нет доступа к файлу' };
+const TROUBLE = {
+  ENOENT: 'файл пропал: его удалили или переименовали', EBUSY: 'файл занят другой программой', EACCES: 'нет доступа к файлу',
+  EPERM: 'нет доступа к файлу',
+};
 
 export class Guard {
   /** place: за чем следим, limit: с какой оценки лаять. on.row({ row, score, bark }), on.bark(тревоги), on.trouble(слова) */
-  constructor(place, { limit = 70, on }) { Object.assign(this, { place, limit, on, duty: null, rows: [], version: 1, came: 0, barked: 0, said: '' }); }
+  constructor(place, { limit = 70, on }) { Object.assign(this, {
+    place, limit, on, duty: null, rows: [], version: 1, came: 0, barked: 0, said: '',
+  }); }
 
   /** Первый взгляд: всё, что уже лежит в файле, считаем прошлым и не лаем. */
   async start() {

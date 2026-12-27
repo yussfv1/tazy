@@ -21,11 +21,14 @@ export function caseLesson({ own }) {
     {
       title: 'Это дела', text: 'Пёс нашёл подозрительные переводы и собрал связанные вместе. Сверху самые опасные.',
       task: `Откройте цепочку за ${day(item.start)}`, target: row,
-      before: () => go('cases', { list: 'case', selected: null, focus: { type: 'case', id: app.result.cases.find(other => other.number !== id).number } }),
+      before: () => go('cases', {
+        list: 'case', selected: null, focus: { type: 'case', id: app.result.cases.find(other => other.number !== id).number },
+      }),
       done: () => app.focus?.id === id && app.inside, act: () => press(row),
     },
     {
-      title: `Риск ${item.score} из 100`, text: 'Чем больше число, тем подозрительнее. Красные дела проверяйте первыми.', extra: () => scale(item.score),
+      title: `Риск ${item.score} из 100`, text: 'Чем больше число, тем подозрительнее. Красные дела проверяйте первыми.',
+      extra: () => scale(item.score),
       target: '[data-tour=head] .score', before: openCase,
     },
     {
@@ -39,7 +42,8 @@ export function caseLesson({ own }) {
       done: () => app.selected?.id === middle, act: () => select({ type: 'account', id: middle }),
     },
     {
-      title: 'Три ответа', text: 'Почему такая оценка, что было с деньгами и что сделать. Без терминов, для любого человека.', target: '[data-tour=strip]',
+      title: 'Три ответа', text: 'Почему такая оценка, что было с деньгами и что сделать. Без терминов, для любого человека.',
+      target: '[data-tour=strip]',
       before: () => { if (app.selected?.id !== middle) select({ type: 'account', id: middle }); },
     },
     {
@@ -48,23 +52,32 @@ export function caseLesson({ own }) {
       done: () => isMarked('case', id), act: () => press('[data-tour=mark]'),
     },
     {
-      title: 'Отчёт в один щелчок', text: 'Всё отмеченное соберётся в PDF: путь денег, причины и что спросить у владельца.', target: '[data-tour=report]',
+      title: 'Отчёт в один щелчок', text: 'Всё отмеченное соберётся в PDF: путь денег, причины и что спросить у владельца.',
+      target: '[data-tour=report]',
       before: () => { setMark('case', id, true); go('cases', { selected: null, focus: { type: 'case', id } }); },
     },
     {
       title: 'Дело разобрано', text: 'Теперь познакомьтесь с псом. Его можно спросить, поставить на экран и оставить сторожить.', pose: 'stand',
       before: () => { setMark('case', id, false); go('cases', { selected: null, focus: { type: 'case', id } }); top(); },
-      actions: [own ? { title: 'Вернуться к моему файлу' } : { title: 'Открыть свой файл', onclick: () => chooseFile() }, { title: 'Дальше', main: true, more: true }],
+      actions: [
+        own ? { title: 'Вернуться к моему файлу' } : { title: 'Открыть свой файл', onclick: () => chooseFile() },
+        { title: 'Дальше', main: true, more: true },
+      ],
     },
   ];
 }
 
-const ALSO = [['accounts', 'Счета', 'все, от опасных к спокойным'], ['rows', 'Переводы', 'весь файл одной таблицей'], ['check', 'Точность', 'сколько пёс находит и где ошибается'], ['trick', 'Обмани пса', 'побудьте мошенником']];
+const ALSO = [
+  ['accounts', 'Счета', 'все, от опасных к спокойным'], ['rows', 'Переводы', 'весь файл одной таблицей'],
+  ['check', 'Точность', 'сколько пёс находит и где ошибается'], ['trick', 'Обмани пса', 'побудьте мошенником'],
+];
 
 /** Самый конец: что ещё есть в приложении и куда идти дальше. */
 export const ending = ({ own }) => ({
   extra: () => el('ul.also', null, ALSO.map(([name, title, note]) => el('li', null, icon(name), el('b', null, title), el('span', null, note)))),
-  actions: own ? [{ title: 'Вернуться к моему файлу', main: true }] : [{ title: 'Остаться на примере' }, { title: 'Открыть свой файл', main: true, onclick: () => chooseFile() }],
+  actions: own ? [{ title: 'Вернуться к моему файлу', main: true }] : [
+    { title: 'Остаться на примере' }, { title: 'Открыть свой файл', main: true, onclick: () => chooseFile() },
+  ],
 });
 
 /** Линейка риска: где стоит эта оценка. */

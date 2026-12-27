@@ -6,10 +6,19 @@ import tls from 'node:tls';
 
 const WAIT = 20_000, HOME = '127.0.0.1'; // свой компьютер: без шифрования говорим только с ним, в тестах
 const POSTS = [
-  { mail: /@(gmail|googlemail)\.com$/i, server: 'smtp.gmail.com', port: 465, how: 'включите двухэтапный вход и откройте myaccount.google.com/apppasswords' },
-  { mail: /@(mail|bk|list|inbox|internet)\.ru$/i, server: 'smtp.mail.ru', port: 465, how: 'настройки Почты Mail.ru, раздел «Безопасность», «Пароли для внешних приложений»' },
+  {
+    mail: /@(gmail|googlemail)\.com$/i, server: 'smtp.gmail.com', port: 465,
+    how: 'включите двухэтапный вход и откройте myaccount.google.com/apppasswords',
+  },
+  {
+    mail: /@(mail|bk|list|inbox|internet)\.ru$/i, server: 'smtp.mail.ru', port: 465,
+    how: 'настройки Почты Mail.ru, раздел «Безопасность», «Пароли для внешних приложений»',
+  },
   { mail: /@(yandex\.[a-z]+|ya\.ru)$/i, server: 'smtp.yandex.ru', port: 465, how: 'id.yandex.ru, раздел «Безопасность», «Пароли приложений»' },
-  { mail: /@(icloud|me|mac)\.com$/i, server: 'smtp.mail.me.com', port: 587, how: 'account.apple.com, раздел «Вход и безопасность», «Пароли приложений»' },
+  {
+    mail: /@(icloud|me|mac)\.com$/i, server: 'smtp.mail.me.com', port: 587,
+    how: 'account.apple.com, раздел «Вход и безопасность», «Пароли приложений»',
+  },
 ];
 /** Сервер для этого адреса и где взять пароль приложения. null: такую почту мы не знаем. */
 export const postOf = address => POSTS.find(({ mail }) => mail.test(address)) ?? null;
@@ -94,7 +103,8 @@ const encoded = text => ([...text].join('').match(/.{1,20}/gsu) ?? ['']).map(par
 const body = text => base64(text).replace(/.{76}/g, '$&\r\n');
 
 function message({ user, to, subject, text, html }) {
-  const border = `tazy-${randomUUID()}`, part = (type, content) => `--${border}\r\nContent-Type: ${type}; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${body(content)}\r\n`;
+  const border = `tazy-${randomUUID()}`,
+    part = (type, content) => `--${border}\r\nContent-Type: ${type}; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${body(content)}\r\n`;
   return [
     `From: ${encoded('Тазы')} <${user}>`, `To: <${to}>`, `Subject: ${encoded(subject)}`, `Date: ${new Date().toUTCString().replace('GMT', '+0000')}`,
     `Message-ID: <${randomUUID()}@tazy>`, 'MIME-Version: 1.0', `Content-Type: multipart/alternative; boundary="${border}"`, '',

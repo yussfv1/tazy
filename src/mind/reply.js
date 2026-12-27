@@ -18,17 +18,28 @@ const ONE = new Set(Object.keys(ABOUT_ONE)), LISTS = new Set(['danger', 'biggest
 
 /** Как спросить о каждой теме. Эти же слова стоят на кнопках, когда пёс не уверен. */
 export const QUESTIONS = {
-  today: 'Что нового сегодня?', summary: 'Что нашлось в файле?', danger: 'Покажи опасные переводы', first: 'С чего начать?', why: 'Почему такой риск?', about: 'Расскажи об этом подробнее',
-  where: 'Где сейчас деньги?', todo: 'Что с ним делать?', call: 'О чём спросить владельца?', victims: 'Кто мог пострадать?', top: 'Кто самый опасный?', groups: 'Есть связанные дела?',
-  wallets: 'Ушли ли деньги в крипту?', biggest: 'Самый крупный перевод', night: 'Что было ночью?', cash: 'Кто снимал наличные?', kinds: 'Какие схемы нашлись?', city: 'В каком городе больше опасных?',
-  date: 'Самый опасный день', count: 'Сколько всего переводов?', marked: 'Что я отметил?', next: 'Сколько времени осталось?', safe: 'Можно ли доверять этому счёту?', open: 'Открой это дело',
-  run: 'Пусти пса по следу', mark: 'Отметь это для проверки', letter: 'Напиши письмо об этом', more: 'Покажи ещё', who: 'Что ты умеешь?', mood: 'Как дела?', ai: 'Ты искусственный интеллект?',
-  wrong: 'Ты ошибся', duty: 'Как включить дежурство?', above: 'Как поставить тебя поверх окон?', hush: 'Отвечай вслух', hide: 'Спрячь суммы', forget: 'Забудь всё', tour: 'Как пользоваться приложением?',
-  report: 'Сделай отчёт', file: 'Как открыть свой файл?', install: 'Как установить приложение на телефон?', parts: 'Какие есть разделы?', risk: 'Как ты считаешь риск?', voice: 'Можно спросить тебя голосом?',
-  privacy: 'Мои данные куда-нибудь уходят?', mail: 'Ты работаешь ночью?', accuracy: 'Насколько ты точный?', fox: 'Кто такая лиса?', tazy: 'Почему тебя зовут Тазы?', connect: 'Можно подключить Kaspi?',
-  limit: 'Когда ты лаешь?', block: 'Можешь заблокировать счёт?', graph: 'Что значат кружки и стрелки?', scheme: 'Какие бывают схемы?', mule: 'Кто такой дроппер?', scammed: 'Меня обманули мошенники',
-  caller: 'Мне звонят из банка', stranger: 'Мне пришли чужие деньги', cancel: 'Как отменить перевод?', iban: 'Что такое IBAN?', transfer: 'Что такое транзакция?', credit: 'На меня взяли кредит',
-  protect: 'Как защититься от мошенников?', crypto: 'Что такое криптокошелёк?', frozen: 'Почему банк держит мой перевод?', laundering: 'Что такое отмывание денег?', hello: 'Привет', bark: 'Погавкай',
+  today: 'Что нового сегодня?', summary: 'Что нашлось в файле?', danger: 'Покажи опасные переводы', first: 'С чего начать?',
+  why: 'Почему такой риск?', about: 'Расскажи об этом подробнее',
+  where: 'Где сейчас деньги?', todo: 'Что с ним делать?', call: 'О чём спросить владельца?', victims: 'Кто мог пострадать?',
+  top: 'Кто самый опасный?', groups: 'Есть связанные дела?',
+  wallets: 'Ушли ли деньги в крипту?', biggest: 'Самый крупный перевод', night: 'Что было ночью?', cash: 'Кто снимал наличные?',
+  kinds: 'Какие схемы нашлись?', city: 'В каком городе больше опасных?',
+  date: 'Самый опасный день', count: 'Сколько всего переводов?', marked: 'Что я отметил?', next: 'Сколько времени осталось?',
+  safe: 'Можно ли доверять этому счёту?', open: 'Открой это дело',
+  run: 'Пусти пса по следу', mark: 'Отметь это для проверки', letter: 'Напиши письмо об этом', more: 'Покажи ещё', who: 'Что ты умеешь?',
+  mood: 'Как дела?', ai: 'Ты искусственный интеллект?',
+  wrong: 'Ты ошибся', duty: 'Как включить дежурство?', above: 'Как поставить тебя поверх окон?', hush: 'Отвечай вслух', hide: 'Спрячь суммы',
+  forget: 'Забудь всё', tour: 'Как пользоваться приложением?',
+  report: 'Сделай отчёт', file: 'Как открыть свой файл?', install: 'Как установить приложение на телефон?', parts: 'Какие есть разделы?',
+  risk: 'Как ты считаешь риск?', voice: 'Можно спросить тебя голосом?',
+  privacy: 'Мои данные куда-нибудь уходят?', mail: 'Ты работаешь ночью?', accuracy: 'Насколько ты точный?', fox: 'Кто такая лиса?',
+  tazy: 'Почему тебя зовут Тазы?', connect: 'Можно подключить Kaspi?',
+  limit: 'Когда ты лаешь?', block: 'Можешь заблокировать счёт?', graph: 'Что значат кружки и стрелки?', scheme: 'Какие бывают схемы?',
+  mule: 'Кто такой дроппер?', scammed: 'Меня обманули мошенники',
+  caller: 'Мне звонят из банка', stranger: 'Мне пришли чужие деньги', cancel: 'Как отменить перевод?', iban: 'Что такое IBAN?',
+  transfer: 'Что такое транзакция?', credit: 'На меня взяли кредит',
+  protect: 'Как защититься от мошенников?', crypto: 'Что такое криптокошелёк?', frozen: 'Почему банк держит мой перевод?',
+  laundering: 'Что такое отмывание денег?', hello: 'Привет', bark: 'Погавкай',
 };
 
 let net = null; // сеть распаковываем при первом вопросе, чтобы приложение открывалось быстро
@@ -45,7 +56,10 @@ export function reply(text, world) {
   const asked = world.result ? askedAbout(text, world.result) : NOTHING, guesses = guess(text, net);
   const topic = choose(guesses, asked, world), subject = asked.one ?? world.subject ?? null;
   const answer = answerFor(topic, { ...world, asked, subject, text, guesses });
-  return { topic, subject: null, now: null, draft: null, ...answer, more: list(answer.more), items: list(answer.items), buttons: list(answer.buttons), chips: list(answer.chips).slice(0, 3) };
+  return {
+    topic, subject: null, now: null, draft: null, ...answer, more: list(answer.more), items: list(answer.items), buttons: list(answer.buttons),
+    chips: list(answer.chips).slice(0, 3),
+  };
 }
 const list = value => (value ?? []).filter(Boolean);
 
@@ -66,15 +80,32 @@ function choose([best, ...rest], asked, { result }) {
 function answerFor(topic, world) {
   const { result, asked, guesses, shown } = world;
   if (topic === 'unsure') {
-    const near = guesses.filter(({ topic: id, share }) => share > HINT && QUESTIONS[id] && (result || !NEED_FILE.has(id))).slice(0, 3).map(({ topic: id }) => QUESTIONS[id]);
-    return { say: near.length ? 'Не уверен, что понял. Вы об этом?' : 'Не понял вопроса. Спросите проще, например так:', chips: near.length ? near : result ? ['Что нового сегодня?', 'С чего начать?', 'Что ты умеешь?'] : ['Что ты умеешь?', 'Как защититься от мошенников?'] };
+    const near = guesses.filter(({ topic: id, share }) => share > HINT && QUESTIONS[id] && (result
+      || !NEED_FILE.has(id))).slice(0, 3).map(({ topic: id }) => QUESTIONS[id]);
+    return {
+      say: near.length ? 'Не уверен, что понял. Вы об этом?' : 'Не понял вопроса. Спросите проще, например так:',
+      chips: near.length
+        ? near
+        : result
+        ? ['Что нового сегодня?', 'С чего начать?', 'Что ты умеешь?']
+        : ['Что ты умеешь?', 'Как защититься от мошенников?'],
+    };
   }
-  if (topic === 'missing') return { say: `В файле нет такого номера: ${asked.strangers[0]}. Это не значит, что он чистый, я его просто не знаю.`, chips: ['Кто самый опасный?', 'Как защититься от мошенников?'] };
-  if (topic === 'more') return shown?.items.length > shown?.count ? { say: 'Вот ещё.', items: shown.items.slice(shown.count) } : { say: 'Это всё, что есть. Спросите что-нибудь другое.', chips: ['С чего начать?', 'Что ты умеешь?'] };
+  if (topic === 'missing') return {
+    say: `В файле нет такого номера: ${asked.strangers[0]}. Это не значит, что он чистый, я его просто не знаю.`,
+    chips: ['Кто самый опасный?', 'Как защититься от мошенников?'],
+  };
+  if (topic === 'more') return shown?.items.length > shown?.count
+    ? { say: 'Вот ещё.', items: shown.items.slice(shown.count) }
+    : { say: 'Это всё, что есть. Спросите что-нибудь другое.', chips: ['С чего начать?', 'Что ты умеешь?'] };
   if (NEED_FILE.has(topic) && !result) {
-    return { say: 'Сначала откройте файл с переводами, и я отвечу.', buttons: [button('Открыть файл', 'file', { main: true }), button('Взять пример', 'example')], chips: ['Какой нужен файл?', 'Что ты умеешь?'] };
+    return {
+      say: 'Сначала откройте файл с переводами, и я отвечу.',
+      buttons: [button('Открыть файл', 'file', { main: true }), button('Взять пример', 'example')], chips: ['Какой нужен файл?', 'Что ты умеешь?'],
+    };
   }
-  const known = world.subject && (!result || !itemOf(result, world.subject)) ? { ...world, subject: null } : world; // файл поменялся, и того счёта в нём больше нет
+  // файл поменялся, и того счёта в нём больше нет
+  const known = world.subject && (!result || !itemOf(result, world.subject)) ? { ...world, subject: null } : world;
   return ANSWERS[LISTS.has(topic) ? listTopic(topic, asked) : topic](known);
 }
 

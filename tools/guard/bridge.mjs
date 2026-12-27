@@ -12,7 +12,9 @@ export async function startBridge({ table, onSay, port }) {
   const answers = {
     table(request, response, seen) {
       const { name, rows, version } = table(), same = seen === String(version);
-      response.writeHead(same ? 204 : 200, { 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'no-store', 'X-Version': String(version), 'X-Name': encodeURIComponent(name) });
+      response.writeHead(same ? 204 : 200, {
+        'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'no-store', 'X-Version': String(version), 'X-Name': encodeURIComponent(name),
+      });
       response.end(same ? undefined : transfersCsv(rows));
     },
     news(request, response) {

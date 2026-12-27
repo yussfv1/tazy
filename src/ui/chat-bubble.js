@@ -14,7 +14,9 @@ let timer = 0, asked = false; // asked: спросили в самом окош�
 /** Счёт или перевод пёс показывает картинкой, остальное говорит облачком. */
 function viewOf(answer) {
   const { topic, subject } = answer;
-  return topic === 'about' && ['account', 'row'].includes(subject?.type) ? { kind: subject.type, id: subject.id } : { kind: 'talk', answer, talks: voice.speaking };
+  return topic === 'about' && ['account', 'row'].includes(subject?.type)
+    ? { kind: subject.type, id: subject.id }
+    : { kind: 'talk', answer, talks: voice.speaking };
 }
 
 /** Пёс ответил. Тревогу на экране обычный ответ не закрывает: она ждёт решения. */

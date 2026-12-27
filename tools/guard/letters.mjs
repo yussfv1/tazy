@@ -39,7 +39,9 @@ function story(alarm, { numbers, told }) {
 /** Пёс залаял. alarms: одна или несколько тревог, самая опасная будет сверху. */
 export function alarmLetter(alarms, { numbers = false, told = new Set() } = {}) {
   const list = [...alarms].sort((a, b) => b.item.score - a.item.score).map(alarm => story(alarm, { numbers, told })), [top] = list;
-  const what = list.length > 1 ? `${cases(list.length)}, риск до ${top.score}` : `${top.name}${top.known ? ', след продолжился' : ''}, риск ${top.score}`;
+  const what = list.length > 1
+    ? `${cases(list.length)}, риск до ${top.score}`
+    : `${top.name}${top.known ? ', след продолжился' : ''}, риск ${top.score}`;
   return letter({
     subject: `Пёс залаял: ${what}`, stories: list.slice(0, MOST),
     after: [

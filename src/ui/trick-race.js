@@ -7,7 +7,10 @@ const BOX = '-72 -126 144 130', TIME = [700, 1900], STRIDE = 0.02; // время
 /** count: сколько переводов в схеме, stop: на каком по счёту залаял или null. Возвращает { node, run(), finish() } */
 export function race(count, stop) {
   const steps = Array.from({ length: count }, () => el('i')), runner = drawing(gallop(0), BOX, 'svg.racer');
-  const node = el('div.race', { role: 'img', 'aria-label': stop === null ? 'Пёс пробежал мимо' : `Пёс залаял на ${stop + 1}-м переводе из ${count}` }, runner, el('div.race-way', null, steps));
+  const node = el(
+    'div.race', { role: 'img', 'aria-label': stop === null ? 'Пёс пробежал мимо' : `Пёс залаял на ${stop + 1}-м переводе из ${count}` }, runner,
+    el('div.race-way', null, steps)
+  );
   const at = (stop ?? count - 1) + 0.5;
 
   const stand = place => {

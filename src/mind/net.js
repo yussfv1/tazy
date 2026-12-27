@@ -8,7 +8,8 @@
 export const PIECES = 8192, WIDTH = 16;
 
 const SHORT = 3, LONG = 5;
-const POLITE = new Set(['пожалуйста', 'пожалуста', 'плиз', 'плз', 'слушай', 'послушай', 'подскажи', 'скажи', 'будь', 'добр', 'добра']); // вежливые слова тему не меняют
+// вежливые слова тему не меняют
+const POLITE = new Set(['пожалуйста', 'пожалуста', 'плиз', 'плз', 'слушай', 'послушай', 'подскажи', 'скажи', 'будь', 'добр', 'добра']);
 
 /** Вопрос по словам. Числа и номера счетов заменяем одним словом: сети важно, что номер есть, а не какой он. */
 export function wordsOf(text) {
@@ -31,7 +32,8 @@ export function piecesOf(words) {
   words.forEach((word, i) => {
     const framed = `<${word}>`;
     cells.push(cellOf(framed));
-    for (let size = SHORT; size <= LONG; size++) for (let at = 0; at + size <= framed.length; at++) if (size < framed.length) cells.push(cellOf(framed.slice(at, at + size)));
+    for (let size = SHORT; size <= LONG; size++) for (let at = 0; at
+      + size <= framed.length; at++) if (size < framed.length) cells.push(cellOf(framed.slice(at, at + size)));
     if (i) cells.push(cellOf(`${words[i - 1]} ${word}`));
   });
   return cells;

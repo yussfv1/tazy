@@ -32,7 +32,9 @@ export async function joinGuard() {
   await openHandle(bridge.handle, 'cases');
   if (!app.result) return true;
   await watch(true);
-  onTalk(answer => answer && bridge.say({ title: safe(answer.say), text: safe(answer.more[0] ?? ''), ms: READ.least + answer.say.length * READ.letter }));
+  onTalk(answer => answer && bridge.say({
+    title: safe(answer.say), text: safe(answer.more[0] ?? ''), ms: READ.least + answer.say.length * READ.letter,
+  }));
   let heard = false; // слушал ли пёс только что
   onVoice(() => {
     if (voice.listening) bridge.say({ title: 'Слушаю вас', text: voice.heard || 'Спросите, например: есть опасные переводы?', ms: 60_000 }, false);

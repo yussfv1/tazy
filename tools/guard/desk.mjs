@@ -30,12 +30,18 @@ export function barkOf(alarm, { hide = false } = {}) {
 export function sayOf({ title = '', text = '', ms = 7000, calm = false }) {
   if (calm) return { kind: 'calm' };
   const short = (words, most) => { const line = String(words); return line.length > most ? `${line.slice(0, most - 1).trimEnd()}…` : line; };
-  return { kind: 'say', pose: 'sit', title: short(title, 220), text: short(text, 160), ms: Math.min(60_000, Number(ms) || 7000), buttons: [], aloud: '' }; // вслух уже говорит само приложение
+  // вслух уже говорит само приложение
+  return {
+    kind: 'say', pose: 'sit', title: short(title, 220), text: short(text, 160), ms: Math.min(60_000, Number(ms) || 7000), buttons: [], aloud: '',
+  };
 }
 
 /** Позвать пса на стол. on(слово): press нажали на пса, open показать путь, close понятно, leave ушёл. tell(новость) передаёт ему, что случилось. */
 export function sitDown(on) {
-  const child = spawn('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', SCRIPT], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+  const child = spawn(
+    'powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', SCRIPT],
+    { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }
+  );
   let here = true, trouble = '';
   child.stdin.on('error', () => {}); // пёс уже ушёл
   child.stderr.on('data', part => { trouble += part; });

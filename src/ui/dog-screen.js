@@ -20,7 +20,10 @@ export function dogScreen() {
   refresh = () => { place.refresh(); rights?.refresh(); news?.refresh(); };
   const screen = el('section.page.wide.duty', null,
     el('header.page-head', null, el('h1', null, 'Дежурство')),
-    el('p.lead', null, 'Пёс проверяет каждый новый перевод, как только он пришёл. Опасный увидит сразу и залает. Поставьте его поверх окон и работайте дальше.'),
+    el(
+      'p.lead', null,
+      'Пёс проверяет каждый новый перевод, как только он пришёл. Опасный увидит сразу и залает. Поставьте его поверх окон и работайте дальше.'
+    ),
     el('div.duty-halves', null, el('div', null, place.node, news?.node),
       el('div', null, rights ? rights.node : el('div.empty-duty', null, el('p', null, 'Псу пока нечего сторожить.'), el('button.main', { type: 'button', onclick: () => chooseFile('dog') }, 'Открыть файл CSV')),
         nightCard())));
@@ -31,7 +34,10 @@ export function dogScreen() {
 /** Место, где пёс живёт. Он один: или здесь, или поверх окон. */
 function kennel(show) {
   const above = canStandAbove(), home = el('div.kennel', { 'data-tour': 'kennel' }), hint = el('p.hint', { 'aria-live': 'polite' });
-  const out = el('button.main', { type: 'button', 'data-tour': 'stand', onclick: () => stand(!post.above).catch(problem => { console.warn(problem); hint.textContent = 'Окошко не открылось. Нажмите ещё раз.'; }) });
+  const out = el('button.main', {
+    type: 'button', 'data-tour': 'stand',
+    onclick: () => stand(!post.above).catch(problem => { console.warn(problem); hint.textContent = 'Окошко не открылось. Нажмите ещё раз.'; }),
+  });
   const demo = el('button', { type: 'button', onclick: () => (post.showing ? stopShow() : startShow()) });
   return {
     node: el('div', null, home, el('div.actions', null, above && out, show && demo), hint),

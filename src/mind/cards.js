@@ -14,10 +14,14 @@ export const byRisk = (a, b) => b.risk.score - a.risk.score || b.amount - a.amou
 // Карточка в ответе: куда ведёт (type и id), что написано и какая оценка.
 // key не меняется, когда в файл дописали строки и номера дел сдвинулись, см. src/ui/moved.js
 const CARDS = {
-  case: item => ({ id: item.number, key: item.rows[0].id, title: item.name, note: `Дело ${item.number}. ${item.now.text || item.story}`, score: item.score }),
+  case: item => ({
+    id: item.number, key: item.rows[0].id, title: item.name, note: `Дело ${item.number}. ${item.now.text || item.story}`, score: item.score,
+  }),
   group: group => ({ id: group.number, key: group.shared[0].id, title: group.title, note: group.when, score: group.score }),
   account: ({ id, role, risk }) => ({ id, title: `${id}, ${role}`, note: `${risk.reasons[0].text}.`, score: risk.score }),
-  row: ({ id, amount, time, from, to, risk }) => ({ id, title: `${money(amount)}, ${dayAndClock(time)}`, note: `${from} → ${to}. ${risk.reasons[0].text}.`, score: risk.score }),
+  row: ({ id, amount, time, from, to, risk }) => ({
+    id, title: `${money(amount)}, ${dayAndClock(time)}`, note: `${from} → ${to}. ${risk.reasons[0].text}.`, score: risk.score,
+  }),
 };
 export const card = (type, item) => ({ type, ...CARDS[type](item) });
 export const cards = (type, list, most = 50) => list.slice(0, most).map(item => card(type, item));

@@ -8,8 +8,13 @@ import { HOT, button, card, cards, cases } from './cards.js';
 import { itemOf } from './about-file.js';
 import { letterAbout } from './letter.js';
 
-const WHICH = { say: 'Про какой счёт или дело рассказать? Назовите номер, например «счёт 162» или «дело 5». Или откройте его на экране.', chips: ['С чего начать?', 'Кто самый опасный?'] };
-const NAMES = { case: item => `дело «${item.name}»`, group: item => `группу «${item.title}»`, account: item => `счёт ${item.id}`, row: item => `перевод ${item.id}` };
+const WHICH = {
+  say: 'Про какой счёт или дело рассказать? Назовите номер, например «счёт 162» или «дело 5». Или откройте его на экране.',
+  chips: ['С чего начать?', 'Кто самый опасный?'],
+};
+const NAMES = {
+  case: item => `дело «${item.name}»`, group: item => `группу «${item.title}»`, account: item => `счёт ${item.id}`, row: item => `перевод ${item.id}`,
+};
 const sentences = reasons => reasons.map(({ text }) => `${text}.`);
 
 /** Дело, к которому относится счёт или перевод. У счёта берём самое опасное. */
@@ -29,44 +34,69 @@ export const ABOUT_ONE = {
     if (type === 'row') {
       return {
         say: `Перевод ${item.id}: ${money(item.amount)} со счёта ${item.from} на ${item.to}. Риск ${item.risk.score} из 100, ${item.risk.level.name}.`,
-        more: [`${dayAndClock(item.time)}, ${item.city}, ${channelName(item.channel)}.`, ...sentences(item.risk.reasons)], items: [card('row', item), ...cards('case', item.cases, 1)], chips,
+        more: [`${dayAndClock(item.time)}, ${item.city}, ${channelName(item.channel)}.`, ...sentences(item.risk.reasons)],
+        items: [card('row', item), ...cards('case', item.cases, 1)], chips,
       };
     }
     if (type === 'account') {
       const side = (rows, word) => rows.length && `${word} ${transfers(rows.length)} на ${money(total(rows))}`;
       return {
-        say: explainAccount(item).who, more: [[side(item.in, 'Получил'), side(item.out, 'отправил')].filter(Boolean).join(', ').replace(/^о/, 'О') + '.', ...sentences(item.risk.reasons)],
-        items: item.cases.length ? cards('case', item.cases) : [card('account', item)], chips: ['Почему такой риск?', 'О чём спросить владельца?', 'Есть связанные дела?'],
+        say: explainAccount(item).who,
+        more: [
+          [side(item.in, 'Получил'), side(item.out, 'отправил')].filter(Boolean).join(', ').replace(/^о/, 'О') + '.', ...sentences(item.risk.reasons),
+        ],
+        items: item.cases.length ? cards('case', item.cases) : [card('account', item)],
+        chips: ['Почему такой риск?', 'О чём спросить владельца?', 'Есть связанные дела?'],
       };
     }
-    return { say: `${item.title}. ${item.story}`, more: [item.now?.text, `${item.ask}.`], items: [card(type, item)], buttons: [button('Пустить пса по следу', 'run', { type, id: item.number })], chips };
+    return {
+      say: `${item.title}. ${item.story}`, more: [item.now?.text, `${item.ask}.`], items: [card(type, item)],
+      buttons: [button('Пустить пса по следу', 'run', { type, id: item.number })], chips,
+    };
   }),
 
   why: about((world, item, { type }) => {
     const risk = type === 'case' ? item.top.risk : item.risk, chips = ['Что с ним делать?', 'Как ты считаешь риск?', 'Ты ошибся'];
     if (!risk) return { say: item.story, more: [`${item.ask}.`], chips };
     const [first, ...rest] = sentences(risk.reasons);
-    return { say: risk.score < HOT ? `Риск низкий, ${risk.score} из 100. ${first}` : `Риск ${risk.score} из 100. ${first}`, more: [type === 'case' && item.story, ...rest], items: [card(type, item)], chips };
+    return {
+      say: risk.score < HOT ? `Риск низкий, ${risk.score} из 100. ${first}` : `Риск ${risk.score} из 100. ${first}`,
+      more: [type === 'case' && item.story, ...rest], items: [card(type, item)], chips,
+    };
   }),
 
   /** Где деньги. Если дело не назвали, показываем все, где их ещё можно остановить. */
   where(world) {
-    const { result, subject } = world, item = subject && itemOf(result, subject), found = item && caseOf(subject, item), chips = ['Что с ним делать?', 'Сколько времени осталось?'];
-    if (found) return { say: found.now.text || 'По файлу не видно, где эти деньги сейчас.', more: [found.now.left > 0 && `${found.ask}.`], subject, items: [card('case', found)], buttons: [button('Показать путь', 'run', { type: 'case', id: found.number })], chips };
+    const { result, subject } = world, item = subject && itemOf(result, subject), found = item && caseOf(subject, item),
+      chips = ['Что с ним делать?', 'Сколько времени осталось?'];
+    if (found) return {
+      say: found.now.text || 'По файлу не видно, где эти деньги сейчас.', more: [found.now.left > 0 && `${found.ask}.`], subject,
+      items: [card('case', found)], buttons: [button('Показать путь', 'run', { type: 'case', id: found.number })], chips,
+    };
     if (item) return { say: 'С этим счётом подозрительных дел нет, искать нечего.', subject, chips: ['С чего начать?'] };
-    const list = result.cases.filter(({ now }) => now.left > 0).sort((a, b) => b.now.left - a.now.left), left = list.reduce((sum, { now }) => sum + now.left, 0);
+    const list = result.cases.filter(({ now }) => now.left > 0).sort((a, b) => b.now.left - a.now.left),
+      left = list.reduce((sum, { now }) => sum + now.left, 0);
     if (!list.length) return { say: 'Судя по файлу, все подозрительные деньги уже ушли дальше.', chips: ['С чего начать?'] };
-    return { say: `Судя по файлу, ${money(left)} ещё лежат на последних счетах. Это ${cases(list.length)}, начните с самого крупного.`, items: cards('case', list), chips: ['С чего начать?', 'Сколько времени осталось?'] };
+    return {
+      say: `Судя по файлу, ${money(left)} ещё лежат на последних счетах. Это ${cases(list.length)}, начните с самого крупного.`,
+      items: cards('case', list), chips: ['С чего начать?', 'Сколько времени осталось?'],
+    };
   },
 
   todo(world) {
     const { result, subject } = world, item = subject && itemOf(result, subject);
-    if (!item) return { say: 'Сначала откройте самое важное дело, потом позвоните владельцу и отметьте дело для проверки.', buttons: [button('Все опасные', 'danger')], chips: ['С чего начать?', 'Кто мог пострадать?'] };
-    const { type, id } = subject, advice = { account: adviceFor, row: adviceForRow }[type]?.(item) ?? (type === 'case' || type === 'group' ? item.ask : null);
+    if (!item) return {
+      say: 'Сначала откройте самое важное дело, потом позвоните владельцу и отметьте дело для проверки.', buttons: [button('Все опасные', 'danger')],
+      chips: ['С чего начать?', 'Кто мог пострадать?'],
+    };
+    const { type, id } = subject,
+      advice = { account: adviceFor, row: adviceForRow }[type]?.(item) ?? (type === 'case' || type === 'group' ? item.ask : null);
     if (!advice) return { say: 'Ничего делать не нужно: здесь всё спокойно.', subject, chips: ['С чего начать?'] };
     return {
-      say: /[.»]$/.test(advice) ? advice : `${advice}.`, more: ['Потом отметьте для проверки: это попадёт в отчёт. Решаете вы, сам я ничего не блокирую.'], subject, items: [card(type, item)],
-      buttons: [button('Отметить для проверки', 'mark', { type, id }), button('Письмо', 'say', { text: 'Напиши письмо об этом' })], chips: ['О чём спросить владельца?', 'Где сейчас деньги?'],
+      say: /[.»]$/.test(advice) ? advice : `${advice}.`,
+      more: ['Потом отметьте для проверки: это попадёт в отчёт. Решаете вы, сам я ничего не блокирую.'], subject, items: [card(type, item)],
+      buttons: [button('Отметить для проверки', 'mark', { type, id }), button('Письмо', 'say', { text: 'Напиши письмо об этом' })],
+      chips: ['О чём спросить владельца?', 'Где сейчас деньги?'],
     };
   },
 
@@ -74,30 +104,41 @@ export const ABOUT_ONE = {
     const owner = ownerOf(world, subject, item), { questions } = explainAccount(owner), [first, ...rest] = questions;
     if (!first) return { say: `Счёт ${owner.id} спокойный, звонить владельцу незачем.`, chips: ['С чего начать?'] };
     return {
-      say: `Позвоните владельцу ${owner.id} и спросите: «${first}»`, more: [...rest.map(text => `Потом: «${text}»`), 'Говорите спокойно и не обвиняйте: человек мог сам пострадать.'],
-      items: [card('account', owner)], buttons: [button('Скопировать вопросы', 'copy', { text: questions.map((text, i) => `${i + 1}. ${text}`).join('\n') })], chips: ['Что с ним делать?', 'Напиши письмо об этом'],
+      say: `Позвоните владельцу ${owner.id} и спросите: «${first}»`,
+      more: [...rest.map(text => `Потом: «${text}»`), 'Говорите спокойно и не обвиняйте: человек мог сам пострадать.'],
+      items: [card('account', owner)],
+      buttons: [button('Скопировать вопросы', 'copy', { text: questions.map((text, i) => `${i + 1}. ${text}`).join('\n') })],
+      chips: ['Что с ним делать?', 'Напиши письмо об этом'],
     };
   }),
 
   /** Когда деньги уйдут дальше. В старом файле это уже случилось, поэтому говорим, как быстро они шли. */
   next(world) {
-    const { result, subject, now } = world, item = subject && itemOf(result, subject), found = (item && caseOf(subject, item)) ?? result.cases.find(({ now: { left }, kind }) => left > 0 && kind === 'chain');
+    const { result, subject, now } = world, item = subject && itemOf(result, subject),
+      found = (item && caseOf(subject, item)) ?? result.cases.find(({ now: { left }, kind }) => left > 0 && kind === 'chain');
     const duty = 'Когда я сторожу новые переводы, то в каждой тревоге пишу, сколько осталось времени.';
     if (!found) return { say: duty, chips: ['Как включить дежурство?'] };
-    const step = nextStep(found.rows), base = { subject: { type: 'case', id: found.number }, items: [card('case', found)], chips: ['Где сейчас деньги?', 'Что с ним делать?'] };
+    const step = nextStep(found.rows),
+      base = { subject: { type: 'case', id: found.number }, items: [card('case', found)], chips: ['Где сейчас деньги?', 'Что с ним делать?'] };
     if (!step) return { ...base, say: found.now.text || duty, more: [found.now.text && duty] };
     return {
-      ...base, say: `В деле «${found.name}» деньги лежали на каждом счёте в среднем ${duration(step.wait)}. Значит, дальше ${step.time < now ? 'их ждали' : 'они уйдут'} около ${dayAndClock(step.time)}.`,
+      ...base,
+      say: `В деле «${found.name}» деньги лежали на каждом счёте в среднем ${duration(step.wait)}. Значит, дальше ${step.time < now ? 'их ждали' : 'они уйдут'} около ${dayAndClock(step.time)}.`,
       more: [step.time < now && 'Это время уже прошло, а следующего перевода в файле нет. Возможно, деньги ещё на месте.', found.now.text, duty],
     };
   },
 
   safe(world) {
     const { result, subject } = world, account = subject?.type === 'account' && itemOf(result, subject);
-    if (!account) return { say: 'Назовите номер счёта, и я скажу, что о нём известно. Если счёта нет в файле, я его просто не знаю.', chips: ['Как защититься от мошенников?', 'Кто самый опасный?'] };
+    if (!account) return {
+      say: 'Назовите номер счёта, и я скажу, что о нём известно. Если счёта нет в файле, я его просто не знаю.',
+      chips: ['Как защититься от мошенников?', 'Кто самый опасный?'],
+    };
     const { id, risk } = account, calm = risk.score < HOT;
     return {
-      say: calm ? `По этому файлу счёт ${id} спокойный: риск ${risk.score} из 100.` : `Осторожно: у счёта ${id} риск ${risk.score} из 100. ${risk.reasons[0].text}.`,
+      say: calm
+        ? `По этому файлу счёт ${id} спокойный: риск ${risk.score} из 100.`
+        : `Осторожно: у счёта ${id} риск ${risk.score} из 100. ${risk.reasons[0].text}.`,
       more: [calm ? 'Но я вижу только один файл. Если сомневаетесь, позвоните человеку по номеру, который знаете сами.' : 'Не переводите, пока не узнаете, кто это и за что платите.'],
       subject, items: [card('account', account)], chips: ['Почему такой риск?', 'Как защититься от мошенников?'],
     };
@@ -105,28 +146,45 @@ export const ABOUT_ONE = {
 
   /** «А как посмотреть?» Открываем сразу и подсказываем, как сделать это самому. */
   open(world) {
-    const { result, subject, text } = world, item = subject && itemOf(result, subject), chips = ['Почему такой риск?', 'Пусти пса по следу', 'Что с ним делать?'];
-    if (!item) return { say: 'Нажмите на любую карточку под моим ответом, и я её открою. Всё опасное лежит в разделе «Опасные».', buttons: [button('Все опасные', 'danger')], chips: ['С чего начать?', 'Кто самый опасный?'] };
+    const { result, subject, text } = world, item = subject && itemOf(result, subject),
+      chips = ['Почему такой риск?', 'Пусти пса по следу', 'Что с ним делать?'];
+    if (!item) return {
+      say: 'Нажмите на любую карточку под моим ответом, и я её открою. Всё опасное лежит в разделе «Опасные».',
+      buttons: [button('Все опасные', 'danger')], chips: ['С чего начать?', 'Кто самый опасный?'],
+    };
     const how = /(как|где|куда)/.test(text.toLowerCase()) ? ' Можно и самому: нажмите на карточку под моим ответом.' : '';
-    return { say: `Открываю ${NAMES[subject.type](item)}.${how}`, now: { what: 'open', ...subject }, items: how ? [card(subject.type, item)] : [], chips };
+    return {
+      say: `Открываю ${NAMES[subject.type](item)}.${how}`, now: { what: 'open', ...subject }, items: how ? [card(subject.type, item)] : [], chips,
+    };
   },
 
   run(world) {
     const { result, subject } = world, item = subject && itemOf(result, subject), found = item ? caseOf(subject, item) : result.cases[0];
     if (!found) return { say: 'Здесь нет подозрительного пути, бежать не по чему.', chips: ['С чего начать?'] };
-    return { say: `Беру след: ${found.name}.`, now: { what: 'run', type: 'case', id: found.number }, subject: { type: 'case', id: found.number }, chips: ['Где сейчас деньги?', 'Что с ним делать?'] };
+    return {
+      say: `Беру след: ${found.name}.`, now: { what: 'run', type: 'case', id: found.number }, subject: { type: 'case', id: found.number },
+      chips: ['Где сейчас деньги?', 'Что с ним делать?'],
+    };
   },
 
   mark: about((world, item, subject) => {
     const done = world.marked.some(({ type, id }) => type === subject.type && id === subject.id), name = NAMES[subject.type](item);
-    return { say: done ? `Уже отмечено: ${name}.` : `Отметил для проверки ${name}. Найдёте в отчёте.`, now: done ? null : { what: 'mark', on: true, ...subject }, chips: ['Что я отметил?', 'Напиши письмо об этом'] };
+    return {
+      say: done ? `Уже отмечено: ${name}.` : `Отметил для проверки ${name}. Найдёте в отчёте.`,
+      now: done ? null : { what: 'mark', on: true, ...subject }, chips: ['Что я отметил?', 'Напиши письмо об этом'],
+    };
   }),
 
   letter(world) {
-    const { result, subject, file } = world, item = subject && itemOf(result, subject), draft = letterAbout({ result, file, subject: item && subject, item });
+    const { result, subject, file } = world, item = subject && itemOf(result, subject),
+      draft = letterAbout({ result, file, subject: item && subject, item });
     return {
-      say: item ? `Готов черновик письма про ${NAMES[subject.type](item)}. Проверьте его перед отправкой.` : 'Готов черновик письма про весь файл. Проверьте его перед отправкой.',
-      subject: item ? subject : null, draft, buttons: [button('Скопировать', 'copy', { text: draft.text }), button('Открыть в почте', 'mail', { draft })], chips: ['Что с ним делать?', 'Сделай отчёт'],
+      say: item
+        ? `Готов черновик письма про ${NAMES[subject.type](item)}. Проверьте его перед отправкой.`
+        : 'Готов черновик письма про весь файл. Проверьте его перед отправкой.',
+      subject: item ? subject : null, draft,
+      buttons: [button('Скопировать', 'copy', { text: draft.text }), button('Открыть в почте', 'mail', { draft })],
+      chips: ['Что с ним делать?', 'Сделай отчёт'],
     };
   },
 };

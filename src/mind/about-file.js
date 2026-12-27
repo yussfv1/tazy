@@ -27,7 +27,8 @@ export const ABOUT_FILE = {
   },
 
   summary({ result: { cases: found, groups, summary } }) {
-    const what = `${transfers(summary.count)} за ${fullPeriod(summary.from, summary.to)}`, left = total(found.map(({ now }) => ({ amount: now.left })));
+    const what = `${transfers(summary.count)} за ${fullPeriod(summary.from, summary.to)}`,
+      left = total(found.map(({ now }) => ({ amount: now.left })));
     if (!found.length) return { say: `Проверил ${what}. Подозрительных схем не нашёл.`, chips: ['Самый крупный перевод', 'Как ты считаешь риск?'] };
     return {
       say: `Проверил ${what}. Нашёл ${cases(found.length)}, в них ${risky3(summary.suspicious)}.`,
@@ -35,15 +36,21 @@ export const ABOUT_FILE = {
         left > 0 && `Судя по файлу, ${money(left)} ещё лежат на последних счетах. Их можно успеть остановить.`,
         groups.length > 0 && `Есть дела, которые связаны между собой: ${plural(groups.length, 'группа', 'группы', 'групп')}.`,
       ],
-      items: cards('case', found, 3), buttons: [ALL_RISKY, button('Отчёт', 'report')], chips: ['С чего начать?', 'Какие схемы нашлись?', 'Кто самый опасный?'],
+      items: cards('case', found, 3), buttons: [ALL_RISKY, button('Отчёт', 'report')],
+      chips: ['С чего начать?', 'Какие схемы нашлись?', 'Кто самый опасный?'],
     };
   },
 
   danger({ result: { rows, summary }, asked }) {
     const words = conditions(asked), found = pickRows(rows, asked).filter(risky).sort(byRisk), sum = money(total(found));
-    if (!found.length) return { say: words ? `${capital(words)}: опасных переводов нет.` : 'Опасных переводов в файле нет.', chips: ['Что нашлось в файле?', 'Самый крупный перевод'] };
+    if (!found.length) return {
+      say: words ? `${capital(words)}: опасных переводов нет.` : 'Опасных переводов в файле нет.',
+      chips: ['Что нашлось в файле?', 'Самый крупный перевод'],
+    };
     return {
-      say: words ? `${capital(words)}: ${risky3(found.length)}, вместе ${sum}.` : `В файле ${risky3(found.length)}, вместе ${sum}. Из них сложились ${cases(summary.cases)}.`,
+      say: words
+        ? `${capital(words)}: ${risky3(found.length)}, вместе ${sum}.`
+        : `В файле ${risky3(found.length)}, вместе ${sum}. Из них сложились ${cases(summary.cases)}.`,
       items: cards('row', found), buttons: [button(`Показать все ${number(summary.suspicious)}`, 'danger')],
       chips: ['С чего начать?', 'Кто самый опасный?', 'Кто мог пострадать?'],
     };
@@ -54,10 +61,13 @@ export const ABOUT_FILE = {
     if (!found.length) return { say: 'Подозрительных дел в файле нет, поэтому спешить некуда.', chips: ['Самый крупный перевод'] };
     const [top] = found, rich = found.reduce((best, item) => (item.now.left > best.now.left ? item : best)), start = rich.now.left ? rich : top;
     return {
-      say: rich.now.left ? `Начните с дела «${rich.name}». Там ещё ${money(rich.now.left)}, их можно успеть остановить.` : `Начните с дела «${top.name}». Риск ${top.score} из 100, выше нет.`,
+      say: rich.now.left
+        ? `Начните с дела «${rich.name}». Там ещё ${money(rich.now.left)}, их можно успеть остановить.`
+        : `Начните с дела «${top.name}». Риск ${top.score} из 100, выше нет.`,
       more: [`${start.ask}.`, start !== top && `А самый высокий риск у дела «${top.name}»: ${top.score} из 100.`],
       subject: { type: 'case', id: start.number }, items: cards('case', [...new Set([start, top])]),
-      buttons: [button('Пустить пса по следу', 'run', { type: 'case', id: start.number })], chips: ['Что с ним делать?', 'О чём спросить владельца?', 'Где сейчас деньги?'],
+      buttons: [button('Пустить пса по следу', 'run', { type: 'case', id: start.number })],
+      chips: ['Что с ним делать?', 'О чём спросить владельца?', 'Где сейчас деньги?'],
     };
   },
 
@@ -82,7 +92,9 @@ export const ABOUT_FILE = {
   },
 
   groups({ result: { groups } }) {
-    if (!groups.length) return { say: 'Связанных дел нет: одни и те же посредники в разных делах не встречаются.', chips: ['С чего начать?', 'Кто самый опасный?'] };
+    if (!groups.length) return {
+      say: 'Связанных дел нет: одни и те же посредники в разных делах не встречаются.', chips: ['С чего начать?', 'Кто самый опасный?'],
+    };
     const [first] = groups, many = groups.reduce((sum, group) => sum + group.cases.length, 0);
     return {
       say: `Да, связаны ${cases(many)}. Они сходятся в ${plural(groups.length, 'группу', 'группы', 'групп')}: там одни и те же посредники.`,
@@ -98,7 +110,9 @@ export const ABOUT_FILE = {
   }),
 
   marked({ marked, result }) {
-    if (!marked.length) return { say: 'Вы пока ничего не отметили. Откройте дело и нажмите «Отметить для проверки» или скажите мне: отметь это дело.', chips: ['С чего начать?'] };
+    if (!marked.length) return {
+      say: 'Вы пока ничего не отметили. Откройте дело и нажмите «Отметить для проверки» или скажите мне: отметь это дело.', chips: ['С чего начать?'],
+    };
     return {
       say: `Для проверки отмечено: ${marked.length}.`, items: marked.map(({ type, id }) => card(type, itemOf(result, { type, id }))),
       buttons: [button('Открыть отчёт', 'report', { main: true })], chips: ['Напиши письмо начальнику', 'С чего начать?'],

@@ -29,7 +29,8 @@ export function dangerScreen() {
   const table = rowsTable(matching(), { memory: view.table, onRow: row => open('row', row.id) });
   const change = next => { Object.assign(view, next); table.show(matching()); };
   const picks = el('div'), draw = () => picks.replaceChildren(choice('Какие показать', [
-    { id: 'all', title: 'Все', count: number(rows.length) }, { id: 'left', title: 'Деньги ещё на счёте', count: number(LISTS.left.length) }, { id: 'marked', title: 'Отмеченные', count: number(LISTS.marked.length) },
+    { id: 'all', title: 'Все', count: number(rows.length) }, { id: 'left', title: 'Деньги ещё на счёте', count: number(LISTS.left.length) },
+    { id: 'marked', title: 'Отмеченные', count: number(LISTS.marked.length) },
   ], view.show, show => { change({ show }); draw(); picks.querySelector('[aria-pressed=true]').focus(); }));
   draw();
 
@@ -41,7 +42,9 @@ export function dangerScreen() {
     el('dl.facts', null,
       fact(number(rows.length), plural(rows.length, 'перевод', 'перевода', 'переводов').split('\u00A0').at(-1), 'high'),
       fact(money(total(rows)), 'вместе'), left > 0 && fact(money(left), 'ещё на счетах'), fact(number(cases.length), plural(cases.length, 'дело', 'дела', 'дел').split('\u00A0').at(-1))),
-    urgent.length > 0 && el('section', null, el('h2', null, 'Сначала это: деньги ещё на счёте'), el('ul.urgent', null, urgent.slice(0, URGENT).map(urgentCard))),
+    urgent.length > 0 && el(
+      'section', null, el('h2', null, 'Сначала это: деньги ещё на счёте'), el('ul.urgent', null, urgent.slice(0, URGENT).map(urgentCard))
+    ),
     el('section', null, el('h2', null, 'Все опасные переводы'),
       el('div.table-tools', null, picks,
         el('label.search', null, icon('search'), el('input', { type: 'search', placeholder: 'Счёт, операция, дата или сумма', 'aria-label': 'Поиск по таблице', value: view.query, oninput: event => change({ query: event.target.value }) }))),

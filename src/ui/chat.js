@@ -22,8 +22,12 @@ export const onChat = callback => { listeners.push(callback); };
 
 const dog = chatDog(), state = el('small'), trouble = el('p.chat-trouble', { role: 'alert' });
 const log = el('div.chat-log', { role: 'log', 'aria-label': 'Разговор', tabindex: 0 }), hints = el('div.chat-hints');
-const input = el('input', { type: 'text', placeholder: 'Спросите про счёт, день или банк', 'aria-label': 'Вопрос', autocomplete: 'off', enterkeyhint: 'send', maxlength: 300, oninput: () => drawTools() });
-const send = el('button.icon.main', { type: 'submit', 'aria-label': 'Спросить' }, icon('send')), mic = el('button.icon', { type: 'button', onclick: hearDog });
+const input = el('input', {
+  type: 'text', placeholder: 'Спросите про счёт, день или банк', 'aria-label': 'Вопрос', autocomplete: 'off', enterkeyhint: 'send', maxlength: 300,
+  oninput: () => drawTools(),
+});
+const send = el('button.icon.main', { type: 'submit', 'aria-label': 'Спросить' }, icon('send')),
+  mic = el('button.icon', { type: 'button', onclick: hearDog });
 const sound = el('button.icon.quiet', { type: 'button', onclick: () => { if (post.speak) quiet(); allow({ speak: !post.speak }); } });
 let drawn = [], hidden = false; // какие реплики уже на экране и спрятаны ли в них числа
 
@@ -32,7 +36,10 @@ fill(panel,
     el('button.icon.quiet', { type: 'button', 'aria-label': 'Стереть разговор', title: 'Стереть разговор', onclick: clearTalk }, icon('erase')),
     el('button.icon.quiet', { type: 'button', 'aria-label': 'Закрыть чат', title: 'Закрыть', onclick: () => closeChat() }, icon('close'))),
   log, trouble,
-  el('form.chat-ask', { onsubmit: event => { event.preventDefault(); const text = input.value; input.value = ''; askDog(text); drawTools(); } }, input, send, mic),
+  el(
+    'form.chat-ask', { onsubmit: event => { event.preventDefault(); const text = input.value; input.value = ''; askDog(text); drawTools(); } }, input,
+    send, mic
+  ),
   el('p.hint.chat-note', null, icon('lock'), 'Отвечаю прямо здесь, без интернета'));
 panel.addEventListener('keydown', event => { if (event.key === 'Escape') closeChat(); });
 
@@ -122,7 +129,17 @@ function drawTools() {
   label(sound, post.speak ? 'loud' : 'mute', post.speak ? 'Не отвечать вслух' : 'Отвечать вслух', post.speak);
   sound.hidden = !canSpeak();
   input.placeholder = listening ? heard || 'Говорите…' : 'Спросите про счёт, день или банк';
-  state.textContent = listening ? 'слушаю вас' : speaking ? 'говорю' : post.looking ? 'вижу файл и одно окно' : post.watching ? 'слежу за файлом' : app.file ? 'вижу только ваш файл' : 'жду файл';
+  state.textContent = listening
+    ? 'слушаю вас'
+    : speaking
+    ? 'говорю'
+    : post.looking
+    ? 'вижу файл и одно окно'
+    : post.watching
+    ? 'слежу за файлом'
+    : app.file
+    ? 'вижу только ваш файл'
+    : 'жду файл';
   trouble.textContent = voice.trouble;
   trouble.hidden = !voice.trouble;
   panel.classList.toggle('listening', listening);

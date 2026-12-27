@@ -103,7 +103,7 @@
 .dogbox .ask { display: flex; align-items: center; gap: 10px; padding: calc(var(--pad) * .6) var(--pad) calc(var(--pad) * .8); }
 .dogbox .ask input { flex: 1; min-width: 0; width: 0; }
 .dogbox .ask input::placeholder { color: var(--mute); opacity: 1; }
-.dogbox .ask button.link { flex: none; font-size: .87em; }
+.dogbox .ask button.link { flex: none; min-height: var(--tall); font-size: .87em; }
 
 /* «Показ»: полоска, из которой видно, что это не настоящее время */
 .dogbox .strip { position: relative; display: flex; align-items: center; gap: 10px; padding: 4px var(--pad) 5px; background: #2c313a; color: #fff; font-size: .87em; }

@@ -18,7 +18,7 @@ export function rulesScreen() {
     el('p.lead', null, `${SIGNS}. Чем больше число слева, тем сильнее признак.`),
     el('ul.signs', null, [...FINDS].sort((a, b) => b.weight - a.weight).map(sign => el('li', null,
       el('b.num', null, String(sign.weight)),
-      el('h3', null, sign.name),
+      el('h3', null, sign.name, sign.own && el('small', null, 'придумали мы')),
       el('p', null, sign.about),
       el('span.hint', null, inFile(sign.id))))),
     !item && sums(app.result?.cases[0]?.top ?? EXAMPLE, 'Как складывается оценка'),

@@ -115,7 +115,7 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: .93
 .settings .trouble { margin-bottom: 8px; }
 .settings .actions { flex-wrap: nowrap; }
 .limit { display: flex; align-items: center; gap: 12px; }
-.limit input { width: 170px; accent-color: var(--ink); }
+.limit input { width: 170px; height: 32px; accent-color: var(--ink); }
 .limit output { width: 28px; font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .switch { appearance: none; flex: none; position: relative; width: 42px; height: 25px; margin: 0; border-radius: 13px; background: #b9c0ca; cursor: pointer; transition: background-color var(--quick); }
 .switch::before { content: ""; position: absolute; top: 3px; left: 3px; width: 19px; height: 19px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(21 24 30 / .3); transition: transform var(--quick); }

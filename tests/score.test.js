@@ -54,7 +54,7 @@ test('слова: время, возраст, период и длинный с�
   const early = Date.parse('2026-11-24T11:52:47Z'), late = Date.parse('2026-11-24T12:41:15Z');
   assert.deepEqual([took(early, late), took(early, early + 5000), after(gap(early, early + 5000))].map(plain), ['49 минут', '1 минуту', 'меньше чем через минуту']);
   assert.deepEqual([81, 120, 149, 27 * 60].map(minutes => plain(duration(minutes * minute))), ['81 минуту', '2 часа', '2 ч 29 мин', '27 часов']);
-  assert.deepEqual([17, 400, 1905, 21 * 365].map(days => plain(age(days))), ['17 дней', 'больше 1 года', 'больше 5 лет', 'больше 21 года']);
+  assert.deepEqual([17, 400, 1905, 21 * 365].map(days => plain(age(days))), ['17 дней', 'больше года', 'больше 5 лет', 'больше 21 года']);
   assert.equal(plain(fullPeriod(Date.UTC(2026, 10, 1), Date.UTC(2026, 10, 30))), '1–30 ноября 2026');
   assert.equal(plain(fullPeriod(Date.UTC(2026, 11, 28), Date.UTC(2027, 0, 3))), '28 декабря 2026 – 3 января 2027');
   assert.equal(few(['A', 'B', 'C', 'D'], 3), 'A, B, C и ещё 1');

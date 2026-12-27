@@ -31,7 +31,9 @@ export default {
           bills: () => `${who} отправили тем же получателям ровно те же суммы: ${bills(rows)}`,
         }[way]?.() ?? `${who} сделали одни и те же платежи: ${steps(rows)}`;
         const own = new Set(paid), further = `Деньги пошли дальше с этого счёта, а собрали их так: ${lowerFirst(text)}`;
-        for (const row of rows) report.note(row, 'copy', NOSE.copy.weight, own.has(row) ? text : further);
+        const also = `С этого счёта в те же часы ушли деньги и после пробы: ${lowerFirst(text)}`;
+        for (const row of rows)
+          report.note(row, 'copy', NOSE.copy.weight, own.has(row) ? text : row.from === paid[0].to ? further : also);
       }
     }
   },

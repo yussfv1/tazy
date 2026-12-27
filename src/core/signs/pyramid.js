@@ -1,14 +1,16 @@
 // СВОЙ ПРИЗНАК. Пирамида: вкладчики получают больше, чем принесли, но платят им деньгами следующих вкладчиков.
 // Первые довольны и зовут друзей, а последние теряют всё. Поодиночке каждый перевод выглядит обычным.
-import { money, people } from '../words.js';
+import { money, people, toPeople } from '../words.js';
 import { between, distinct, groupBy, total } from '../ledger.js';
 import { NOSE } from '../nose.js';
+import { findInterest } from './interest.js';
 
 export default {
   finds: [
     {
       id: 'pyramid', name: 'Пирамида', own: true, weight: NOSE.pyramid.weight,
-      about: 'Трое или больше принесли деньги на счёт и получили обратно с прибылью, и каждую выплату покрыли новые деньги других людей.',
+      about: 'Трое или больше принесли деньги на счёт и получили обратно с прибылью, и каждую выплату покрыли новые деньги других людей. '
+        + 'Или людям раз за разом платили одинаковый процент, а они приносили ещё больше.',
     },
   ],
 
@@ -17,6 +19,7 @@ export default {
     const free = row => !report.isTaken(row) && (alibi.get(row.id)?.kind ?? 'gift') === 'gift';
     for (const account of book.accounts.values()) {
       if (account.shop || account.hub || account.out.length < NOSE.pyramid.people) continue;
+      if (openInterest(account, free, book, report, alibi)) continue;
       const paid = findPayouts(account, free, book.scaled(NOSE.pyramid.minAmount));
       if (new Set(paid.map(({ payout }) => payout.to)).size < NOSE.pyramid.people || !livesByPayouts(account, paid))
         continue;
@@ -34,6 +37,25 @@ export default {
     }
   },
 };
+
+/** Счёт платит проценты. Кроме тех, кому платили, в деле и остальные, кто за это время принёс не меньше. */
+function openInterest(account, free, book, report, alibi) {
+  const paid = findInterest(account, free, book.scaled(NOSE.pyramid.minAmount)), { after } = NOSE.pyramid;
+  if (paid.length < NOSE.pyramid.interest.people) return false;
+  const own = paid.flatMap(({ stake, more }) => [stake, more]), back = paid.flatMap(({ payouts }) => payouts);
+  const known = [...own, ...back].sort((a, b) => a.time - b.time), least = Math.min(...own.map(row => row.amount));
+  const others = between(account.in, known[0].time - after, known.at(-1).time + after)
+    .filter(row => row.amount >= least && free(row));
+  const income = [...new Set([...own, ...others])], rows = [...income, ...back];
+  report.open('pyramid', rows, { hub: account.id, next: [], interest: true });
+  const text = `Счёт раз за разом платил ${toPeople(paid.length)} одинаковый процент, а они приносили ещё больше. `
+    + `Всего туда принесли ${money(total(income))}`;
+  for (const row of rows) {
+    alibi.delete(row.id);
+    report.note(row, 'pyramid', NOSE.pyramid.weight, text);
+  }
+  return true;
+}
 
 /**
  * Выплаты: stake человек принёс раньше, payout получил обратно, fresh принесли между ними другие люди.

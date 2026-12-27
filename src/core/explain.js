@@ -1,7 +1,9 @@
 // «Объясни этот счёт»: черновик простыми словами. Складываем его только из того, что пёс уже посчитал,
 // и у каждого факта пишем номера операций, чтобы его можно было проверить. Выдумать здесь нечего.
-import { age, day, dayAndClock, days, few, money, people, plural, times, transfers, upperFirst } from './words.js';
-import { askOwner } from './cases.js';
+import {
+  age, day, dayAndClock, days, few, money, people, plural, times, toPeople, transfers, upperFirst,
+} from './words.js';
+import { askOwner } from './stories.js';
 import { distinct, movesOf, total } from './ledger.js';
 
 const MAX_IDS = 6, MAX_FACTS = 5;
@@ -121,6 +123,13 @@ const PAID = ({ sent: [row] }) => [
   'Получили ли вы то, за что заплатили?',
 ];
 
+const DESK = ({ came, sent }) => [
+  came.length
+    ? `За что вам платили ${people(distinct(came, 'from'))}?`
+    : `За что вы платили ${toPeople(distinct(sent, 'to'))}?`,
+  'С кем вы договорились, что один принимает деньги, а другой отправляет?', FROM_WHOM[1],
+  ];
+
 const QUESTIONS = {
   start: ({ sent: [row] }) => [
     ...OWN_HANDS(row),
@@ -153,13 +162,10 @@ const QUESTIONS = {
     'Сходятся ли эти суммы с вашими чеками?',
   ],
   double: RECEIVED,
-  desk: ({ came, sent }) => [
-    came.length
-      ? `За что вам платили ${people(distinct(came, 'from'))}?`
-      : `За что вы платили ${plural(distinct(sent, 'to'), 'человеку', 'людям', 'людям')}?`,
-    'С кем вы договорились, что один принимает деньги, а другой отправляет?', FROM_WHOM[1],
-  ],
+  desk: DESK,
+  pot: DESK,
   client: own => (own.sent.length ? SENT : RECEIVED)(own),
+  player: SENT,
   guide: RECEIVED,
   ring: ({ sent: [row] }) => [
     `Кому и за что вы отправили ${money(row.amount)} ${when(row)}?`,
@@ -167,14 +173,14 @@ const QUESTIONS = {
     FROM_WHOM[0],
   ],
   bait: ({ came, sent }) => (!came.length ? [
-    `За что вы отправили деньги ${plural(distinct(sent, 'to'), 'человеку', 'людям', 'людям')}?`, ...FROM_WHOM,
+    `За что вы отправили деньги ${toPeople(distinct(sent, 'to'))}?`, ...FROM_WHOM,
   ] : [
     `Вам прислали деньги ${people(distinct(came, 'from'))}. За что они платили?`,
     'Что вы им обещали?', FROM_WHOM[1],
   ]),
   pyramid: ({ came }) => [
     `Вам прислали ${sum(came)}. За что платили эти люди?`,
-    'Откуда деньги, которые вы вернули им с прибылью?', FROM_WHOM[1],
+    'Откуда деньги, которые вы потом отправляли этим людям?', FROM_WHOM[1],
   ],
   pack: ({ sent }) => [
     `Кому и за что вы отправили ${sum(sent)}?`, 'Знаете ли вы людей, которые платили туда же в это же время?',

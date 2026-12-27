@@ -21,11 +21,15 @@ export const NOSE = {
   ring: {
     minAmount: 20_000, period: 3 * DAY, share: 0.9, whole: 0.7, maxSteps: 6, weight: 80,
     people: 4, back: 4 * DAY, sameFee: 0.0005,
+    // общая касса: сколько людей сложились и сколько из них получили обратно, share: какая доля дошла на каждом шаге
+    pot: { people: 2, wait: DAY, share: 0.7 },
   },
   // Сборщик: много разных людей → один счёт → всё ушло дальше. slow: второй проход для тех, кто собирает не спеша,
   // part: какую долю собранного должен уносить один перевод, чтобы это был вывод, а не мелкая трата
   collector: {
     payers: 5, period: 2 * DAY, slow: 3 * DAY, drain: DAY, part: 0.1, share: 0.7, weight: 75, quietWeight: 15,
+    // продавец: через сколько он снова платит поставщику и во сколько раз покупка может быть больше обычного перевода
+    seller: { again: 18 * HOUR, large: 3 },
   },
   // Быстрый сборщик: людей меньше, но деньги проходят через счёт насквозь за считаные часы. minTotal: мелочь так
   // ходит и у обычных людей
@@ -43,6 +47,8 @@ export const NOSE = {
   pyramid: {
     people: 3, period: 14 * DAY, profit: [1.02, 3], share: 0.8, part: 0.8, minAmount: 5_000, after: DAY,
     again: 7 * DAY, most: 0.5, weight: 78, // most: какая доля его переводов это выплаты
+    // проценты: сколько раз заплатили одно и то же, какую долю взноса и во сколько раз больше человек принёс потом
+    interest: { people: 2, times: 2, share: [0.03, 0.6], more: 1.5, period: 21 * DAY },
   },
   // Стая: несколько счетов почти одновременно платят одним и тем же людям. near: на сколько соседних переводов
   // смотрим у одного получателя
@@ -68,6 +74,8 @@ export const NOSE = {
   path: {
     people: 3, wait: 5 * DAY, near: 15, ratio: 2, minAmount: 30_000, before: 2 * DAY, most: 0.5, shared: 0.2,
     weight: 76,
+    // длинная дорога: три счета и больше, и каждый раз отправляли больше. period: за сколько дней ищем отставших
+    route: { people: 2, wait: 1.5 * DAY, near: 8, period: 7 * DAY },
   },
   // Дубль: ту же сумму тут же заплатили второй раз, и всегда одному и тому же. count: сколько разных сумм
   // crowd: то же самое у разных людей
@@ -75,10 +83,12 @@ export const NOSE = {
     count: 3, wait: 6 * HOUR, period: 7 * DAY, minTotal: 50_000, weight: 78,
     crowd: { people: 4, wait: 30 * MINUTE, period: 14 * DAY },
   },
-  // Обменник: одному счёту платят, другой отправляет почти столько же. deals: сколько таких сделок, people: сколько
+  // Обменник: одному счёту платят, другой отправляет почти столько же. deals: сколько таких сделок, back: сколько
+  // ждём, если вернули
+  // тому же человеку, people: сколько
   // разных клиентов, fee: какую долю оставляют себе, same: насколько эта доля может отличаться из-за округления
   exchange: {
-    deals: 4, people: 3, wait: HOUR, fee: [0.001, 0.1], same: 0.0005, minAmount: 20_000, weight: 78,
+    deals: 4, people: 3, wait: HOUR, back: 6 * HOUR, fee: [0.001, 0.1], same: 0.0005, minAmount: 20_000, weight: 78,
   },
   // Дробление: несколько переводов чуть ниже круглой суммы. rounds: какие суммы считаем круглыми
   split: {
@@ -148,8 +158,8 @@ export const ALIBI_LIMIT = 35;
 /** Вес роли в деле, по нему считаем риск счёта. Город сам по себе счёт опасным не делает, поэтому у card меньше 70. */
 export const ROLE_WEIGHT = {
   transit: 85, collector: 85, bait: 85, pyramid: 85, pack: 82, ring: 80, splitter: 78, target: 78, end: 75, burst: 74,
-  double: 82, desk: 82, guide: 80, card: 66,
-  start: 55, spike: 55, odd: 55, payer: 45, lured: 45, tested: 45, doubled: 55, receiver: 45, client: 45,
+  double: 82, desk: 82, pot: 82, guide: 80, card: 66,
+  start: 55, spike: 55, odd: 55, payer: 45, lured: 45, tested: 45, doubled: 55, receiver: 45, client: 45, player: 45,
 };
 
 /** Возможного пострадавшего и простого получателя держим на среднем уровне. */

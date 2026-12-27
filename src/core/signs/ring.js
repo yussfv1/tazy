@@ -1,15 +1,17 @@
 // СВОЙ ПРИЗНАК. Кольцо: деньги прошли через несколько счетов и вернулись туда, откуда вышли.
 // Так накручивают обороты и запутывают след. В списке примеров из условия этого признака нет.
 import { money, people, percent, plural, share, took } from '../words.js';
-import { between } from '../ledger.js';
+import { between, distinct, total } from '../ledger.js';
 import { NOSE } from '../nose.js';
+import { findPots } from './pot.js';
 
 export default {
   finds: [
     {
       id: 'ring', name: 'Кольцо', own: true, weight: NOSE.ring.weight,
       about: `Деньги, от ${money(NOSE.ring.minAmount)}, прошли по кругу через 3–6 счетов и за трое суток почти целиком вернулись к началу. `
-        + 'Или четверо и больше вернули деньги отправителю, и каждый оставил себе одну и ту же долю.',
+        + 'Или четверо и больше вернули деньги отправителю, и каждый оставил себе одну и ту же долю. '
+        + 'Или люди сложились на один счёт, а деньги вернулись к ним со второго.',
     },
   ],
 
@@ -17,7 +19,7 @@ export default {
     const { weight } = NOSE.ring, minAmount = book.scaled(NOSE.ring.minAmount);
     const free = row => !alibi.has(row.id) && !report.isTaken(row);
     for (const first of book.rows) {
-      if (first.amount < minAmount || !free(first)) continue;
+      if (first.amount < minAmount || !free(first) || !comesBack(book, first)) continue;
       const ring = closeRing(book, [first], free, new Set());
       if (!ring) continue;
       const time = took(first.time, ring.at(-1).time);
@@ -28,6 +30,12 @@ export default {
           `Деньги прошли круг через ${plural(ring.length, 'счёт', 'счёта', 'счетов')} и за ${time} вернулись к началу: ${share(ring.at(-1).amount, first.amount)}`,
         );
       }
+    }
+    for (const { rows, till, payer } of findPots(book, free, minAmount)) {
+      report.open('ring', rows, { till, payer });
+      const bets = rows.filter(row => row.to === till), back = rows.filter(row => row.from === payer);
+      const text = `${people(distinct(bets, 'from'))} сложили ${money(total(bets))} на один счёт, а ${people(distinct(back, 'to'))} из них получили деньги обратно с другого`;
+      for (const row of rows) report.note(row, 'ring', weight, text);
     }
     for (const account of book.accounts.values()) {
       if (account.shop || account.hub) continue;
@@ -62,6 +70,13 @@ function sameFees(pairs) {
     else groups.push([pair]);
   }
   return groups.filter(group => group.length >= NOSE.ring.people);
+}
+
+/** Пришло ли потом на этот же счёт хоть что-то похожее. Если нет, круг не замкнётся, и искать его незачем. */
+function comesBack(book, { from, time, amount }) {
+  const { period, whole } = NOSE.ring;
+  return between(book.get(from).in, time - 1, time + period)
+    .some(row => row.amount >= amount * whole && row.amount <= amount && row.from !== from);
 }
 
 /**

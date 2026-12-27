@@ -1,7 +1,7 @@
 // СВОЙ ПРИЗНАК. Обменник: клиент платит на один счёт, а другой счёт тут же отправляет ту же сумму кому-то ещё,
 // каждый раз без одной и той же комиссии. Между собой эти два счёта ничего не переводят, поэтому следа не видно.
 import { duration, money, percent, times } from '../words.js';
-import { distinct, total } from '../ledger.js';
+import { between, distinct, total } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
 export default {
@@ -23,7 +23,7 @@ export default {
       const fee = deals[deals.length >> 1].fee;
       const [{ to: first }] = came, both = desks.split('\n'), second = both.find(id => id !== first);
       report.open('exchange', rows, { desks: [first, second], paid: came.map(({ id }) => id), fee });
-      const text = `Одному счёту заплатили, а другой сразу отправил столько же без ${percent(fee)}: `
+      const text = `Одному счёту заплатили, а другой вскоре отправил столько же без ${percent(fee)}: `
         + `${times(deals.length)}, вместе ${money(total(came))}`;
       for (const row of rows) report.note(row, 'exchange', weight, text);
     }
@@ -32,35 +32,54 @@ export default {
 
 /** Пары счетов: на один пришли деньги, а с другого вскоре ушло чуть меньше. «Счёт\nсчёт» → сделки. */
 function findPairs(rows, book) {
-  const { deals, wait, fee: [least, most] } = NOSE.exchange, pairs = new Map();
+  const { deals, wait, back, fee: [least, most] } = NOSE.exchange, pairs = new Map();
   // у счёта с парой переводов столько сделок не наберётся: большой файл так разбирается быстрее
-  const busy = new Set([...book.accounts.values()].filter(own => own.in.length + own.out.length >= deals).map(({ id }) => id));
+  const busy = new Set([...book.accounts.values()].filter(own => own.in.length + own.out.length >= deals).map(
+    ({ id }) => id));
+  const add = (paid, sent) => {
+    const fee = 1 - sent.amount / paid.amount;
+    if (fee < least || fee > most || !busy.has(sent.from) || sent.from === paid.to) return;
+    const key = paid.to < sent.from ? `${paid.to}\n${sent.from}` : `${sent.from}\n${paid.to}`;
+    if (!pairs.has(key)) pairs.set(key, []);
+    pairs.get(key).push({ paid, sent, fee });
+  };
+  const known = new Set(rows);
   rows.forEach((paid, i) => {
     if (!busy.has(paid.to)) return;
     for (let j = i + 1; j < rows.length && rows[j].time - paid.time <= wait; j++) {
-      const sent = rows[j], fee = 1 - sent.amount / paid.amount;
-      if (fee < least || fee > most || !busy.has(sent.from)) continue;
-      if (sent.from === paid.to || sent.from === paid.from || sent.to === paid.to) continue;
-      const key = paid.to < sent.from ? `${paid.to}\n${sent.from}` : `${sent.from}\n${paid.to}`;
-      if (!pairs.has(key)) pairs.set(key, []);
-      pairs.get(key).push({ paid, sent, fee });
+      const sent = rows[j];
+      if (sent.from !== paid.from && sent.to !== paid.to && sent.to !== paid.from) add(paid, sent);
     }
+    // тому же человеку могут вернуть и позже: такое случайным не бывает
+    for (const sent of between(book.get(paid.from).in, paid.time - 1, paid.time + back))
+      if (known.has(sent)) add(paid, sent);
   });
   return pairs;
 }
 
-/** Самая большая группа сделок с одной и той же комиссией. Один перевод идёт только в одну сделку. */
+/**
+ * Самая большая группа сделок с одной и той же комиссией. Раскладываем сделки по корзинам, у которых комиссия почти
+ * одна и та же. Корзины идут внахлёст, чтобы не разрезать группу по границе: так хватает двух проходов.
+ */
 function sameFee(deals) {
-  const sorted = [...deals].sort((a, b) => a.fee - b.fee);
-  let best = [];
-  sorted.forEach(({ fee }, start) => {
-    const used = new Set();
-    const group = sorted.slice(start).filter(({ fee: other, paid, sent }) => {
-      if (other - fee > NOSE.exchange.same || used.has(paid.id) || used.has(sent.id)) return false;
-      used.add(paid.id).add(sent.id);
-      return true;
-    });
-    if (group.length > best.length) best = group;
+  const { same } = NOSE.exchange, baskets = new Map();
+  for (const deal of deals) for (const shift of [0, 0.5]) {
+    const key = `${shift} ${Math.floor(deal.fee / same + shift)}`;
+    if (!baskets.has(key)) baskets.set(key, []);
+    baskets.get(key).push(deal);
+  }
+  const best = [...baskets.values()].map(eachOnce).reduce((a, b) => (b.length > a.length ? b : a), []);
+  const least = Math.min(...best.map(({ fee }) => fee));
+  return eachOnce(deals.filter(({ fee }) =>
+    fee >= least && fee - least <= same)).sort((a, b) => a.paid.time - b.paid.time);
+}
+
+/** Один перевод идёт только в одну сделку. */
+function eachOnce(deals) {
+  const used = new Set();
+  return deals.filter(({ paid, sent }) => {
+    if (used.has(paid.id) || used.has(sent.id)) return false;
+    used.add(paid.id).add(sent.id);
+    return true;
   });
-  return best.sort((a, b) => a.paid.time - b.paid.time);
 }

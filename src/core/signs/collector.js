@@ -17,10 +17,11 @@ export default {
   find(book, report, alibi) {
     const free = row => !alibi.has(row.id) && !report.isTaken(row);
     const onward = row => free(row) && !book.get(row.to).shop; // покупка в магазине это не «ушло дальше»
+    const small = book.typicalLarge * NOSE.collector.seller.large;
     for (const account of book.accounts.values()) {
       if (account.shop) continue;
-      gather(account, NOSE.collector.period, free, onward, report);
-      gather(account, NOSE.collector.slow, free, onward, report);
+      gather(account, NOSE.collector.period, free, onward, small, report);
+      gather(account, NOSE.collector.slow, free, onward, small, report);
       if (!account.hub) rush(account, free, onward, book.scaled(NOSE.rush.minTotal), report);
       volley(account, free, book.typicalLarge * NOSE.volley.large, report);
       quietNotes(account, free, report);
@@ -28,11 +29,21 @@ export default {
   },
 };
 
-function gather(account, period, free, onward, report) {
+/**
+ * Продавец: покупатели из одного города платят понемногу, а выручку он и в другой день отправлял тому же человеку.
+ * Так рассчитываются с поставщиком. Сборщик бросает счёт после первого раза, а суммы у него крупные.
+ */
+function isSeller({ out }, income, gone, large) {
+  const [paid] = gone;
+  return gone.length === 1 && distinct(income, 'city') === 1 && income.every(row => row.amount <= large)
+    && out.some(row => row.to === paid.to && Math.abs(row.time - paid.time) >= NOSE.collector.seller.again);
+}
+
+function gather(account, period, free, onward, small, report) {
   const income = account.in.filter(free), sum = sums(income);
   eachWindow(income, period, ['from'], (start, end, payers) => {
     const out = payers >= NOSE.collector.payers && whereItWent(account, income[end - 1].time, sum(start, end), onward);
-    if (!out) return;
+    if (!out || isSeller(account, income.slice(start, end), out, small)) return;
     openCase(income.slice(start, end), out, report);
     return end;
   });

@@ -12,7 +12,11 @@ const span = rows => took(rows[0].time, rows.at(-1).time);
 
 /** Схемы, где деньги уже дошли. В окошке помещается две строки, поэтому рассказ короче, чем в карточке дела. */
 const SHORT = {
-  ring: ({ amount, rows, hub, fee }) => (hub ? [
+  ring: ({ amount, rows, hub, fee, till, payer }) => (till ? [
+    { strong: `${people(distinct(rows.filter(row => row.to === till), 'from'))} сложили ${money(amount)}` },
+    `, а ${people(distinct(rows.filter(row => row.from === payer), 'to'))} получили деньги обратно`,
+    { wide: ' с другого счёта. Похоже на подпольное казино' }, '.',
+  ] : hub ? [
     { strong: `${people(rows.length / 2)} вернули ${money(amount)}` }, `, и каждый оставил себе ${percent(fee)}.`,
   ] : [
     { strong: `${money(amount)} прошли по кругу` },
@@ -38,9 +42,10 @@ const SHORT = {
       { wide: ' Похоже на обман с «инвестициями».' },
     ];
   },
-  pyramid: ({ amount, rows, hub }) => [
+  pyramid: ({ amount, rows, hub, interest }) => [
     { strong: `${people(distinct(rows.filter(row => row.to === hub), 'from'))} принесли ${money(amount)}` },
-    ', а первым платят деньгами следующих', { wide: '. Похоже на пирамиду' }, '.',
+    interest ? ', а им платят одинаковый процент' : ', а первым платят деньгами следующих',
+    { wide: '. Похоже на пирамиду' }, '.',
   ],
   pack: ({ amount, rows }) => [
     { strong: `${bills(distinct(rows, 'from'))} отправили ${money(amount)}` },

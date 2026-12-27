@@ -30,7 +30,8 @@ export default {
 };
 
 /**
- * «Задания» в мессенджере: взнос платят на один счёт, а прибыль приходит с другого. Увидел прибыль и внёс намного больше.
+ * «Задания» в мессенджере: взнос платят на один счёт, а прибыль приходит с другого. Увидел прибыль и внёс
+ * намного больше.
  * Одна и та же пара счетов у троих человек случайной не бывает.
  */
 function findTasks(book, free) {
@@ -44,7 +45,8 @@ function findTasks(book, free) {
       const profit = between(income, stake.time, paid[big].time).find(row => row.from !== till.id && free(row)
         && row.amount >= stake.amount * least && row.amount <= stake.amount * most);
       if (!profit) continue;
-      const first = between(income, stake.time - answer, stake.time).filter(row => row.from === profit.from && free(row));
+      const first = between(income, stake.time - answer, stake.time).filter(row =>
+        row.from === profit.from && free(row));
       tasks.push({ id, hub: profit.from, till: till.id, given: [...first, profit], back: [stake, paid[big]] });
     }
   }

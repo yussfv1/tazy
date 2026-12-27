@@ -27,6 +27,7 @@ export function plural(count, one, few, many) {
 
 export const transfers = count => plural(count, 'перевод', 'перевода', 'переводов');
 export const people = count => plural(count, 'человек', 'человека', 'человек');
+export const toPeople = count => plural(count, 'человеку', 'людям', 'людям');
 
 /** Во сколько раз: 40.3 → «40 раз», 2.4 → «2,4 раза» */
 export function times(ratio) {

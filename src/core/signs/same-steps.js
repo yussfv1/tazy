@@ -1,5 +1,5 @@
 // Четыре способа, которыми разные люди повторяют одни и те же шаги. Каждый возвращает списки переводов.
-import { distinct, eachWindow, groupBy, total } from '../ledger.js';
+import { between, distinct, eachWindow, groupBy, total } from '../ledger.js';
 import { NOSE } from '../nose.js';
 import { goneAfter } from './gone.js';
 
@@ -81,7 +81,10 @@ export function findSameBills(book, free) {
   return found;
 }
 
-/** Проба перед списанием: трое и больше отправили на один счёт мелочь, а вскоре сумму в сто и больше раз крупнее. */
+/**
+ * Проба перед списанием: трое и больше отправили на один счёт мелочь, а вскоре сумму в сто и больше раз крупнее.
+ * Хватит и двоих, если оба в те же часы платили ещё и другому общему счёту.
+ */
 export function findProbes(book, free) {
   const { people, near, probe } = NOSE.copy, found = [];
   for (const account of book.accounts.values()) {
@@ -94,13 +97,27 @@ export function findProbes(book, free) {
       return [{ time: first.time, from: first.from, rows: [first, ...large] }];
     });
     eachWindow(tries.sort((a, b) => a.time - b.time), probe.period, ['from'], (start, end, victims) => {
-      if (victims < people) return;
-      const rows = tries.slice(start, end).flatMap(item => item.rows).sort((a, b) => a.time - b.time);
-      if (total(rows) >= book.scaled(NOSE.amount.minAmount)) found.push([...rows, ...goneAfter(account, rows, free)]);
+      if (victims < 2) return;
+      const caught = tries.slice(start, end), rows = caught.flatMap(item => item.rows).sort((a, b) => a.time - b.time);
+      const also = alsoPaid(caught, account.id, book, free);
+      if (victims < people && !also.length) return;
+      if (total(rows) >= book.scaled(NOSE.amount.minAmount))
+        found.push([...rows, ...also, ...goneAfter(account, rows, free)]);
       return end;
     });
   }
   return found;
+}
+
+/** Крупные переводы тех же людей в те же часы на другой счёт, если на него платила хотя бы половина из них. */
+function alsoPaid(caught, hub, book, free) {
+  const { probe } = NOSE.copy, victims = new Set(caught.map(({ from }) => from)).size;
+  const near = caught.flatMap(
+    ({ from, rows: [first] }) => between(book.get(from).out, first.time, first.time + probe.wait)
+    .filter(row =>
+      row.to !== hub && !book.get(row.to).shop && !book.get(row.to).hub && isDrain(first, row) && free(row)));
+  return [...groupBy(new Set(near), row => row.to).values()]
+    .filter(rows => distinct(rows, 'from') >= Math.max(2, victims / 2)).flat();
 }
 
 const isDrain = (first, next) => next.amount >= first.amount * NOSE.copy.probe.ratio

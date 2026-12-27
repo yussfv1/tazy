@@ -37,7 +37,7 @@ export default {
         report.note(row, 'amount', known ? inCaseWeight : calm ? trusted.weight : weight, text);
         if (calm)
           report.note(row, 'landlord', 0,
-            'Но этому получателю крупно платят и другие, а деньги у него остаются: похоже на аренду');
+            'Но этому получателю крупно платят и другие, а сам он за сутки почти ничего не отправил: похоже на аренду');
         else if (!known) openCase(row, book, report, alibi, text);
       } else if (usual && row.amount >= usual * someRatio && row.amount >= someMin && !toShop) {
         report.note(row, 'amount', someWeight, text);
@@ -67,6 +67,6 @@ function isLandlord(book, row) {
     return false;
   return large.every(row => {
     const passed = between(account.out, row.time - 1, row.time + rest).filter(next => !book.get(next.to).shop);
-    return total(passed) < row.amount * 0.5;
+    return total(passed) < row.amount * NOSE.amount.trusted.passed;
   });
 }

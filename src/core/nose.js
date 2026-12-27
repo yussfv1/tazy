@@ -67,7 +67,7 @@ export const NOSE = {
     inCaseRatio: 1.5, inCaseWeight: 15,
     // Получателю крупно платят и другие люди, а деньги у него лежат: похоже на аренду, поэтому риск только
     // средний. large: во сколько раз выше заметных сумм файла
-    trusted: { payers: 3, large: 3, rest: DAY, apart: 30 * MINUTE, weight: 55 },
+    trusted: { payers: 3, large: 3, rest: DAY, passed: 0.2, apart: 30 * MINUTE, weight: 55 },
     // Вслед за крупным переводом на тот же счёт ушло ещё: всё это одно дело
     beside: 2 * HOUR,
   },

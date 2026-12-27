@@ -15,15 +15,27 @@ export function moneyNow(rows, book) {
   const senders = new Set(rows.map(row => row.from)), last = rows.at(-1);
   const ring = last.to === rows[0].from; // деньги обошли круг и вернулись
   const stopped = id => (ring ? id === last.to : !senders.has(id)) && !book.get(id).shop;
-  const ends = [...new Set(rows.map(row => row.to))].filter(stopped).map(id => {
-    const came = rows.filter(row => row.to === id), cashed = came.filter(row => row.channel === 'atm');
-    const sent = between(book.get(id).out, came[0].time - 1, Infinity).filter(row => !rows.includes(row));
-    return { id, got: total(came), cashed: total(cashed), spent: total(cashed) + total(sent) };
-  });
+  const ends = [...new Set(rows.map(row => row.to))].filter(stopped).map(id => restOn(book.get(id), rows));
   if (!ends.length) return NOTHING;
   if (ends.length === 1 && ends[0].cashed === ends[0].got) return cash({ amount: ends[0].got, time: last.time });
-  const left = ends.reduce((sum, { got, spent }) => sum + Math.max(0, got - spent), 0);
+  const left = total(ends.map(end => ({ amount: end.left })));
   return { ...(ends.length > 1 ? several(ends, left) : single(ends[0])), left, sum: left || null };
+}
+
+/**
+ * Идём по времени: деньги из дела приходят, а всё, что счёт отправил потом, считаем ушедшим из них.
+ * То, что счёт потратил раньше, к этим деньгам не относится.
+ */
+function restOn({ id, out }, rows) {
+  const came = rows.filter(row => row.to === id), cashed = total(came.filter(row => row.channel === 'atm'));
+  const sent = between(out, came[0].time - 1, Infinity).filter(row => !rows.includes(row));
+  let left = 0;
+  // в одну и ту же минуту сначала приход
+  for (const row of [...came, ...sent].sort((a, b) => a.time - b.time || (b.to === id) - (a.to === id))) {
+    if (row.to !== id) left = Math.max(0, left - row.amount);
+    else if (row.channel !== 'atm') left += row.amount;
+  }
+  return { id, got: total(came), cashed, left, spent: total(came) - left, sent: cashed + total(sent) };
 }
 
 function cash({ amount, time }) {
@@ -36,25 +48,25 @@ function cash({ amount, time }) {
   };
 }
 
-function single({ id, got, spent }) {
+function single({ id, got, left, spent, sent }) {
   if (!spent)
     return {
       text: `Судя по файлу, ${money(got)} ещё на счёте ${id}: после этого он ничего не отправлял.`,
       note: `ещё на счёте ${id}, судя по файлу`,
     };
-  if (spent < got)
+  if (left)
     return {
-      text: `Судя по файлу, ${money(got - spent)} ещё на счёте ${id}. Остальное, ${money(spent)}, уже ушло.`,
+      text: `Судя по файлу, ${money(left)} ещё на счёте ${id}. Остальное, ${money(spent)}, уже ушло.`,
       note: `ещё на счёте ${id}. Остальное, ${money(spent)}, уже ушло`,
     };
   return {
-    text: `Со счёта ${id} деньги уже могли уйти: потом он отправил ${money(spent)}.`,
+    text: `Со счёта ${id} деньги уже могли уйти: потом он отправил ${money(sent)}.`,
     note: `Со счёта ${id} деньги уже могли уйти`,
   };
 }
 
 function several(ends, left) {
-  const spent = ends.reduce((sum, end) => sum + Math.min(end.got, end.spent), 0);
+  const spent = total(ends.map(end => ({ amount: end.spent })));
   const accounts = `${ends.length}${'\u00A0'}счетам`;
   return {
     text: `Разошлись по ${accounts}. ${left ? `Судя по файлу, там ещё ${money(left)}` : 'Оттуда они уже могли уйти дальше'}${left && spent ? `, а ${money(spent)} уже ушло` : ''}.`,

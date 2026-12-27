@@ -1,6 +1,6 @@
 // Дела: каждую найденную схему превращаем в понятную карточку с заголовком, историей и советом.
 import { clock, day, duration, gap, money, number, people, plural, share, took, transfers } from './words.js';
-import { distinct, highest, total } from './ledger.js';
+import { distinct, groupBy, highest, total } from './ledger.js';
 import { moneyNow } from './money-now.js';
 import { NOSE } from './nose.js';
 import { sentFirst } from './roles.js';
@@ -64,7 +64,7 @@ const TEXT = {
   }),
   ring: (item, rows) => ({
     title: `Кольцо: ${plural(rows.length, 'счёт', 'счёта', 'счетов')}`,
-    story: `${money(rows[0].amount)} прошли по кругу и через ${span(rows)} вернулись на счёт ${rows[0].from}. Обычным людям такой круг не нужен.`,
+    story: `${money(rows[0].amount)} прошли по кругу, и через ${span(rows)} на счёт ${rows[0].from} вернулось ${money(rows.at(-1).amount)}. Обычно так деньги не ходят.`,
     ask: `Узнайте у владельца ${rows[0].from}, зачем деньги ходили по кругу`,
   }),
   collector: ({ hub }, rows) => {
@@ -76,7 +76,7 @@ const TEXT = {
         + (
           out.length
             ? `Потом ${share(total(out), total(income))} ушло дальше.${cashOut(rows)}`
-            : 'Суммы для них крупные, а шли друг за другом, будто по команде.'),
+            : 'Такие суммы в этом файле редкость, а пришли они друг за другом, будто по команде.'),
       ask: `Спросите тех, кто платил на ${hub}, за что они платили`,
       amount: total(income),
     };
@@ -144,7 +144,7 @@ const TEXT = {
   teleport: (item, rows) => ({
     title: `Телепорт: ${rows[0].city} и ${rows[1].city}`,
     story: `С одного счёта заплатили в городе ${rows[0].city}, а через ${took(rows[0].time, rows[1].time)} в городе ${rows[1].city}. `
-      + `Между ними ${number(item.km)} км, так быстро не доехать.${rows.length > 2 ? ` Всего там ушло ${money(total(rows.slice(1)))}.` : ''}`,
+      + `Между ними ${number(item.km)} км, так быстро не доехать.${rows.length > 2 ? ` ${afterwards(rows.slice(1))}` : ''}`,
     ask: `Спросите владельца ${rows[0].from}, где он был ${day(rows[0].time)} и у него ли карта`,
     amount: total(rows.slice(1)),
   }),
@@ -168,3 +168,9 @@ const TEXT = {
     odd: 'Здесь сразу несколько странностей.', ask: askOwner(row),
   }),
 };
+
+/** Сколько потратили после прыжка: по каждому городу отдельно. */
+function afterwards(rows) {
+  const cities = [...groupBy(rows, row => row.city)].map(([city, own]) => `${city}, ${money(total(own))}`);
+  return cities.length > 1 ? `Потом платили в разных городах: ${cities.join('; ')}.` : `Всего там ушло ${money(total(rows))}.`;
+}

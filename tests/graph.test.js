@@ -113,3 +113,38 @@ test('кому платили проценты, те стоят рядом с о
   const there = links.find(({ from, to }) => from === 'Ерлан' && to === 'Фонд');
   assert.ok(pointAt(back.curve, 0.5).y > pointAt(there.curve, 0.5).y, 'встречная идёт чуть ниже');
 });
+
+test('соседи с длинными номерами не заезжают друг на друга и за край', () => {
+  const id = n => `KZ${10432144 + n * 7919}`, rows = [], steps = [90, 91, 92, 93].map(id);
+  steps.forEach((step, i) => {
+    for (let day = 1; day <= 4; day++) {
+      rows.push(pay(`2026-11-0${day} 1${i}:00`, id(i * 10 + day), step, 9000 + day));
+      rows.push(pay(`2026-11-0${day} 1${i}:30`, step, id(i * 10 + 5 + day), 3000 + day));
+    }
+  });
+  steps.slice(1).forEach((to, i) => rows.push(pay(`2026-11-20 21:0${i * 3}`, steps[i], to, 774_000 - i * 9000)));
+  const own = study(rows);
+  for (const width of [345, 770, 1200]) {
+    const { nodes, width: total } = layout(caseGraph(own, own.cases[0], true), width);
+    const boxes = nodes.flatMap(node => nodeBoxes(node).map(box => ({ ...box, id: node.id })));
+    for (const a of boxes) {
+      assert.ok(a.left >= -1 && a.right <= total + 1, `${a.id} за краем при ширине ${width}`);
+      for (const b of boxes) {
+        if (a.id >= b.id) continue;
+        const wide = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const high = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        assert.ok(wide <= 0 || high <= 0, `${a.id} и ${b.id} при ширине ${width}`);
+      }
+    }
+  }
+});
+
+test('номера шагов идут с пропуском: последний столбец всё равно на рисунке', () => {
+  const link = (from, to) => ({ key: `${from}${to}`, from, to, rows: [], hot: [] });
+  const node = (id, layer) => ({ id, layer, place: 'main', role: '' });
+  const picture = {
+    shape: 'columns', nodes: [node('А', 0), node('Б', 1), node('В', 4)], links: [link('А', 'Б'), link('Б', 'В')],
+  };
+  const { nodes, width } = layout(picture, 770);
+  assert.ok(nodes.every(({ x, r }) => x - r > 0 && x + r < width));
+});

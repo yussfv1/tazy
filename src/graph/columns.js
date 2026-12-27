@@ -1,5 +1,5 @@
 // Столбцы графа слева направо: один столбец это один шаг денег. Только числа, без страницы.
-import { captionWidth, roleWidth } from './labels.js';
+import { captionWidth, idHalf, roleWidth } from './labels.js';
 
 export const SIDE = 56;                // от крайнего столбца до края рисунка
 // расстояние между столбцами. bare: на стрелках нет сумм, wide: стрелки наклонные или рядом с временем ещё и дата
@@ -15,7 +15,7 @@ export const SIZE = {                  // радиус кружка и скол�
 };
 // подпись сбоку: кружки стоят ещё теснее
 const TIGHT = { main: { r: 17, up: 21, down: 21 }, calm: { r: 15, up: 18, down: 18 } };
-const NEAR = { above: -96, below: 122, outer: 96, spread: 48, stagger: 28 }; // соседи рядом со своим счётом
+const NEAR = { above: -96, below: 122, outer: 96, spread: 48, stagger: 28, air: 3 }; // соседи рядом со своим счётом
 
 /**
  * words: что написано у каждой стрелки. most: столбцы выше этого ставим теснее, чтобы граф и объяснение под ним
@@ -29,11 +29,12 @@ export function columns({ nodes, links }, width, { words, most }) {
   const date = nodes.some(node => node.date) ? DATE : 0;
   const wide = layers.slice(1, -1).some(layer => column(layer).length > 1)
     || [...words.values()].some(([, when = '']) => when.length > 5);
+  const near = nearby(nodes, layers);
   const { before, after, aside, least } = margins(nodes, [column(layers[0]), column(layers.at(-1))], {
     width: width - far, steps: layers.length - 1, links, words, most: date ? Infinity : most,
-    step: wide ? STEP.wide : STEP.min,
+    step: Math.max(wide ? STEP.wide : STEP.min, near.step), near,
   });
-  const step = clamp((width - before - after - far) / Math.max(1, layers.length - 1), least, STEP.max);
+  const step = clamp((width - before - after - far) / Math.max(1, layers.length - 1), least, Math.max(STEP.max, least));
   const long = step * (layers.length - 1) + far;
   const total = Math.max(width, long + before + after);
   const left = before + (total - long - before - after) / 2;
@@ -67,7 +68,7 @@ export function columns({ nodes, links }, width, { words, most }) {
       dense,
       ...aside.get(node.id),
       r: sizes[i].r,
-      x: left + (layer - layers[0]) * step + (node.wallet ? far : 0),
+      x: left + layers.indexOf(layer) * step + (node.wallet ? far : 0),
       y: spots[i] - middle,
     }));
   }
@@ -76,7 +77,7 @@ export function columns({ nodes, links }, width, { words, most }) {
     if (placed.has(node.id)) continue;
     const parent = placed.get(node.parent);
     const family = nodes.filter(other => other.parent === node.parent && other.place === node.place);
-    const i = family.indexOf(node), offset = (i - (family.length - 1) / 2) * NEAR.spread;
+    const i = family.indexOf(node), offset = (i - (family.length - 1) / 2) * near.spread;
     const lower = i % 2 ? NEAR.stagger : 0; // через одного ставим дальше, чтобы номера не слиплись
     placed.set(node.id, node.place === 'outer'
       ? { ...node, r: SIZE.calm.r, x: parent.x + node.side * NEAR.outer, y: parent.y }
@@ -91,14 +92,31 @@ export function columns({ nodes, links }, width, { words, most }) {
 }
 
 /**
+ * Соседи рядом со счётом дела. spread: на сколько их раздвинуть, чтобы длинный номер не лёг на соседний кружок.
+ * step: на сколько раздвинуть сами столбцы, если соседи есть у двух счетов подряд. side: сколько им нужно до края.
+ */
+function nearby(nodes, layers) {
+  const own = nodes.filter(node => ['above', 'below'].includes(node.place)), half = Math.max(0, ...own.map(idHalf));
+  const spread = Math.max(NEAR.spread, half + SIZE.calm.r + NEAR.air);
+  const wide = (layer, place) => own.filter(node => node.layer === layer && node.place === place).length - 1;
+  const steps = layers.slice(1).flatMap((layer, i) => ['above', 'below'].map(place => {
+    const [left, right] = [wide(layers[i], place), wide(layer, place)];
+    return left < 0 || right < 0 ? 0 : (left + right) / 2 * spread + half * 2 + NEAR.air;
+  }));
+  const edges = [layers[0], layers.at(-1)].flatMap(layer => ['above', 'below'].map(place => wide(layer, place)));
+  return { spread, step: Math.max(0, ...steps), side: Math.max(0, ...edges) / 2 * spread + half + NEAR.air };
+}
+
+/**
  * Поля по бокам. Если крайний столбец не помещается по высоте, подписи в нём пишем сбоку от кружков. Узко: пишем
  * короче, без роли и времени.
  * aside: у кого подпись слева (aside −1), у кого справа (1). dense: роль не пишем, short: и время тоже.
  */
-function margins(nodes, edges, { width, steps, links, words, most, step }) {
+function margins(nodes, edges, { width, steps, links, words, most, step, near }) {
   const has = place => nodes.some(node => node.place === place);
   const role = Math.max(...edges.flat().map(roleWidth)) / 2 + 4;
-  const side = Math.max(role, SIDE + (has('outer') ? NEAR.outer : has('above') || has('below') ? NEAR.spread - 6 : 0));
+  const side = Math.max(role, near.side,
+    SIDE + (has('outer') ? NEAR.outer : has('above') || has('below') ? near.spread - 6 : 0));
   const tall = steps > 0 && !has('outer') && edges.some(list => heightOf(list) > most);
   for (const short of tall ? [false, true] : []) {
     const aside = new Map(), [before, after] = edges.map((list, i) => {

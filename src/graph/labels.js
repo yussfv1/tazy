@@ -147,6 +147,9 @@ function spotsFor(curve, lines, center, fan) {
   return spots;
 }
 
+/** Половина ширины номера под кружком. */
+export const idHalf = ({ id, more }) => (more ? 0 : shortId(id).length * 4.1);
+
 /** Что занял счёт: кружок, номер и роль под ним. */
 export function nodeBoxes(node) {
   const { x, y, r, id, place, role = '', dense, more, date, aside } = node;
@@ -161,7 +164,7 @@ export function nodeBoxes(node) {
     ];
   }
   return [
-    box(r + 2, -r - 2, r + 2), box(shortId(id).length * 4.1, r + 2, r + 21 + low),
+    box(r + 2, -r - 2, r + 2), box(idHalf(node), r + 2, r + 21 + low),
     date && { left: x + 10 - date.length * 7.8, right: x + 12, top: y - r - 26, bottom: y - r - 8 },
     main && !dense && box(role.length * 3.3, r + 21 + low, r + 38 + low),
   ].filter(Boolean);

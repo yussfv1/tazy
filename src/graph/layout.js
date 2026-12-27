@@ -7,6 +7,7 @@ import { arrow } from './picture.js';
 
 // от крайних кружков и стрелок до края. bare: если рядом с ними нет подписи
 const EDGE = { top: 29, bottom: 47, bare: 14 };
+const FAN_TURN = 0.24; // угол между соседями одного счёта в кольце
 const HEIGHT = { least: 380, most: 480 };        // для отчёта и тестов. На экране высоту знает доска
 
 /** least: не ниже этого, чтобы граф занял доску. most: выше не хочется, поэтому длинные столбцы ставим теснее. */
@@ -56,6 +57,12 @@ function ring({ nodes, route }, width, most) {
   const stretch = clamp((width / 2 - SIDE) / (radius + far), 1.05, 1.5);
   const total = Math.max(width, ((radius + far) * stretch + SIDE) * 2), center = { x: total / 2, stretch };
   const angle = id => (circle.indexOf(id) / circle.length) * Math.PI * 2 - Math.PI / 2;
+  // соседей ставим веером напротив своего счёта, а если веера задели друг друга, раздвигаем
+  const outer = circle.flatMap(id => nodes.filter(node => node.place !== 'main' && node.parent === id));
+  const turns = apart(outer.map(node => {
+    const family = outer.filter(other => other.parent === node.parent);
+    return angle(node.parent) + (family.indexOf(node) - (family.length - 1) / 2) * FAN_TURN;
+  }), Math.min(FAN_TURN, Math.PI * 2 / outer.length));
   const at = (turn, distance) => ({ x: center.x + Math.cos(turn) * distance * stretch, y: Math.sin(turn) * distance });
 
   return {
@@ -69,12 +76,17 @@ function ring({ nodes, route }, width, most) {
           dense: beside, ring: true,
         };
       }
-      const family = nodes.filter(other => other.parent === node.parent), i = family.indexOf(node);
-      return {
-        ...node,
-        ...at(angle(node.parent) + (i - (family.length - 1) / 2) * 0.24, radius + far),
-        r: SIZE.calm.r,
-      };
+      return { ...node, ...at(turns[outer.indexOf(node)], radius + far), r: SIZE.calm.r };
     }),
   };
+}
+
+/** Углы по кругу: кто стоит ближе gap, тех понемногу раздвигаем, пока всем не хватит места. */
+function apart(turns, gap) {
+  const places = [...turns], count = places.length;
+  for (let round = 0; round < 200; round++) for (let i = 0; i < count; i++) {
+    const next = (i + 1) % count, lack = gap - (places[next] + (next ? 0 : Math.PI * 2) - places[i]);
+    if (lack > 0 && next !== i) { places[i] -= lack / 2; places[next] += lack / 2; }
+  }
+  return places;
 }

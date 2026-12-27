@@ -4,7 +4,7 @@ import { levelOf } from '../core/score.js';
 import { total } from '../core/ledger.js';
 import { el } from '../ui/dom.js';
 import { curveLength, pointAt, pointsOn } from './curve.js';
-import { ABOVE, BELOW, LINE, shortId } from './labels.js';
+import { ABOVE, BELOW, LINE, OVER, shortId } from './labels.js';
 import { FACES } from './faces.js';
 import { PAW } from './paw.js';
 
@@ -187,13 +187,14 @@ function drawNode(node, { selected, focus, onPick, cash }) {
     caption(node, main && !node.dense && role, big ? MARK : 0));
 }
 
-/** Номер счёта и его роль. Обычно они под кружком, а в тесном столбце сбоку от него. */
-function caption({ id, r, aside, place, ring }, role, lower) {
+/** Номер счёта и его роль. Обычно они под кружком, в тесном столбце сбоку от него, а в узком кольце над ним. */
+function caption({ id, r, aside, over, place, ring }, role, lower) {
   const second = place === 'main' && !ring; // под номером стоит сумма, см. labels.js
   if (!aside)
     return [
       el('text.id', { y: r + ID + lower }, shortId(id)), role && el('text.role', { y: r + ID + lower + ROLE }, role),
     ];
+  if (over) return inLine(aside, { class: 'caption', x: -aside * OVER.x, y: -r - OVER.y }, { id: shortId(id) });
   return inLine(aside, { class: 'caption', x: aside * (r + 9), y: second ? -3 : 5 }, { id: shortId(id), role });
 }
 

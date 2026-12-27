@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Приложение может обращаться только к своим файлам. Таблица с переводами остаётся на компьютере. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-v28gXNNbVju0QokzUhfLguZUT+yDNUnUs4xJ54Y2BqA='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HX11WzUJqEfIDrvntwLXSMR/+90QwJQrKDLzm5b6lHo='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Тазы</title>
   <meta name="description" content="Находит подозрительные переводы, показывает путь денег и объясняет, почему">
   <meta name="theme-color" content="#f4f5f7">
@@ -9168,21 +9168,28 @@ function placeLabels(links, nodes, { words, center, width }) {
     const [out, into] = ['from', 'to'].map(end => hot.filter(other => other[end] === link[end]).length);
     const crowd = Math.max(out, into) >= MANY || Math.min(out, into) >= FAN; // «каждый платил каждому»
     const lines = words.get(link.key).slice(0, crowd ? 1 : undefined);
-    const spots = spotsFor(link.curve, lines, center, into >= FAN ? 0.3 : out >= FAN ? 0.7 : 0);
-    return { key: link.key, lines, trail: pointsOn(link.curve), spots, best: null };
+    const fan = into >= FAN ? 0.3 : out >= FAN ? 0.7 : 0, places = words => spotsFor(link.curve, words, center, fan);
+    return { key: link.key, lines, trail: pointsOn(link.curve), places, spots: places(lines), best: null };
   });
+  const choose = label => {
+    const others = labels.filter(other => other !== label);
+    const cost = spot => spot.cost
+      + 8 * sum(taken.map(box => overlap(spot, box)))
+      + 6 * sum(others.map(({ best }) => (best ? overlap(spot, best) : 0)))
+      + 60 * sum(others.map(({ trail }) => trail.filter(point => inside(spot, point)).length))
+      + (spot.split ? 0 : 30 * label.trail.filter(point => inside(spot, point)).length)
+      + 90 * (Math.max(0, 4 - spot.left) + Math.max(0, spot.right - width + 4));
+    label.best = label.spots.map(spot => [cost(spot), spot]).sort((a, b) => a[0] - b[0])[0][1];
+  };
   // Каждая подпись выбирает лучшее место среди остальных. Со второго раза она уже знает, где встали все
-  for (let round = 0; round < 3; round++) {
-    for (const label of labels) {
-      const others = labels.filter(other => other !== label);
-      const cost = spot => spot.cost
-        + 4 * sum(taken.map(box => overlap(spot, box)))
-        + 6 * sum(others.map(({ best }) => (best ? overlap(spot, best) : 0)))
-        + 60 * sum(others.map(({ trail }) => trail.filter(point => inside(spot, point)).length))
-        + (spot.split ? 0 : 30 * label.trail.filter(point => inside(spot, point)).length)
-        + 90 * (Math.max(0, 4 - spot.left) + Math.max(0, spot.right - width + 4));
-      label.best = label.spots.map(spot => [cost(spot), spot]).sort((a, b) => a[0] - b[0])[0][1];
-    }
+  for (let round = 0; round < 3; round++) labels.forEach(choose);
+  // кому всё равно тесно, тот пишет одну сумму: время есть в таблице
+  for (const label of labels) {
+    const boxes = [...taken, ...labels.filter(other => other !== label).map(({ best }) => best)];
+    if (label.lines.length < 2 || covered(label.best, boxes) <= COVERED.many) continue;
+    label.lines = label.lines.slice(0, 1);
+    label.spots = label.places(label.lines);
+    choose(label);
   }
   const amount = new Map(hot.map(({ key, hot: rows }) => [key, total(rows)]));
   const shown = readable(labels.sort((a, b) => amount.get(b.key) - amount.get(a.key)), taken);
@@ -9196,12 +9203,14 @@ function placeLabels(links, nodes, { words, center, width }) {
 function readable(labels, taken) {
   const shown = [], most = labels.length > MANY ? COVERED.many : COVERED.few;
   for (const label of labels) {
-    const { best } = label, area = (best.right - best.left) * (best.bottom - best.top);
-    const covered = Math.max(0, ...[...taken, ...shown.map(other => other.best)].map(box => overlap(best, box)));
-    if (covered <= area * most) shown.push(label);
+    if (covered(label.best, [...taken, ...shown.map(({ best }) => best)]) <= most) shown.push(label);
   }
   return shown;
 }
+
+/** Какую часть подписи закрывает кружок, номер или другая подпись. */
+const covered = (spot, boxes) => Math.max(0, ...boxes.map(box => overlap(spot, box)))
+  / ((spot.right - spot.left) * (spot.bottom - spot.top));
 
 /** Если номер счёта стоит сбоку от кружка, сумму пишем под ним, а стрелка остаётся чистой. */
 function besideNodes(links, nodes, words) {
@@ -9284,15 +9293,27 @@ function spotsFor(curve, lines, center, fan) {
   return spots;
 }
 
+/** Номер над кружком: откуда начинается строка. */
+const OVER = { x: 8, y: 9 };
+
 /** Половина ширины номера под кружком. */
 const idHalf = ({ id, more }) => (more ? 0 : shortId(id).length * 4.1);
 
+const roleHalf = ({ role = '' }) => role.length * 3.3;
+
 /** Что занял счёт: кружок, номер и роль под ним. */
 function nodeBoxes(node) {
-  const { x, y, r, id, place, role = '', dense, more, date, aside } = node;
+  const { x, y, r, id, place, dense, more, date, aside, over } = node;
   const box = (half, top, bottom) => ({ left: x - half, right: x + half, top: y + top, bottom: y + bottom });
   if (more) return [box(r, -r, r)];
   const main = place === 'main', low = r > 20 ? 7 : 0; // на крупном кружке внизу стоит оценка, строки под ним ниже
+  if (over) {
+    const from = x - aside * OVER.x, to = from + aside * idHalf(node) * 2;
+    return [
+      box(r + 2, -r - 2, r + 2 + low),
+      { left: Math.min(from, to), right: Math.max(from, to), top: y - r - OVER.y - 13, bottom: y - r - OVER.y + 3 },
+    ];
+  }
   if (aside) {
     const long = 9 + captionWidth(node);
     return [
@@ -9303,7 +9324,7 @@ function nodeBoxes(node) {
   return [
     box(r + 2, -r - 2, r + 2), box(idHalf(node), r + 2, r + 21 + low),
     date && { left: x + 10 - date.length * 7.8, right: x + 12, top: y - r - 26, bottom: y - r - 8 },
-    main && !dense && box(role.length * 3.3, r + 21 + low, r + 38 + low),
+    main && !dense && box(roleHalf(node), r + 21 + low, r + 38 + low),
   ].filter(Boolean);
 }
 
@@ -9313,7 +9334,7 @@ const overlap = (a, b) =>
     * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 const inside = (box, point) => point.x > box.left && point.x < box.right && point.y > box.top && point.y < box.bottom;
 const sum = list => list.reduce((all, value) => all + value, 0);
-return { LINE, ABOVE, BELOW, shortId, labelWords, placeLabels, roleWidth, captionWidth, idHalf, nodeBoxes };
+return { LINE, ABOVE, BELOW, shortId, labelWords, placeLabels, roleWidth, captionWidth, OVER, idHalf, roleHalf, nodeBoxes };
 })();
 
 // src/graph/faces.js
@@ -9343,7 +9364,7 @@ const { levelOf } = src_core_score_js;
 const { total } = src_core_ledger_js;
 const { el } = src_ui_dom_js;
 const { curveLength, pointAt, pointsOn } = src_graph_curve_js;
-const { ABOVE, BELOW, LINE, shortId } = src_graph_labels_js;
+const { ABOVE, BELOW, LINE, OVER, shortId } = src_graph_labels_js;
 const { FACES } = src_graph_faces_js;
 const { PAW } = src_graph_paw_js;
 
@@ -9526,13 +9547,14 @@ function drawNode(node, { selected, focus, onPick, cash }) {
     caption(node, main && !node.dense && role, big ? MARK : 0));
 }
 
-/** Номер счёта и его роль. Обычно они под кружком, а в тесном столбце сбоку от него. */
-function caption({ id, r, aside, place, ring }, role, lower) {
+/** Номер счёта и его роль. Обычно они под кружком, в тесном столбце сбоку от него, а в узком кольце над ним. */
+function caption({ id, r, aside, over, place, ring }, role, lower) {
   const second = place === 'main' && !ring; // под номером стоит сумма, см. labels.js
   if (!aside)
     return [
       el('text.id', { y: r + ID + lower }, shortId(id)), role && el('text.role', { y: r + ID + lower + ROLE }, role),
     ];
+  if (over) return inLine(aside, { class: 'caption', x: -aside * OVER.x, y: -r - OVER.y }, { id: shortId(id) });
   return inLine(aside, { class: 'caption', x: aside * (r + 9), y: second ? -3 : 5 }, { id: shortId(id), role });
 }
 
@@ -9574,7 +9596,7 @@ return { drawGraph };
 // src/graph/columns.js
 const src_graph_columns_js = (() => {
 // Столбцы графа слева направо: один столбец это один шаг денег. Только числа, без страницы.
-const { captionWidth, idHalf, roleWidth } = src_graph_labels_js;
+const { captionWidth, idHalf, roleHalf, roleWidth } = src_graph_labels_js;
 
 const SIDE = 56;                // от крайнего столбца до края рисунка
 // расстояние между столбцами. bare: на стрелках нет сумм, wide: стрелки наклонные или рядом с временем ещё и дата
@@ -9668,7 +9690,8 @@ function columns({ nodes, links }, width, { words, most }) {
 
 /**
  * Соседи рядом со счётом дела. spread: на сколько их раздвинуть, чтобы длинный номер не лёг на соседний кружок.
- * step: на сколько раздвинуть сами столбцы, если соседи есть у двух счетов подряд. side: сколько им нужно до края.
+ * step: на сколько раздвинуть сами столбцы, если соседи есть у двух счетов подряд или рядом высокий столбец. side:
+ * сколько им нужно до края.
  */
 function nearby(nodes, layers) {
   const own = nodes.filter(node => ['above', 'below'].includes(node.place)), half = Math.max(0, ...own.map(idHalf));
@@ -9676,7 +9699,13 @@ function nearby(nodes, layers) {
   const wide = (layer, place) => own.filter(node => node.layer === layer && node.place === place).length - 1;
   const steps = layers.slice(1).flatMap((layer, i) => ['above', 'below'].map(place => {
     const [left, right] = [wide(layers[i], place), wide(layer, place)];
-    return left < 0 || right < 0 ? 0 : (left + right) / 2 * spread + half * 2 + NEAR.air;
+    if (left >= 0 && right >= 0) return (left + right) / 2 * spread + half * 2 + NEAR.air;
+    // соседи одного счёта встают вровень с кружками высокого столбца
+    const tall = nodes.filter(node => node.place === 'main' && node.layer === (left < 0 ? layers[i] : layer));
+    if (tall.length < 2 || Math.max(left, right) < 0) return 0;
+    return Math.max(left, right) / 2 * spread
+      + half
+      + Math.max(...tall.map(node => Math.max(idHalf(node), roleHalf(node))));
   }));
   const edges = [layers[0], layers.at(-1)].flatMap(layer => ['above', 'below'].map(place => wide(layer, place)));
   return { spread, step: Math.max(0, ...steps), side: Math.max(0, ...edges) / 2 * spread + half + NEAR.air };
@@ -9708,7 +9737,8 @@ function margins(nodes, edges, { width, steps, links, words, most, step, near })
             words.get(links.find(link => link.hot.length && [link.from, link.to].includes(node.id))?.key))));
     });
     // все суммы ушли к номерам счетов
-    const least = steps === 1 || (steps === 2 && edges.every(([{ id }]) => aside.has(id))) ? STEP.bare : step;
+    const bare = steps === 1 || (steps === 2 && edges.every(([{ id }]) => aside.has(id)));
+    const least = bare ? Math.max(STEP.bare, near.step) : step;
     if ((width * WIDER - before - after) / steps >= least) return { before, after, aside, least };
   }
   return { before: side, after: side, aside: new Map(), least: step };
@@ -9739,11 +9769,11 @@ const src_graph_layout_js = (() => {
 // проверить тестом.
 const { SIDE, SIZE, clamp, columns } = src_graph_columns_js;
 const { connect, pointsOn } = src_graph_curve_js;
-const { labelWords, placeLabels } = src_graph_labels_js;
+const { idHalf, labelWords, placeLabels, roleHalf } = src_graph_labels_js;
 const { arrow } = src_graph_picture_js;
 
 // от крайних кружков и стрелок до края. bare: если рядом с ними нет подписи
-const EDGE = { top: 29, bottom: 47, bare: 14 };
+const EDGE = { top: 29, bottom: 47, bare: 14, text: 4 };
 const FAN_TURN = 0.24; // угол между соседями одного счёта в кольце
 const HEIGHT = { least: 380, most: 480 };        // для отчёта и тестов. На экране высоту знает доска
 
@@ -9762,24 +9792,30 @@ function layout(picture, width, { least = HEIGHT.least, most = HEIGHT.most } = {
   const bends = curves.flatMap(curve => pointsOn(curve).map(point => point.y));
   // у кольца суммы стоят снаружи, за стрелками
   const bare = node => node.aside && !center, bend = center ? EDGE.bottom : EDGE.bare;
+  const middle = center && { ...center, y: 0 };
+  const flat = picture.links.map((link, i) => ({
+    ...link, curve: curves[i],
+    // тут спрятаны и те, кто платил, и те, кому платили: стрелка соврала бы
+    plain: [link.from, link.to].some(id => byId.get(id).place === 'outer'),
+  }));
+  const labels = placeLabels(flat, spots, { words, center: middle, width: total }), texts = [...labels.values()];
   const top = Math.min(
+    ...texts.map(text => text.top - EDGE.text),
     ...spots.map(node => node.y - node.r - (bare(node) ? EDGE.bare : EDGE.top)),
     ...bends.map(y => y - bend));
   const bottom = Math.max(
+    ...texts.map(text => text.bottom + EDGE.text),
     ...spots.map(node => node.y + node.r + (bare(node) ? EDGE.bare : EDGE.bottom)),
     ...bends.map(y => y + bend));
   const height = Math.max(least, bottom - top);
   const shift = -top + (height - (bottom - top)) / 2;
   const down = place => ({ ...place, y: place.y + shift });
 
-  const nodes = spots.map(down), middle = center && { ...center, y: shift };
-  const links = picture.links.map((link, i) => ({
-    ...link, curve: curves[i].map(down),
-    // тут спрятаны и те, кто платил, и те, кому платили: стрелка соврала бы
-    plain: [link.from, link.to].some(id => byId.get(id).place === 'outer'),
-  }));
-  const labels = placeLabels(links, nodes, { words, center: middle, width: total });
-  return { width: total, height, nodes, links: links.map(link => ({ ...link, label: labels.get(link.key) })) };
+  const lower = text => text && { ...text, y: text.y + shift, top: text.top + shift, bottom: text.bottom + shift };
+  return {
+    width: total, height, nodes: spots.map(down),
+    links: flat.map(link => ({ ...link, curve: link.curve.map(down), label: lower(labels.get(link.key)) })),
+  };
 }
 
 /**
@@ -9802,15 +9838,21 @@ function ring({ nodes, route }, width, most) {
   }), Math.min(FAN_TURN, Math.PI * 2 / outer.length));
   const at = (turn, distance) => ({ x: center.x + Math.cos(turn) * distance * stretch, y: Math.sin(turn) * distance });
 
+  // у боковых счетов номер пишем внутрь кольца: под ними проходит стрелка. room: сколько там места до середины
+  const beside = id => Math.abs(Math.cos(angle(id))) > 0.5;
+  const room = id => Math.abs(at(angle(id), radius).x - center.x) - SIZE.main.r - 12;
+  const roomy = nodes.every(node => node.place !== 'main' || !beside(node.id)
+    || idHalf(node) * 2 + roleHalf(node) < room(node.id));
+
   return {
     width: total, center,
     nodes: nodes.map(node => {
       if (node.place === 'main') {
-        // у боковых счетов номер пишем внутрь кольца: под ними проходит стрелка
-        const sideways = Math.cos(angle(node.id)), beside = Math.abs(sideways) > 0.5;
+        const turn = angle(node.id), side = beside(node.id);
         return {
-          ...node, ...at(angle(node.id), radius), r: SIZE.main.r, aside: beside ? -Math.sign(sideways) : 0,
-          dense: beside, ring: true,
+          ...node, ...at(turn, radius), r: SIZE.main.r, aside: side ? -Math.sign(Math.cos(turn)) : 0, ring: true,
+          dense: side || !roomy, // роль у всех одна и та же: если ей тесно, обойдёмся без неё
+          over: side && idHalf(node) * 2 > room(node.id), // узкое кольцо: номера встретились бы, поднимаем их
         };
       }
       return { ...node, ...at(turns[outer.indexOf(node)], radius + far), r: SIZE.calm.r };

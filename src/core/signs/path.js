@@ -49,20 +49,35 @@ function findPaths(book, free) {
       }
     });
   }
-  return [...paths.values()].filter(walkers => walkers.size >= NOSE.path.people).map(walkers =>
-    [...walkers.values()].sort((a, b) => a.big.time - b.big.time));
+  return [...paths].filter(([key, walkers]) => walkers.size >= NOSE.path.people && isTrodden(key, walkers, book))
+    .map(([, walkers]) => [...walkers.values()].sort((a, b) => a.big.time - b.big.time));
 }
 
-/** Что ещё на этой тропе: другие счета, с которыми в те же дни имели дело трое из этих людей. */
+/**
+ * По тропе должна пройти хотя бы половина тех, кто платил на оба счёта. Если большинство платило им в другом порядке
+ * или на другие суммы, это просто два счёта, которые знают многие.
+ */
+function isTrodden(key, walkers, book) {
+  const [first, last] = key.split('\n').map(id => new Set(book.get(id).in.map(({ from }) => from)));
+  const both = [...first].filter(id => last.has(id)).length;
+  return walkers.size >= both * NOSE.path.most;
+}
+
+/**
+ * Что ещё на этой тропе: другие счета, с которыми в те же дни имели дело трое из этих людей. Если у счёта
+ * намного больше других знакомых, он на тропе случайно.
+ */
 function alongside(steps, book, free) {
-  const { wait, before, people: enough } = NOSE.path;
+  const { wait, before, people: enough, shared } = NOSE.path;
   const near = steps.flatMap(({ small, big }) => {
     const { in: income, out } = book.get(small.from);
     return [...income, ...out].filter(row =>
       row.time >= small.time - before && row.time <= big.time + wait && row !== small && row !== big && free(row))
       .map(row => ({ row, walker: small.from, other: row.from === small.from ? row.to : row.from }));
   }).filter(({ other }) => !book.get(other).shop && !book.get(other).hub);
-  return [...groupBy(near, ({ other }) => other).values()]
-    .filter(list => new Set(list.map(({ walker }) => walker)).size >= enough)
-    .flatMap(list => list.map(({ row }) => row));
+  return [...groupBy(near, ({ other }) => other)].filter(([other, list]) => {
+    const walkers = new Set(list.map(({ walker }) => walker)).size, { in: income, out } = book.get(other);
+    const known = new Set([...income.map(({ from }) => from), ...out.map(({ to }) => to)]).size;
+    return walkers >= Math.max(enough, known * shared);
+  }).flatMap(([, list]) => list.map(({ row }) => row));
 }

@@ -16,10 +16,14 @@ export function aboutWallet({ id, links, cases, amount, tries, lucky }) {
   const same = one
     ? `После банковского перевода на ${money(row.amount)} сюда ${after(delay)} пришло почти столько же: ${money(coin.amount)}.`
     : `Сюда ${times(links.length)} приходило почти столько же, сколько незадолго до этого ушло из банка. Всего ${money(amount)}.`;
+  const unsure = links.filter(({ sure }) => !sure).length;
+  const which = unsure && (one
+    ? ' Подошёл не один банковский перевод, показан самый вероятный.'
+    : ` В ${plural(unsure, 'случае', 'случаях', 'случаях')} подошёл не один банковский перевод, показан самый вероятный.`);
   return {
     title: `Кошелёк ${id}`,
     when: period(links[0].coin.time, links.at(-1).coin.time),
-    story: `${same}${cases.length > 1 ? ` Деньги ведут сюда из ${plural(cases.length, 'дела', 'дел', 'дел')}.` : ''}`,
+    story: `${same}${cases.length > 1 ? ` Деньги ведут сюда из ${plural(cases.length, 'дела', 'дел', 'дел')}.` : ''}${which || ''}`,
     luck: `Чтобы не принять совпадение за след, пёс ${times(tries)} сдвинул эти переводы на другие дни и часы. `
       + `Так же хорошо они ${lucky ? `совпали ${times(lucky)}` : 'не совпали ни разу'}.`,
     ask: cases.length

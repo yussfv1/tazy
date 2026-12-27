@@ -91,11 +91,15 @@ export function parseAmount(text) {
     const thousands = groups.length > 1
       && /^[1-9]\d{0,2}$/.test(groups[0])
       && groups.slice(1).every(part => /^\d{3}$/.test(part));
-    if (thousands && extra === undefined && /^\d{0,2}$/.test(rest)) return Number(`${groups.join('')}.${rest || 0}`);
+    if (thousands && extra === undefined && /^\d{0,2}$/.test(rest))
+      return realAmount(`${groups.join('')}.${rest || 0}`);
   }
   const plain = digits.replace(',', '.');
-  if (!/^\d+(\.\d+)?$/.test(plain)) return null;
-  const amount = Math.round(Number(plain) * 100) / 100;
+  return /^\d+(\.\d+)?$/.test(plain) ? realAmount(plain) : null;
+}
+
+function realAmount(text) {
+  const amount = Math.round(Number(text) * 100) / 100;
   return amount > 0 && amount <= MAX_AMOUNT ? amount : null;
 }
 
@@ -104,7 +108,8 @@ const bareNumber = text => text.replace(/[\s\u00A0\u202F'’]|₸|тг\.?|тен
 export function aboutAmount(text) {
   if (!text) return 'не указана сумма';
   const digits = bareNumber(text);
-  if (/^\d{12,}/.test(digits)) return `сумма «${text}» слишком большая, похоже на ошибку в файле`;
+  if (/^\d{12,}/.test(digits.replace(/[.,](?=\d{3})/g, '')))
+    return `сумма «${text}» слишком большая, похоже на ошибку в файле`;
   if (/^(-.*\d.*|0+([.,]0+\d*)?)$/.test(digits)) return `сумма «${text}»: нужна сумма больше нуля`;
   return `сумма «${text}» не похожа на число`;
 }

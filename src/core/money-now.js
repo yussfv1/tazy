@@ -27,8 +27,10 @@ export function moneyNow(rows, book) {
  * То, что счёт потратил раньше, к этим деньгам не относится.
  */
 function restOn({ id, out }, rows) {
-  const came = rows.filter(row => row.to === id), cashed = total(came.filter(row => row.channel === 'atm'));
-  const sent = between(out, came[0].time - 1, Infinity).filter(row => !rows.includes(row));
+  const came = rows.filter(row => row.to === id && row.from !== id);
+  const cashed = total(came.filter(row => row.channel === 'atm'));
+  // себе не в счёт
+  const sent = between(out, came[0].time - 1, Infinity).filter(row => row.to !== id && !rows.includes(row));
   let left = 0;
   // в одну и ту же минуту сначала приход
   for (const row of [...came, ...sent].sort((a, b) => a.time - b.time || (b.to === id) - (a.to === id))) {

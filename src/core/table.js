@@ -123,7 +123,14 @@ export function splitLine(line, delimiter) {
     const char = line[i];
     if (quoted) {
       if (char !== '"') cell += char;
-      else if (line[i + 1] === '"') { cell += '"'; i++; } else quoted = false;
+      else if (line[i + 1] === '"') { cell += '"'; i++; }
+      else {
+        quoted = false;
+        // после закрывающей кавычки ничего быть не должно. Если что-то есть, возвращаем кавычки: «"100"200» это
+        // не 100200
+        const tail = line.slice(i + 1).trimStart();
+        if (tail && !tail.startsWith(delimiter)) cell = `"${cell}"`;
+      }
     } else if (char === '"' && !cell.trim()) quoted = true;
     else if (char === delimiter) { cells.push(cell); cell = ''; } else cell += char;
   }

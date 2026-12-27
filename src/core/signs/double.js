@@ -19,12 +19,13 @@ export default {
     for (const account of book.accounts.values()) {
       if (account.out.length < count * 2) continue;
       for (const [to, rows] of groupBy(account.out, row => row.to)) {
-        if (rows.length >= count && !book.get(to).shop)
+        if (to !== account.id && rows.length >= count && !book.get(to).shop)
           openCases(copiesOf(account, rows, NOSE.double.wait), period, 1, book, report, alibi);
       }
     }
     // Тот же обман с другой стороны: у разных людей сумму покупки тут же списывают ещё раз, и всегда на один счёт
-    for (const { in: income } of book.accounts.values()) {
+    for (const { id, in: all } of book.accounts.values()) {
+      const income = all.filter(({ from }) => from !== id);
       if (distinct(income, 'from') < crowd.people) continue;
       const copies = [...groupBy(income, row => row.from)]
         .flatMap(([from, rows]) => copiesOf(book.get(from), rows, crowd.wait)).sort((a, b) => a.time - b.time);
@@ -55,7 +56,8 @@ function copiesOf(account, rows, wait) {
   const used = new Set();
   return rows.filter(row => {
     const first = between(account.out, row.time - wait - 1, row.time)
-      .findLast(other => other.amount === row.amount && other.to !== row.to && !used.has(other.id));
+      .findLast(other =>
+        other.amount === row.amount && other.to !== row.to && other.to !== other.from && !used.has(other.id));
     if (first) used.add(first.id);
     return first;
   });

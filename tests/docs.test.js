@@ -83,7 +83,7 @@ test('живой месяц в docs/data.md и docs/pdf.md', () => {
 test('кошельки в docs/data.md и docs/pdf.md', () => {
   const coins = readCoins(readFileSync(file('data/crypto.csv'), 'utf8')).rows;
   const wallets = findWallets(result, coins);
-  const { real, said, right } = usual.coins;
+  const { real, said, right, coins: sent, exact } = usual.coins;
   has('docs/data.md',
     `${transfers(coins.length)} на ${plural(new Set(coins.map(coin => coin.wallet)).size, 'кошелёк', 'кошелька', 'кошельков')}`);
   for (const { id, amount } of wallets) hasLine('docs/data.md', `| ${id} | `, ` | ${money(amount)} |`);
@@ -92,6 +92,7 @@ test('кошельки в docs/data.md и docs/pdf.md', () => {
     has(path, `верно назвал ${plural(right, 'связь', 'связи', 'связей')}`);
     has(path, `из ${real} и ${times(said - right)} ошибся`);
   }
+  has('docs/pdf.md', `назвал точно в ${percent(exact / sent)} случаев`);
 });
 
 test('docs/video.md: кадры идут подряд и вместе короче пяти минут', () => {

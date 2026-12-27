@@ -28,7 +28,8 @@ function show(title, result) {
     console.log(`  ${kind.padEnd(14)} ${line.found} из ${line.all}`);
   console.log('На чём ошибся зря:', Object.keys(result.traps).length ? result.traps : 'ни на чём');
   for (const { name, recall, extra } of result.rivals) console.log(`  ${name}: нашёл ${percent(recall)}, зря ${extra}`);
-  const { real, said, right } = result.coins;
+  const { real, said, right, coins, exact } = result.coins;
   console.log(
     `Кошельки: дел, которые на них ведут, ${real}. Верно назвал ${right} (${percent(right / real)}), зря ${said - right}.`);
+  console.log(`  Сам банковский перевод назвал точно в ${exact} случаях из ${coins} (${percent(exact / coins)}).`);
 }

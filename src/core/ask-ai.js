@@ -56,7 +56,10 @@ const BLAME = [
 ].join('|');
 const PIECES = new RegExp([
   '(?<mark>\\[[СCсcПPп]\\d+\\]|(?<![\\p{L}\\d])[СCсcПPп]\\d+(?![\\p{L}\\d]))', `(?<blame>\\p{L}*(?:${BLAME}))`,
-  '(?<number>\\d+(?:[\\s\\u00A0\\u202F]\\d{3})*(?:[.,:]\\d+)?)(?<unit>\\s*(?:₸|тенге|тг(?!\\p{L})|%))?',
+  // похоже на номер счёта или операции
+  '(?<alien>(?<![\\p{L}\\d])(?:\\p{L}{2,}[-_]?\\d{2,}|\\p{L}+[-_]?\\d{3,})[\\p{L}\\d]*)',
+  '(?<number>\\d+(?:[\\s\\u00A0\\u202F]\\d{3})*(?:[.,:]\\d+)?)'
+    + '(?<many>\\s*(?:тыс|млн|миллион|млрд|миллиард)\\p{L}*\\.?)?(?<unit>\\s*(?:₸|тенге|тг(?!\\p{L})|%))?',
 ].join('|'), 'giu');
 
 /**
@@ -66,7 +69,7 @@ const PIECES = new RegExp([
  * { text, wrong: true } не сошлось
  */
 export function checkAnswer(answer, { data, marks }) {
-  const known = new Set();
+  const known = new Set(), told = data.toLowerCase();
   for (const { groups } of data.matchAll(PIECES))
     if (groups.number) known.add(plain(groups.number)).add(measured(groups));
   const text = answer.trim(), parts = [], wrong = new Set();
@@ -83,10 +86,12 @@ export function checkAnswer(answer, { data, marks }) {
       const name = found.replace(/[[\]]/g, ''), target = marks.get((LOOKALIKE[name[0]] ?? name[0]) + name.slice(1));
       if (target) right++; else wrong.add(name);
       put(index, end, target ? { text: target.id, ...target } : { text: name, wrong: true });
-    } else if (groups.blame || !(known.has(measured(groups)) || isSmall(groups))) {
+    } else if (groups.number ? known.has(measured(groups)) || isSmall(groups) : told.includes(found.toLowerCase())) {
+      if (groups.number && !isSmall(groups)) right++; // «украли» можно повторить, если так сказано в самом вопросе
+    } else {
       wrong.add(found);
       put(index, end, { text: found, wrong: true });
-    } else if (!isSmall(groups)) right++;
+    }
   }
   if (done < text.length) parts.push({ text: text.slice(done) });
   return { parts, wrong: [...wrong], right };
@@ -94,7 +99,10 @@ export function checkAnswer(answer, { data, marks }) {
 
 const plain = number => number.replace(/[\s\u00A0\u202F]/g, '').replace('.', ',');
 /** Число вместе с тем, что оно меряет: 95% и 95 ₸ это разные факты. */
-const measured = ({ number, unit = '' }) =>
-  plain(number) + (unit.trim() && (unit.includes('%') ? '%' : '₸'));
+const measured = ({ number, many, unit = '' }) => (many
+  ? `${plain(String(Math.round(Number(plain(number).replace(',', '.')) * thousands(many) * 100) / 100))}₸`
+  : plain(number) + (unit.trim() && (unit.includes('%') ? '%' : '₸')));
+/** «85 тыс.» это 85 000. */
+const thousands = word => (/тыс/i.test(word) ? 1e3 : /млн|миллион/i.test(word) ? 1e6 : 1e9);
 /** Число до десяти нейросеть могла посчитать сама: «два перевода». Всё остальное должно быть в вопросе. */
-const isSmall = ({ number, unit }) => !unit && /^\d$|^10$/.test(plain(number));
+const isSmall = ({ number, many, unit }) => !many && !unit && /^\d$|^10$/.test(plain(number));

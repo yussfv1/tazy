@@ -6,7 +6,7 @@ import { distinct, groupBy, highest, total } from './ledger.js';
 import { moneyNow } from './money-now.js';
 import { NOSE } from './nose.js';
 import { sentFirst } from './roles.js';
-import { repeated, steps } from './signs/copy.js';
+import { bills, repeated, steps } from './signs/copy.js';
 
 export function describeCases(found, book) {
   const cases = found.map(item => {
@@ -129,7 +129,7 @@ const TEXT = {
       prepay: () =>
         `${who} отправили одни и те же суммы одним и тем же счетам: ${steps(rows)}. Так тянут «предоплату»: каждый раз просят всё больше.`,
       bills: () =>
-        `${who} оплатили один и тот же список счетов: ${steps(rows)}. Похоже, платежи за них составил кто-то один.`,
+        `${who} отправили тем же получателям ровно те же суммы: ${bills(rows)}. Похоже, платежи за них составил кто-то один.`,
       probe: () =>
         `${who} отправили на счёт ${to} сначала мелочь, а потом крупные суммы, всего ${money(total(paid))}. Так проверяют доступ к чужому счёту, прежде чем забрать всё.`,
     }[way]();

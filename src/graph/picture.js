@@ -175,7 +175,7 @@ class Picture {
   }
 
   /**
-   * own: только связи каждого счёта со своим соседом. Без этого вокруг счёта сплетаются чужие дела.
+   * own: только связи каждого счёта со своим соседом, иначе вокруг счёта сплетаются чужие дела. Тревоги видны всегда.
    * route: по каким переводам побежит пёс.
    */
   finish(shape, own = false, route = this.cases[0]?.rows ?? []) {
@@ -193,9 +193,13 @@ class Picture {
       link.hot.push(row);
       return link;
     };
-    const near = ({ from, to }) => nodes.has(from)
-      && nodes.has(to)
-      && (!own || nodes.get(from).parent === to || nodes.get(to).parent === from);
+    const shown = ({ from, to }) => nodes.has(from) && nodes.has(to);
+    const near = row => shown(row)
+      && (
+        !own
+          || row.risk.score >= SUSPICIOUS
+          || nodes.get(row.from).parent === row.to
+          || nodes.get(row.to).parent === row.from);
 
     // Переводы дела: каждая стрелка отдельно. usual: на кошелёк привёл обычный перевод, без всякого дела
     for (const row of this.rows.filter(near)) addHot(row).usual = !row.cases.length;

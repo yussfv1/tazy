@@ -46,7 +46,10 @@ function findFans(book, next) {
       });
     }
   };
-  collect(passed.filter(row => next.get(row.id).length === 1), row => `${row.from}\n${next.get(row.id)[0].to}`, 'diamond');
+  collect(
+    passed.filter(row => next.get(row.id).length === 1),
+    row => `${row.from}\n${next.get(row.id)[0].to}`,
+    'diamond');
   collect(passed, row => row.from, 'chain');
   return found;
 }
@@ -66,14 +69,31 @@ function linkTransfers(book, report, alibi) {
   const next = new Map();
   const pieces = new Set(); // части суммы, которую уже разделили: за ними идём, даже если они небольшие
   const usable = row => row.amount >= minAmount * part && !alibi.has(row.id) && !report.isTaken(row);
+  const onwardFrom = income => between(book.get(income.to).out, income.time - 1, income.time + wait)
+    .filter(row => usable(row) && !book.get(row.to).shop);
+  const almostAll = (income, list) =>
+    list.filter(row => row.amount <= income.amount && row.amount >= income.amount * share);
+
+  const known = new Map(); // перевод → сколько ещё шагов деньги пройдут после него почти целиком
+  const stepsAfter = income => {
+    if (known.has(income)) return known.get(income);
+    known.set(income, 0); // деньги могут вернуться сюда же в ту же минуту
+    const { hub, shop } = book.get(income.to);
+    const list = hub || shop ? [] : almostAll(income, onwardFrom(income));
+    const steps = list.length && 1 + Math.max(...list.map(stepsAfter));
+    known.set(income, steps);
+    return steps;
+  };
+  // считаем с конца: тогда следующий шаг уже известен, и длинный след не переполнит память
+  for (let i = book.rows.length - 1; i >= 0; i--) if (usable(book.rows[i])) stepsAfter(book.rows[i]);
 
   for (const income of book.rows) {
     const account = book.get(income.to);
     if (account.shop || account.hub || !usable(income) || (income.amount < minAmount && !pieces.has(income.id)))
       continue;
-    const left = between(account.out, income.time - 1, income.time + wait)
-      .filter(row => usable(row) && !book.get(row.to).shop);
-    const whole = left.find(row => row.amount <= income.amount && row.amount >= income.amount * share);
+    const left = onwardFrom(income);
+    // подходят несколько: идём туда, где след длиннее, а из равных туда, куда ушло больше
+    const [whole] = almostAll(income, left).sort((a, b) => stepsAfter(b) - stepsAfter(a) || b.amount - a.amount);
     if (whole) { next.set(income.id, [whole]); continue; }
 
     const parts = fitting(left.filter(row => row.amount >= income.amount * part), income.amount);
@@ -107,10 +127,11 @@ function countSteps(path, next) {
 /** Деньги разделили, и хотя бы две части потом сошлись на одном счёте. Возврат тому, кто делил, не считается. */
 function isGathered(path, next) {
   return path.some(row => {
-    const parts = onward(row, next), met = new Set();
-    if (parts.length < 2) return false;
-    return parts.some(part => {
-      const ends = new Set(follow([part], next).map(item => item.to).filter(id => id !== row.to));
+    // две части одному и тому же человеку это ещё не разные дороги
+    const roads = [...groupBy(onward(row, next), part => part.to).values()], met = new Set();
+    if (roads.length < 2) return false;
+    return roads.some(parts => {
+      const ends = new Set(follow(parts, next).map(item => item.to).filter(id => id !== row.to));
       if ([...ends].some(id => met.has(id))) return true;
       for (const id of ends) met.add(id);
       return false;
@@ -136,8 +157,10 @@ function noteTrail(kind, path, next, report) {
 
   function words(row, i) {
     const from = before.get(row), time = from && after(gap(from.time, row.time));
-    if (!from && starts > 1) return `Счёт разослал деньги ${plural(starts, 'человеку', 'людям', 'людям')}, и каждый сразу передал их дальше`;
-    if (!from) return `Отсюда пошёл след: ${transfers(path.length)} друг за другом за ${took(row.time, path.at(-1).time)}`;
+    if (!from && starts > 1)
+      return `Счёт разослал деньги ${plural(starts, 'человеку', 'людям', 'людям')}, и каждый сразу передал их дальше`;
+    if (!from)
+      return `Отсюда пошёл след: ${transfers(path.length)} друг за другом за ${took(row.time, path.at(-1).time)}`;
     if (kind === 'diamond') return 'Деньги разделили на части, провели через разные счета и снова собрали';
     if (straight) return `Шаг ${i + 1} из ${path.length}: деньги пришли и ${time} ушли дальше`;
     if (onward(from, next).length > 1) return `Деньги пришли на счёт, их разделили и ${time} отправили дальше`;

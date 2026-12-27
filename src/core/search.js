@@ -43,9 +43,18 @@ export const rowParts = row => [
   row.id, row.from, row.to, row.city, channelName(row.channel), money(row.amount), dayAndClock(row.time),
 ];
 
-/** Номер счёта из файла по тому, что набрал человек. null, если такого нет. */
+/**
+ * Номера из файла, которые мог набрать человек. Точное совпадение главнее: ACC123 и acc123 бывают разными счетами.
+ * Если точного нет, подходят все, что отличаются только раскладкой или размером букв.
+ */
+export function sameName(names, text) {
+  const typed = text.trim(), key = twins(typed.toLowerCase());
+  const alike = [...names].filter(name => twins(name.toLowerCase()) === key);
+  return alike.includes(typed) ? [typed] : alike;
+}
+
+/** Номер счёта из файла по тому, что набрал человек. null, если такого нет или похожих несколько. */
 export function findAccount(accounts, text) {
-  const typed = twins(text.trim().toLowerCase());
-  for (const id of accounts.keys()) if (twins(id.toLowerCase()) === typed) return id;
-  return null;
+  const found = sameName(accounts.keys(), text);
+  return found.length === 1 ? found[0] : null;
 }

@@ -70,7 +70,7 @@ function sameHands(rows, personOf) {
 
 /** Подарок: много людей прислали одинаковые суммы, и деньги остались у получателя или ушли в магазин. */
 function gift(account, book, alibi) {
-  const { payers, period, drain, share } = NOSE.collector;
+  const { payers, period, drain } = NOSE.collector;
   const income = account.in.filter(row => !alibi.has(row.id)), came = sums(income);
   if (income.length < payers) return;
   // покупка в магазине это и есть подарок
@@ -83,10 +83,11 @@ function gift(account, book, alibi) {
     // кто-то мог внести за двоих, но миллион рядом с сотней это не общий сбор
     const pair = [income[start], income[other[start]] ?? income[start]].map(row => row.amount);
     if (amounts > 1 && Math.max(...pair) > Math.min(...pair) * CALM.gift.spread) return;
-    if (spent(...range(passed, income[start].time - 1, income[end - 1].time + drain)) >= came(start, end) * share) return;
+    const gone = spent(...range(passed, income[start].time - 1, income[end - 1].time + drain));
+    if (gone > came(start, end) * CALM.gift.spent) return;
     if (isPassed(start, end)) return;
     const text = `Похоже на общий сбор: ${people(friends)} прислали `
-      + `${amounts > 1 ? 'похожие' : 'одинаковые'} суммы, и другим людям эти деньги не ушли`;
+      + `${amounts > 1 ? 'похожие' : 'одинаковые'} суммы, и ${gone ? 'большая часть этих денег' : 'эти деньги'} другим людям не ${gone ? 'ушла' : 'ушли'}`;
     for (told = Math.max(told, start); told < end; told++) alibi.set(income[told].id, { kind: 'gift', text });
   });
 }

@@ -49,18 +49,23 @@ export function coinsFor(rows, truth, seed) {
 
 /**
  * Дать городу второй файл и проверить, верно ли пёс сказал, какое дело ведёт на какой кошелёк.
- * @returns real: сколько таких связей на самом деле, said: сколько назвал пёс, right: сколько из них верных
+ * @returns real: сколько таких связей на самом деле, said: сколько назвал пёс, right: сколько из них верных,
+ *   coins: сколько переводов мошенники отправили на кошельки, exact: у скольких верно назван и сам банковский перевод
  */
 export function checkCoins({ seed, town, result }) {
   const { coins, answers } = coinsFor(town.rows, town.truth, seed + 1);
   const wallets = findWallets(result, coins), pair = (item, id) => `${item.number} ${id}`;
-  const real = new Set([...answers].filter(([, row]) => town.truth.has(row.id))
-    .flatMap(([coin, row]) => row.cases.map(item => pair(item, coin.wallet))));
+  const hot = [...answers].filter(([, row]) => town.truth.has(row.id));
+  const rowOf = new Map(wallets.flatMap(({ links }) => links.map(link => [link.coin, link.row])));
+  const real = new Set(hot.flatMap(([coin, row]) => row.cases.map(item => pair(item, coin.wallet))));
   const said = new Set(wallets.flatMap(({ id, cases }) => cases.map(item => pair(item, id))));
-  return { real: real.size, said: said.size, right: [...said].filter(key => real.has(key)).length };
+  return {
+    real: real.size, said: said.size, right: [...said].filter(key => real.has(key)).length,
+    coins: hot.length, exact: hot.filter(([coin, row]) => rowOf.get(coin) === row).length,
+  };
 }
 
 /** Сложить проверки многих городов. */
-export const addCoins = list => Object.fromEntries(['real', 'said', 'right'].map(key => [
+export const addCoins = list => Object.fromEntries(['real', 'said', 'right', 'coins', 'exact'].map(key => [
   key, list.reduce((sum, item) => sum + item[key], 0),
 ]));

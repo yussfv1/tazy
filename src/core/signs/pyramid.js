@@ -18,7 +18,8 @@ export default {
     for (const account of book.accounts.values()) {
       if (account.shop || account.hub || account.out.length < NOSE.pyramid.people) continue;
       const paid = findPayouts(account, free, book.scaled(NOSE.pyramid.minAmount));
-      if (new Set(paid.map(({ payout }) => payout.to)).size < NOSE.pyramid.people) continue;
+      if (new Set(paid.map(({ payout }) => payout.to)).size < NOSE.pyramid.people || !livesByPayouts(account, paid))
+        continue;
       const rows = [...new Set([
         ...paid.flatMap(({ stake, fresh, payout }) => [stake, ...fresh, payout]), ...lastStakes(account, paid, free),
       ])];
@@ -53,6 +54,12 @@ function findPayouts(account, free, minAmount) {
     found.push({ stake, payout, fresh });
   }
   return found;
+}
+
+/** У пирамиды выплаты это главное дело. А у обычного счёта, где много переводов туда и сюда, они совпали случайно. */
+function livesByPayouts({ out }, paid) {
+  const sent = between(out, paid[0].payout.time - 1, paid.at(-1).payout.time + 1);
+  return paid.length >= sent.length * NOSE.pyramid.most;
 }
 
 /** Набрать нужную сумму из новых взносов, начиная с последнего. null, если их не хватило. */

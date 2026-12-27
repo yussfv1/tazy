@@ -82,7 +82,7 @@ export const BY_KIND = {
         note(id, 'lured',
           `Отправил ${money(own[0].amount)}, а потом ${money(total(own.slice(1)))} на тот же счёт. Так же сделали ещё ${also}. Возможно, доступ к счёту украли`);
       else note(id, 'lured',
-        `Отправил ${money(total(own))} по тем же шагам, что и ещё ${also}. Возможно, человека обманули`);
+        `Отправил ${money(total(own))} тем же получателям и на те же суммы, что и ещё ${also}. Возможно, человека обманули`);
     }
     for (const row of rows) if (!paid.includes(row)) note(row.to, 'end', gathered(row.from, row));
     for (const [id, own] of groupBy(paid, row => row.to)) {

@@ -1,5 +1,6 @@
 // Человек вставил кусок текста. Ищем в нём номера счетов и операций из открытого файла.
-import { twins } from '../core/search.js';
+import { groupBy } from '../core/ledger.js';
+import { sameName, twins } from '../core/search.js';
 
 // такие номера часто пишут кусками: «KZ75 125K ZT10 0000 0162». Короткие не склеиваем, иначе за номер сойдёт
 // любая сумма
@@ -12,7 +13,7 @@ const keyOf = word => twins(word.toLowerCase());
  * strangers: слова, которые похожи на номер счёта, но в файле их нет
  */
 export function sniff(text, { accounts, rows }) {
-  const names = new Map([...accounts.keys()].map(id => [keyOf(id), id]));
+  const names = groupBy([...accounts.keys()], keyOf); // под одним ключом могут быть и ACC123, и acc123
   const operations = new Map(rows.map(row => [keyOf(row.id), row]));
   const shapes = new Set([...names.keys()].map(shapeOf));
   const longest = [...names.keys()].reduce((most, { length }) => Math.max(most, length), 0);
@@ -22,7 +23,8 @@ export function sniff(text, { accounts, rows }) {
   for (let i = 0; i < words.length; i++) {
     const tries = [{ key: keyOf(words[i]), end: i }, ...glued(words, i, longest)];
     const known = tries.find(({ key }) => names.has(key)), alike = tries.find(({ key }) => shapes.has(shapeOf(key)));
-    if (known) found.accounts.add(names.get(known.key));
+    if (known) for (const id of sameName(names.get(known.key), words.slice(i, known.end + 1).join('')))
+      found.accounts.add(id);
     else if (operations.has(tries[0].key)) found.rows.add(operations.get(tries[0].key));
     else if (alike) found.strangers.add(alike.key.toUpperCase());
     i = (known ?? alike ?? tries[0]).end;

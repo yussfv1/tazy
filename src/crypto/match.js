@@ -77,12 +77,18 @@ function howRare(delay, tries) {
  */
 function connect(tests, used) {
   return tests.flatMap(({ coin, fit }) => {
-    // сначала берём перевод из дела, а из них последний
-    const free = fit.filter(row => !used.has(row)), row = free.findLast(({ cases }) => cases.length) ?? free.at(-1);
+    // лучше всего перевод, на котором след в банке кончился: дальше деньги и ушли. Потом любой из дела. Из
+    // равных последний
+    const free = fit.filter(row => !used.has(row));
+    const row = free.findLast(isEnd) ?? free.findLast(({ cases }) => cases.length) ?? free.at(-1);
     if (row) used.add(row);
-    return row ? [{ coin, row, delay: gap(row.time, coin.time) }] : [];
+    // sure: подошёл только один банковский перевод. Иначе знаем дело, но не сам перевод
+    return row ? [{ coin, row, delay: gap(row.time, coin.time), sure: fit.length === 1 }] : [];
   });
 }
+
+/** Внутри дела с этого счёта деньги дальше не ушли. */
+const isEnd = ({ to, cases: [item] }) => Boolean(item) && !item.rows.some(({ from }) => from === to);
 
 function describe(id, coins, links, luck) {
   const cases = [...new Set(links.flatMap(({ row }) => row.cases.slice(0, 1)))].sort((a, b) => a.start - b.start);

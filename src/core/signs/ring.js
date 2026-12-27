@@ -18,7 +18,7 @@ export default {
     const free = row => !alibi.has(row.id) && !report.isTaken(row);
     for (const first of book.rows) {
       if (first.amount < minAmount || !free(first)) continue;
-      const ring = closeRing(book, [first], free);
+      const ring = closeRing(book, [first], free, new Set());
       if (!ring) continue;
       const time = took(first.time, ring.at(-1).time);
       report.open('ring', ring);
@@ -64,8 +64,12 @@ function sameFees(pairs) {
   return groups.filter(group => group.length >= NOSE.ring.people);
 }
 
-/** Ищем продолжение пути, пока он не вернётся на первый счёт. */
-function closeRing(book, path, free) {
+/**
+ * Ищем продолжение пути, пока он не вернётся на первый счёт.
+ * dead: переводы, после которых круг не замкнулся. Второй раз по ним не идём, иначе на сотне одинаковых переводов
+ * подряд вариантов станет больше, чем можно перебрать.
+ */
+function closeRing(book, path, free, dead) {
   const { period, share: least, whole, maxSteps } = NOSE.ring;
   const first = path[0], last = path.at(-1);
   if (last.to === first.from) return path.length >= 3 && last.amount >= first.amount * whole ? path : null;
@@ -73,9 +77,12 @@ function closeRing(book, path, free) {
 
   const visited = new Set(path.slice(1).map(row => row.from));
   for (const next of between(book.get(last.to).out, last.time - 1, first.time + period)) {
-    if (next.amount > last.amount || next.amount < last.amount * least || visited.has(next.to) || !free(next)) continue;
-    const ring = closeRing(book, [...path, next], free);
+    if (next.amount > last.amount || next.amount < last.amount * least || visited.has(next.to)) continue;
+    const key = `${path.length} ${next.id}`; // чем дальше зашли, тем меньше шагов осталось, поэтому номер шага важен
+    if (dead.has(key) || !free(next)) continue;
+    const ring = closeRing(book, [...path, next], free, dead);
     if (ring) return ring;
+    dead.add(key);
   }
   return null;
 }

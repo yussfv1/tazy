@@ -8,11 +8,13 @@ import { findCardTests, findPrepayments, findProbes, findSameBills } from './sam
 /** Что за дело: findCardTests это проба карт и так далее. По этому слову выбираем текст в cases.js и roles.js. */
 const WAYS = { cards: findCardTests, prepay: findPrepayments, bills: findSameBills, probe: findProbes };
 
+const MAX_SUMS = 4;
+
 export default {
   finds: [
     {
       id: 'copy', name: 'Под копирку', own: true, weight: NOSE.copy.weight,
-      about: 'Разные люди повторили одни и те же шаги: тем же получателям, на те же суммы, в том же порядке. '
+      about: 'Разные люди сделали одни и те же платежи: тем же получателям и на те же суммы. '
         + 'Или каждый сначала отправил мелочь для пробы, а потом крупную сумму на тот же счёт.',
     },
   ],
@@ -23,9 +25,10 @@ export default {
       for (const rows of joinShared(search(book, free))) {
         report.open('copy', rows, { way });
         const paid = repeated(rows, way), who = people(distinct(paid, 'from'));
-        const text = way === 'probe'
-          ? `${who} отправили сюда сначала мелочь, а потом крупную сумму, всего ${money(total(paid))}`
-          : `${who} сделали одни и те же платежи: ${steps(rows)}`;
+        const text = {
+          probe: () => `${who} отправили сюда сначала мелочь, а потом крупную сумму, всего ${money(total(paid))}`,
+          bills: () => `${who} отправили тем же получателям ровно те же суммы: ${bills(rows)}`,
+        }[way]?.() ?? `${who} сделали одни и те же платежи: ${steps(rows)}`;
         for (const row of rows) report.note(row, 'copy', NOSE.copy.weight, text);
       }
     }
@@ -43,13 +46,20 @@ export function steps(rows) {
   return `сначала ${first}${shown.map(sum => `, потом ${sum}`).join('')}${more}`;
 }
 
+/** «10 000 ₸, 11 000 ₸ и ещё 2 суммы»: порядок у каждого свой, поэтому о нём не говорим. */
+export function bills(rows) {
+  const sums = [...new Set(rows.map(row => row.amount))].sort((a, b) => a - b), rest = sums.length - MAX_SUMS;
+  return `${sums.slice(0, MAX_SUMS).map(money).join(', ')}${rest > 0 ? ` и ещё ${plural(rest, 'сумма', 'суммы', 'сумм')}` : ''}`;
+}
+
 /** Четыре шага найдутся как две тройки: складываем вместе находки, у которых есть общие переводы. */
 function joinShared(found) {
-  const setOf = new Map();
+  const groupOf = new Map(); // перевод → список, в котором он уже лежит
   for (const rows of found) {
-    const joined = new Set(rows);
-    for (const row of rows) for (const other of setOf.get(row) ?? []) joined.add(other);
-    for (const row of joined) setOf.set(row, joined);
+    const lists = new Set(rows.map(row => groupOf.get(row)).filter(Boolean));
+    const [main = [], ...others] = [...lists].sort((a, b) => b.length - a.length); // короткие списки кладём в длинный
+    for (const row of [...rows.filter(row => !groupOf.has(row)), ...others.flat()])
+      if (groupOf.get(row) !== main) { groupOf.set(row, main); main.push(row); }
   }
-  return [...new Set(setOf.values())].map(rows => [...rows].sort((a, b) => a.time - b.time));
+  return [...new Set(groupOf.values())].map(rows => rows.sort((a, b) => a.time - b.time));
 }

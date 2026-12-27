@@ -92,7 +92,8 @@
 @keyframes words { from, 45% { opacity: 0; } }
 .dogbox[data-mood=alarm] .say .score { color: #ff8d6b; }
 .dogbox[data-mood=alarm] .say button.link { color: #fff; text-decoration-color: currentColor; }
-.dogbox .close { float: right; width: 1.9em; min-height: 0; height: 1.7em; margin: -.15em -.3em 0 .4em; padding: 0; border: 0; background: none; font-size: 1.15em; line-height: 1; }
+.dogbox .close { position: relative; float: right; width: 1.9em; min-height: 0; height: 1.7em; margin: -.15em -.3em 0 .4em; padding: 0; border: 0; background: none; font-size: 1.15em; line-height: 1; }
+.dogbox .close::after { content: ''; position: absolute; inset: -6px; } /* попасть пальцем проще, чем в сам крестик */
 .dogbox .close:hover { background: rgb(21 24 30 / .08); }
 
 /* Облачко: то, что пёс сейчас говорит или слышит. Хвостик показывает на его пасть, место считает steppe.js */

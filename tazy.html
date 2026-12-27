@@ -89,6 +89,7 @@ svg.i { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor;
 @media (hover: hover) { .choice button:hover { color: var(--ink); } }
 .choice button[aria-pressed=true] { background: var(--bg); color: var(--ink); box-shadow: 0 1px 2px rgb(21 24 30 / .14); }
 .choice .count { font-weight: 500; opacity: .75; font-variant-numeric: tabular-nums; }
+@media (max-width: 759px) { .choice button { min-height: 38px; } }
 
 /* Оценка риска: просто число цвета своего уровня */
 .score { font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
@@ -369,7 +370,6 @@ body.bare #rail { display: none; }
   .work:not(.inside) > .detail, .work.inside > .list-pane { display: none; }
   .work:has(.marked-bar) .detail { padding-bottom: 70px; }
   .list-pane { border: 0; }
-  .list-pane .choice button { min-height: 36px; }
   .marked-bar { right: 12px; width: auto; }
   .back, .back.narrow { display: inline-flex; min-height: 40px; }
   .first-screen { min-height: 0; padding: 10px 16px 0; }
@@ -624,6 +624,8 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: .93
   .duty-halves { grid-template-columns: minmax(0, 1fr); gap: 26px; }
   .kennel { width: min(380px, 100%); }
 }
+@media (max-width: 400px) { .kennel ~ .actions { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 759px) { .kennel .dogbox .inside { --tall: 38px; } }
 @media (max-width: 759px) {
   .page { padding: 18px 16px 32px; }
   .facts { gap: 10px 24px; }
@@ -757,7 +759,8 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: .93
 @keyframes words { from, 45% { opacity: 0; } }
 .dogbox[data-mood=alarm] .say .score { color: #ff8d6b; }
 .dogbox[data-mood=alarm] .say button.link { color: #fff; text-decoration-color: currentColor; }
-.dogbox .close { float: right; width: 1.9em; min-height: 0; height: 1.7em; margin: -.15em -.3em 0 .4em; padding: 0; border: 0; background: none; font-size: 1.15em; line-height: 1; }
+.dogbox .close { position: relative; float: right; width: 1.9em; min-height: 0; height: 1.7em; margin: -.15em -.3em 0 .4em; padding: 0; border: 0; background: none; font-size: 1.15em; line-height: 1; }
+.dogbox .close::after { content: ''; position: absolute; inset: -6px; } /* попасть пальцем проще, чем в сам крестик */
 .dogbox .close:hover { background: rgb(21 24 30 / .08); }
 
 /* Облачко: то, что пёс сейчас говорит или слышит. Хвостик показывает на его пасть, место считает steppe.js */

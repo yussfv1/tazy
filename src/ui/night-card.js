@@ -4,7 +4,8 @@ import { el } from './dom.js';
 import { icon } from './icons.js';
 import { post } from './desk.js';
 
-const COMMAND = 'npm run guard';
+// В Windows PowerShell часто не даёт запустить npm, а файл guard.cmd работает всегда
+const COMMAND = /Macintosh|X11/.test(navigator.userAgent) ? 'npm run guard' : '.\\guard.cmd';
 
 export function nightCard() {
   const button = el(
@@ -15,6 +16,6 @@ export function nightCard() {
     el('p', null, 'Сторожит, когда приложение закрыто. Пёс сидит прямо на рабочем столе, без окна, а об опасном переводе пишет вам на почту.'),
     post.night ? el('p.hint', null, 'Сейчас он на посту и сам открыл это приложение. Закроете вкладку, а он продолжит.') : [
       el('div.command', null, el('code', null, COMMAND), button),
-      el('p.hint', null, 'Работает на компьютере. Наберите команду в папке приложения или дважды щёлкните там файл guard.cmd. Пароль от '
-        + 'почты он нигде не хранит.')]);
+      el('p.hint', null, 'Работает на компьютере. Наберите команду в папке приложения, а в Windows можно просто дважды щёлкнуть там по '
+        + 'файлу guard.cmd. Пароль от почты он нигде не хранит.')]);
 }

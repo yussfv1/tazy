@@ -3,6 +3,7 @@ import { levelOf } from '../core/score.js';
 import { nameOf } from '../core/signs/index.js';
 import { findAccount, search } from '../core/search.js';
 import { money, number, plural } from '../core/words.js';
+import { stillThere } from '../crypto/words.js';
 import { choose, follow, go, open, walletsOf } from './app.js';
 import { onOpen } from './files.js';
 import { app } from './state.js';
@@ -148,8 +149,7 @@ function matching(current, type, view) {
   return search(items.filter(fits), view.query, current.parts).sort((a, b) => order(a, b) || byRisk(a, b));
 }
 
-/** Сколько денег ещё можно застать на счёте. Если за них уже отдали криптовалюту, то спешить поздно. */
-const leftOf = item => (walletsOf(item.rows).length ? 0 : item.now.left);
+const leftOf = item => stillThere(item, walletsOf(item.rows));
 
 function entry(current, type, item, view) {
   const id = current.id(item);

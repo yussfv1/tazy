@@ -40,7 +40,8 @@ const CLOCK = { key: 'clock', names: ['время', 'время_операции
 
 // каналы, как их пишут в обычных таблицах. Остальные слова оставляем как есть
 const CHANNELS = new Map(Object.entries({
-  atm: ['банкомат', 'снятие наличных', 'cash withdrawal'], card: ['карта', 'картой', 'оплата картой', 'credit card', 'debit card'],
+  atm: ['банкомат', 'снятие наличных', 'cash withdrawal'],
+  card: ['карта', 'картой', 'оплата картой', 'credit card', 'debit card'],
   mobile: ['телефон', 'приложение', 'мобильное приложение'], web: ['сайт', 'интернет', 'интернет-банк'],
 }).flatMap(([channel, words]) => words.map(word => [word, channel])));
 
@@ -48,12 +49,22 @@ const MAX_AMOUNT = 1e12; // триллион тенге: таких перево
 
 /** Банковские переводы. absent: каких колонок в файле нет, что это значит, скажет aboutGaps(). */
 export function readTransactions(text) {
-  const table = readTable(text, [...COLUMNS, CLOCK], readRow);
+  const doubtful = []; // суммы вроде «500.000»: это и пятьсот тысяч, и пятьсот с тремя знаками после точки
+  let thin = false;
+  const table = readTable(text, [...COLUMNS, CLOCK], (value, seen, line) => {
+    const result = readRow(value, seen, line), sum = value('amount');
+    thin ||= /^(\d{4,}|0)[.,]\d{3}$/.test(sum);
+    if (result.row && /^\d{1,3}[.,]\d{3}$/.test(sum)) doubtful.push({ row: result.row, sum });
+    return result;
+  });
+  // рядом есть «1500.000», а тысячи так не пишут. Значит, во всём файле после точки стоят тиыны
+  if (thin) for (const { row, sum } of doubtful) row.amount = realAmount(sum.replace(',', '.')) ?? row.amount;
   return { ...table, absent: table.absent.filter(key => key !== CLOCK.key) };
 }
 
 function readRow(value, seen, line) {
-  const own = value('transaction_id'), id = own ?? `№${line}`, name = own ? `${own}: ` : ''; // своего номера нет: берём номер строки
+  // своего номера нет: берём номер строки
+  const own = value('transaction_id'), id = own ?? `№${line}`, name = own ? `${own}: ` : '';
   const from = value('sender_account'), to = value('receiver_account');
   const when = moment(value('timestamp'), value(CLOCK.key)), sum = value('amount');
   const time = parseTime(when), amount = parseAmount(sum);
@@ -83,7 +94,9 @@ function moment(date, clock) {
   return clock && !day.includes(':') ? `${day} ${clock}` : date;
 }
 
-const GAPS = { transaction_id: 'номер операции', channel: 'канал', city: 'город', sender_account_age_days: 'возраст счёта' };
+const GAPS = {
+  transaction_id: 'номер операции', channel: 'канал', city: 'город', sender_account_age_days: 'возраст счёта',
+};
 
 /** Чего пёс не увидит, если в файле нет каких-то колонок. Пусто, если всё на месте. */
 export function aboutGaps(absent) {
@@ -161,8 +174,10 @@ function realAmount(text) {
 }
 
 /** Пробел внутри числа отделяет ровно три цифры: «49 900». «100 20» это, скорее всего, два числа в одной клетке. */
-const isSpaced = text => !/\d[\s\u00A0\u202F'’]+\d/.test(text)
-  || /(^|\D)\d{1,3}([\s\u00A0\u202F'’]\d{3})+(?!\d)/.test(text);
+function isSpaced(text) {
+  const [number = ''] = /\d.*\d/.exec(text) ?? [];
+  return !/[\s\u00A0\u202F'’]/.test(number) || /^\d{1,3}([\s\u00A0\u202F'’]\d{3})+([.,]\d+)?$/.test(number);
+}
 
 /** Без пробелов между тысячами и без валюты. Валюта бывает только с краю: «100₸200» это ошибка, а не 100 200. */
 const bareNumber = text =>

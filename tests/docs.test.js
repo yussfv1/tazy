@@ -183,12 +183,12 @@ test('docs/pdf.md: где пёс ошибается', () => {
 });
 
 test('число признаков в текстах', () => {
-  const words = { 17: 'семнадцат', 11: 'одиннадцат' };
+  const words = { 18: 'восемнадцат', 12: 'двенадцат' };
   const all = words[FINDS.length];
   const own = words[FINDS.filter(sign => sign.own).length];
   assert.ok(all && own, `признаков ${FINDS.length}: поправьте слова в этом тесте и в текстах`);
   has('README.md', `${all}ь признаков, ${own}ь наших`);
-  has('docs/pdf.md', `${all}и признакам. Одиннадцать из них придумали мы`);
+  has('docs/pdf.md', `${all}и признакам. Двенадцать из них придумали мы`);
   has('docs/video.md', `«${own[0].toUpperCase()}${own.slice(1)}ь признаков мы придумали сами`);
   for (const sign of FINDS) {
     if (!sign.own) continue;

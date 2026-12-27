@@ -110,7 +110,7 @@ const amountOf = rows => (
 const SENT = ({ sent }) => [`Кому и за что вы отправили ${amountOf(sent)}?`, ...FROM_WHOM];
 const RECEIVED = own => (own.came.length ? [
   `Вам пришло ${amountOf(own.came)}. От кого и за что?`,
-  ...(own.sent.length ? ['Почему деньги сразу ушли дальше и кому?'] : []),
+  ...(own.sent.some(row => row.time >= own.came[0].time) ? ['Почему деньги сразу ушли дальше и кому?'] : []),
   FROM_WHOM[1],
 ] : SENT(own));
 const OWN_HANDS = row => [`Это вы отправили ${money(row.amount)} ${when(row)}?`];
@@ -156,7 +156,10 @@ const QUESTIONS = {
   payer: PAID,
   lured: PAID,
   tested: ({ sent }) => [
-    `Это вы заплатили ${sum(sent)} ${when(sent[0])}?`, 'Карта сейчас у вас?',
+    sent.length > 1
+      ? `Это вы ${times(sent.length)} заплатили ${days(sent[0].time, sent.at(-1).time)}, вместе ${sum(sent)}?`
+      : `Это вы заплатили ${sum(sent)} ${when(sent[0])}?`,
+    'Карта сейчас у вас?',
     'Говорили ли вы кому-нибудь номер карты или код из СМС?',
   ],
   doubled: ({ sent }) => [
@@ -167,6 +170,7 @@ const QUESTIONS = {
     'Сходятся ли эти суммы с вашими чеками?',
   ],
   double: RECEIVED,
+  swap: RECEIVED,
   desk: DESK,
   pot: DESK,
   client: own => (own.sent.length ? SENT : RECEIVED)(own),
@@ -191,7 +195,9 @@ const QUESTIONS = {
     `Кому и за что вы отправили ${sum(sent)}?`, 'Знаете ли вы людей, которые платили туда же в это же время?',
     ...FROM_WHOM,
   ],
-  splitter: ({ sent }) => [`Почему ${sum(sent)} отправили частями, а не одним переводом?`, FROM_WHOM[0]],
+  splitter: own => (own.sent.length > 1
+    ? [`Почему ${sum(own.sent)} отправили частями, а не одним переводом?`, FROM_WHOM[0]]
+    : SENT(own)),
   target: RECEIVED,
   burst: ({ sent }) => [
     `Ночью ${day(sent[0].time)} с вашего счёта ушло ${sum(sent)}. Это были вы?`, 'Карта и телефон сейчас у вас?',

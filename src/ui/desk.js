@@ -42,7 +42,12 @@ export const feed = () => nowAt().feed;
 
 /** Пёс учуял странное. */
 export function raise(place, news) {
-  if (!news.length) return;
+  const before = place.alarms.current?.item;
+  place.alarms.refresh(alarm => place.duty.again(alarm));
+  if (!news.length) {
+    if (place === nowAt() && desk.dog.view.kind === 'alarm' && place.alarms.current?.item !== before) desk.dog.home();
+    return;
+  }
   place.alarms.add(news);
   // по одному следу могло прийти сразу несколько тревог, осталась одна
   place.fresh = news.find(alarm => place.alarms.list.includes(alarm));

@@ -26,17 +26,20 @@ export async function pickFile() {
  * clock: чьими часами пользоваться. Возвращает функцию, которая останавливает слежку.
  */
 export function watchFile(handle, { onRows, onTrouble, clock = window }) {
-  let timer = 0, last = null, broken = null, over = false; // last и broken: какой файл прочитали и какой не смогли
+  // last: какой файл прочитали, failed: сколько раз подряд не смогли
+  let timer = 0, last = null, failed = 0, over = false;
   const look = async () => {
     try {
       const file = await handle.getFile(), mark = `${file.size} ${file.lastModified}`;
       if (mark !== last) {
         const { rows, error, problemCount, problems, absent } = readTransactions(decodeFile(await file.arrayBuffer()));
         if (over) return;
-        if (!error) { last = mark; broken = null; onRows(rows, problemCount, problems, absent); }
-        // может быть, файл как раз сохраняют, поэтому жалуемся, только если через три секунды он всё такой же
-        else if (mark === broken) onTrouble(`Не могу прочитать файл, новых переводов пока не вижу. ${error}`);
-        else { broken = mark; last = null; }
+        if (!error) { last = mark; failed = 0; onRows(rows, problemCount, problems, absent); }
+        // может быть, файл как раз сохраняют, поэтому жалуемся, только если и через три секунды не прочитали
+        else {
+          last = null;
+          if (++failed > 1) onTrouble(`Не могу прочитать файл, новых переводов пока не вижу. ${error}`);
+        }
       }
     } catch (problem) {
       last = null; // файл вернётся, и мы прочитаем его заново

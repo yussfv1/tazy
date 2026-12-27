@@ -97,19 +97,20 @@ startBubble();
 window.addEventListener('popstate', event => openFromAddress(event.state));
 
 onLosingMarks(async () => {
-  const answer = await ask('Отметки сотрутся', `Отмечено: ${markedWords()}. В отчёт это ещё не попало.`,
+  const answer = await ask('Отметки сотрутся', `Отмечено: ${markedWords()}. Если отчёт уже сохранён, можно продолжать.`,
     [
-      { id: '', title: 'Отмена' }, { id: 'go', title: 'Продолжить без отчёта' },
+      { id: '', title: 'Отмена' }, { id: 'go', title: 'Стереть и продолжить' },
       { id: 'report', title: 'Сначала отчёт', main: true },
     ]);
   if (answer === 'report') openReport();
   return answer === 'go';
 });
 
-// Отметки живут только в этой вкладке. Если они не попали в отчёт, перед закрытием браузер переспросит. С нашим
+// Отметки живут только в этой вкладке. Сохранили ли PDF, браузер не говорит, поэтому перед закрытием он
+// переспросит. С нашим
 // примером терять нечего
 window.addEventListener('beforeunload', event => {
-  if (app.marked.size && !app.saved && !app.example) event.preventDefault();
+  if (app.marked.size && !app.example) event.preventDefault();
 });
 
 // Файл можно бросить на любой экран

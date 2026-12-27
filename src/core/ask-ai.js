@@ -102,10 +102,14 @@ export function checkAnswer(answer, { data, marks }) {
   return { parts, wrong: [...wrong], right };
 }
 
-/** «на счёт 100.»: в вопросе у счетов только метки, значит, этот номер выдуман. «На счёт 100 000 ₸» это сумма. */
+/**
+ * «на счёт 100 от клиента»: в вопросе у счетов только метки, значит, этот номер выдуман. «На счёт 100 000 ₸» это
+ * сумма, а «со счёта 3 перевода» количество.
+ */
 const isAccount = (text, from, until) =>
-  /сч[её]т\p{L}*\s+(№\s*)?$/iu.test(text.slice(0, from)) && /^\s*([.,;:)[\]]|$)/.test(text.slice(until))
-  && /^\d+$/.test(text.slice(from, until));
+  /(?<!\p{L})сч[её]т(?:а|у|ом|е)?\s+(№\s*)?$/iu.test(text.slice(0, from)) && /^\d+$/.test(text.slice(from, until))
+  && !/^\s*(раз|перевод|платеж|платёж|операц|человек|люд|мину|час|дн|день|сут|недел|месяц|год|лет|процент)/iu
+    .test(text.slice(until));
 /** В файле только тенге. */
 const isForeign = ({ before = '', foreign }) => Boolean(foreign) || /[$€₽]/.test(before);
 

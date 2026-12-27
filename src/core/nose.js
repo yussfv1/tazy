@@ -81,9 +81,13 @@ export const NOSE = {
   // Дубль: ту же сумму тут же заплатили второй раз, и всегда одному и тому же. count: сколько разных сумм
   // crowd: то же самое у разных людей
   double: {
-    count: 3, wait: 6 * HOUR, period: 7 * DAY, minTotal: 50_000, weight: 78,
+    // memory: за сколько дней до возврата ищем покупку
+    count: 3, wait: 6 * HOUR, period: 7 * DAY, memory: 14 * DAY, minTotal: 50_000, weight: 78,
     crowd: { people: 4, wait: 30 * MINUTE, period: 14 * DAY },
   },
+  // Подмена: people человек платили каждый своему получателю, а теперь все одному. before: сколько раз человек уже
+  // платил столько же, memory: за сколько дней это помним, period: за сколько они все перешли на новый счёт
+  swap: { people: 3, before: 2, memory: 45 * DAY, period: 2 * DAY, weight: 78 },
   // Обменник: одному счёту платят, другой отправляет почти столько же. deals: сколько таких сделок, back: сколько
   // ждём, если вернули
   // тому же человеку, people: сколько
@@ -130,6 +134,8 @@ export const NOSE = {
     trusted: { payers: 3, large: 3, rest: DAY, apart: 30 * MINUTE, weight: 55 },
     // Вслед за крупным переводом на тот же счёт ушло ещё: всё это одно дело
     beside: 2 * HOUR, tiny: 0.01,
+    // Серия: за час крупно ушло и другим новым людям. part: какую часть самой крупной суммы, count: сколько таких
+    series: { period: HOUR, part: 0.2, count: 2 },
     // Крупная сумма по частям: подряд и одному человеку. large: во сколько раз вместе больше заметных сумм файла
     pieces: { count: 3, period: HOUR, large: 2, weight: 74 },
     // rush: пять и больше крупных переводов разным людям за два часа, и каждый хотя бы в ratio раз выше обычного
@@ -169,8 +175,9 @@ export const ALIBI_LIMIT = 35;
 /** Вес роли в деле, по нему считаем риск счёта. Город сам по себе счёт опасным не делает, поэтому у card меньше 70. */
 export const ROLE_WEIGHT = {
   transit: 85, collector: 85, bait: 85, pyramid: 85, pack: 82, ring: 80, splitter: 78, target: 78, end: 75, burst: 74,
-  double: 82, desk: 82, pot: 82, guide: 80, card: 66,
-  start: 55, giver: 55, spike: 55, odd: 55, payer: 45, lured: 45, tested: 45, doubled: 55, receiver: 45, client: 45, player: 45,
+  double: 82, swap: 85, desk: 82, pot: 82, guide: 80, card: 66,
+  start: 55, giver: 55, spike: 55, odd: 55, payer: 45, lured: 45, tested: 45, doubled: 55, receiver: 45, client: 45,
+  player: 45,
 };
 
 /** Возможного пострадавшего и простого получателя держим на среднем уровне. */

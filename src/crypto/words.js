@@ -6,6 +6,12 @@ import { daysIn } from './match.js';
 
 const countWallets = count => plural(count, 'кошелёк', 'кошелька', 'кошельков');
 
+/** Сколько денег дела ещё можно застать на счёте. За что уже отдали криптовалюту, то спасать поздно. */
+export function stillThere({ now }, found) {
+  const sold = new Set(found.flatMap(({ links }) => links.map(({ row }) => row)));
+  return Math.max(0, now.left - total([...sold]));
+}
+
 export function aboutWallet({ id, links, cases, amount, tries, lucky }) {
   const [{ coin, row, delay }] = links, one = links.length === 1;
   const check = cases.length > 1

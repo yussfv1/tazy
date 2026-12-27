@@ -38,7 +38,21 @@ function moneyNow(all, { hub, winners }, book, hot, restOf) {
   if (ends.length === 1 && ends[0].cashed === ends[0].got)
     return cash({ amount: ends[0].got, time: rows.findLast(row => row.to === ends[0].id).time });
   const left = total(ends.map(end => ({ amount: end.left })));
-  return { ...(ends.length > 1 ? several(ends, left) : single(ends[0])), left, sum: left || null };
+  const said = ends.length > 1 ? several(ends, left) : single(ends[0]);
+  const more = left ? extra(rows, hub, ends) : '';
+  return { text: said.text + (more && ` ${more}.`), note: said.note + (more && `. ${more}`), left, sum: left || null };
+}
+
+/**
+ * Счёт собрал одну сумму, а дальше отправил чуть больше: добавил и свои деньги. Скажем об этом, иначе числа
+ * не сойдутся.
+ */
+function extra(rows, hub, ends) {
+  const came = total(rows.filter(row => row.to === hub));
+  const more = Math.round(
+    (total(rows.filter(row => row.from === hub && ends.some(end => end.id === row.to))) - came) * 100)
+    / 100;
+  return came && more > 0 ? `Собрали ${money(came)}, а ещё ${money(more)} отправили вместе с ними` : '';
 }
 
 /** Сколько осталось от денег этого дела на счёте, где след закончился. rest: перевод → сколько от него осталось. */

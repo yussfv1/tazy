@@ -1,6 +1,6 @@
 // Риск счёта. Он зависит от роли в деле: тот, кто первым отправил деньги, скорее всего пострадавший,
 // а не мошенник. Поэтому у начала следа риск средний и совет «спросить владельца», а не высокий.
-import { after, clock, gap, lowerFirst, money, people, plural, share, took, transfers } from './words.js';
+import { after, clock, gap, lowerFirst, money, people, plural, share, times, took, transfers } from './words.js';
 import { distinct, groupBy, total } from './ledger.js';
 import { QUIET, ROLE_WEIGHT, VICTIM_LIMIT } from './nose.js';
 import { combine, levelOf, mainReason, topReasons } from './score.js';
@@ -8,14 +8,14 @@ import { combine, levelOf, mainReason, topReasons } from './score.js';
 const ROLES = {
   start: 'начало следа', transit: 'посредник', end: 'конец следа', collector: 'сборщик', payer: 'платил сборщику',
   bait: 'раздаёт наживку', pyramid: 'собирает на пирамиду', pack: 'счёт из стаи', lured: 'возможно, обманут',
-  tested: 'карту могли украсть',
+  tested: 'карту могли украсть', doubled: 'платит дважды', double: 'получает дубли',
   ring: 'участник кольца', splitter: 'дробит сумму', target: 'получатель', burst: 'ночная серия',
   receiver: 'получатель', card: 'карта в двух городах', spike: 'крупный перевод', odd: 'странный перевод',
   shop: 'магазин', plain: 'обычный счёт',
 };
 
 // Эти люди скорее сами пострадали: им звонят, а не подозревают
-const VICTIMS = new Set(['start', 'payer', 'lured', 'tested', 'spike', 'odd', 'receiver']);
+const VICTIMS = new Set(['start', 'payer', 'lured', 'tested', 'doubled', 'spike', 'odd', 'receiver']);
 
 export function scoreAccounts(book, cases) {
   const notes = new Map(), casesOf = new Map();
@@ -71,6 +71,11 @@ const BY_KIND = {
     for (const [id, own] of groupBy(rows, row => row.to))
       note(id, 'receiver',
         `Почти одновременно получил деньги от ${plural(own.length, 'счёта', 'счетов', 'счетов')}, вместе ${money(total(own))}`);
+  },
+  double({ rows }, note) {
+    const [{ from, to }] = rows, sum = money(total(rows));
+    note(from, 'doubled', `Отсюда ${times(rows.length)} второй раз ушли уже заплаченные суммы, вместе ${sum}`);
+    note(to, 'double', `Получил ${times(rows.length)} те же суммы, что перед этим ушли другим людям, вместе ${sum}`);
   },
   copy({ rows }, note) {
     const senders = distinct(rows, 'from');

@@ -1,6 +1,6 @@
 // «Объясни этот счёт»: черновик простыми словами. Складываем его только из того, что пёс уже посчитал,
 // и у каждого факта пишем номера операций, чтобы его можно было проверить. Выдумать здесь нечего.
-import { age, day, dayAndClock, few, money, people, transfers } from './words.js';
+import { age, day, dayAndClock, few, money, people, times, transfers } from './words.js';
 import { askOwner } from './cases.js';
 import { distinct, movesOf, total } from './ledger.js';
 
@@ -135,6 +135,11 @@ const QUESTIONS = {
     `Это вы заплатили ${sum(rows)} ${when(rows[0])}?`, 'Карта сейчас у вас?',
     'Говорили ли вы кому-нибудь номер карты или код из СМС?',
   ],
+  doubled: rows => [
+    `Кто у вас проводит платежи?`, `За что вы ${times(rows.length)} платили счёту ${rows[0].to}?`,
+    'Сходятся ли эти суммы с вашей ведомостью и чеками?',
+  ],
+  double: RECEIVED,
   ring: (rows, { sent: [row] }) => [
     `Кому и за что вы отправили ${money(row.amount)} ${when(row)}?`,
     'Знаете ли вы, что эти деньги прошли по кругу и вернулись?',

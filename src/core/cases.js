@@ -1,5 +1,5 @@
 // Дела: каждую найденную схему превращаем в понятную карточку с заголовком, историей и советом.
-import { clock, day, duration, gap, money, number, people, plural, share, took, transfers } from './words.js';
+import { clock, day, duration, gap, money, number, people, plural, share, times, took, transfers } from './words.js';
 import { distinct, groupBy, highest, total } from './ledger.js';
 import { moneyNow } from './money-now.js';
 import { NOSE } from './nose.js';
@@ -33,8 +33,8 @@ const middlemen = rows => distinct(rows.filter(row => rows.some(item => item.fro
 function longestStop({ next }, rows) {
   const ends = new Set(rows.filter(row => !next[row.id].length).map(row => row.to));
   if (ends.size > 1) return `Дальше след теряется сразу на ${plural(ends.size, 'счёте', 'счетах', 'счетах')}.`;
-  const times = new Map(rows.map(row => [row.id, row.time]));
-  const longest = highest(rows, row => Math.max(0, ...next[row.id].map(id => gap(row.time, times.get(id)))));
+  const timeOf = new Map(rows.map(row => [row.id, row.time]));
+  const longest = highest(rows, row => Math.max(0, ...next[row.id].map(id => gap(row.time, timeOf.get(id)))));
   return longest > NOSE.chain.pairWait
     ? `Дольше всего они пролежали на одном счёте ${duration(longest)}.`
     : 'Нигде деньги не задержались.';
@@ -121,6 +121,16 @@ const TEXT = {
       ask: one
         ? `Спросите владельца ${rows[0].from}, где сейчас его карта`
         : `Спросите владельца ${rows[0].from}, за что он платил и что ему обещали`,
+      amount: total(rows),
+    };
+  },
+  double: (item, rows) => {
+    const [{ from, to }] = rows;
+    return {
+      title: `Дубль: ${transfers(rows.length)}`,
+      story: `Со счёта ${from} платили разным людям, а потом те же суммы ещё раз ушли на один счёт ${to}: ${times(rows.length)}, всего ${money(total(rows))}. `
+        + 'Так крадут зарплату и возвраты: платёж проводят второй раз, уже себе.',
+      ask: `Сверьте с владельцем ${from}, за что он ${times(rows.length)} платил счёту ${to}`,
       amount: total(rows),
     };
   },

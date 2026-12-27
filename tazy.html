@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Приложение может обращаться только к своим файлам. Таблица с переводами остаётся на компьютере. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-c6mWbCJPr5UlWV/cpJ4R419G1J8kJZLWJCdnfzHSBWY='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-LxmJip8MIHmp/Pq3mJaNt92AQ3ULtXQNRBbV+u5qOVo='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Тазы</title>
   <meta name="description" content="Находит подозрительные переводы, показывает путь денег и объясняет, почему">
   <meta name="theme-color" content="#f4f5f7">
@@ -13339,7 +13339,7 @@ return { playFilm };
 
 // src/tour/steps.js
 const src_tour_steps_js = (() => {
-// Шаги обучения. Человек сам проходит одно настоящее дело из примера: от списка до отчёта.
+// Шаги обучения. Человек сам проходит одно дело из учебного файла: от списка до отчёта.
 const { LEVELS } = src_core_score_js;
 const { choose, go, select } = src_ui_app_js;
 const { app } = src_ui_state_js;
@@ -13477,7 +13477,7 @@ return { readStory };
 
 // src/tour/tour.js
 const src_tour_tour_js = (() => {
-// Обучение: сначала короткое вступление, потом одно настоящее дело из примера своими руками.
+// Обучение: сначала короткое вступление, потом одно дело из учебного файла своими руками.
 // Если у человека открыт свой файл, прячем его на это время и возвращаем в конце.
 const { bringBack, onOpen, openExample, putAside } = src_ui_files_js;
 const { app } = src_ui_state_js;

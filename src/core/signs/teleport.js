@@ -86,9 +86,9 @@ function usualCity(rows, from, until) {
 function findJumps(visits, all) {
   const jumps = [];
   let home = visits[0], away = [];
-  for (const [i, row] of [...visits.slice(1), null].entries()) {
+  for (const row of [...visits.slice(1), null]) {
     if (row && tooFast(home, row)) { away.push(row); continue; }
-    if (away.length) jumps.push(turn({ home, away, edge: [home, away[0]] }, visits.slice(0, i + 1), all));
+    if (away.length) jumps.push(turn({ home, away, edge: [home, away[0]] }, visits, all));
     home = row;
     away = [];
   }
@@ -99,8 +99,9 @@ function findJumps(visits, all) {
 function turn(jump, visits, all) {
   const [first] = jump.away, usual = usualCity(all, jump.home.time, jump.away.at(-1).time);
   if (jump.home.city === usual || first.city !== usual) return jump;
-  const before = visits.slice(0, visits.indexOf(first)).filter(row => row.city !== usual && tooFast(row, first));
-  return { home: first, away: before, edge: [before.at(-1), first] };
+  const strange = visits.filter(row => row !== first && row.city !== usual
+    && (row.time <= first.time ? tooFast(row, first) : tooFast(first, row)));
+  return { home: first, away: strange, edge: [jump.home, first] };
 }
 
 /** Расстояние между городами в километрах. 0, если города нет в списке. */

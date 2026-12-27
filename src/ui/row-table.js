@@ -5,16 +5,16 @@ import { dataTable } from './table.js';
 import { badge } from './score.js';
 
 const COLUMNS = [
-  { title: 'Риск', sort: row => row.risk.score, show: row => badge(row.risk.score), down: true },
-  { title: 'Когда', sort: row => row.time, show: row => dayAndClock(row.time), wrap: true },
-  { title: 'Откуда', sort: row => row.from, show: row => row.from },
-  { title: 'Куда', sort: row => row.to, show: row => row.to },
-  { title: 'Сумма', sort: row => row.amount, show: row => money(row.amount), right: true },
-  { title: 'Почему', sort: row => row.risk.reasons[0].text, show: row => why(row.risk), style: 'why' },
+  { name: 'risk', title: 'Риск', sort: row => row.risk.score, show: row => badge(row.risk.score), down: true },
+  { name: 'when', title: 'Когда', sort: row => row.time, show: row => dayAndClock(row.time) },
+  { name: 'from', title: 'Откуда', sort: row => row.from, show: row => row.from },
+  { name: 'to', title: 'Куда', sort: row => row.to, show: row => row.to },
+  { name: 'sum', title: 'Сумма', sort: row => row.amount, show: row => money(row.amount), right: true },
+  { name: 'why', title: 'Почему', sort: row => row.risk.reasons[0].text, show: row => why(row.risk) },
   { title: 'Канал', sort: row => channelName(row.channel), show: row => channelName(row.channel), rare: true },
   { title: 'Город', sort: row => row.city, show: row => row.city, rare: true },
   { title: 'Дней счёту', sort: row => row.age ?? -1, show: row => (row.age === null ? '' : number(row.age)), right: true, rare: true },
-  { title: 'Операция', sort: row => row.id, show: row => row.id },
+  { name: 'id', title: 'Операция', sort: row => row.id, show: row => row.id },
 ];
 
 /** Главная причина. Остальные человек увидит, когда нажмёт на строку. */

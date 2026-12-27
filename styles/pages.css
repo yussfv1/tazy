@@ -40,7 +40,22 @@
 .table-wrap td.why { width: 100%; min-width: 210px; color: #3b4350; font-size: 13px; line-height: 1.3; white-space: normal; }
 .table-wrap td.why span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 @container (max-width: 1000px) { .table-wrap .rare { display: none; } }
-@container (max-width: 640px) { .table-wrap .why { display: none; } }
+/* На телефоне столбцы не влезут, поэтому каждый перевод это карточка */
+@container (max-width: 640px) {
+  .table-wrap thead { display: none; }
+  .table-wrap tbody tr { display: grid; grid-template-columns: 40px auto minmax(0, 1fr) auto; gap: 1px 6px; height: auto; padding-block: 9px; }
+  .table-wrap tbody td:nth-child(n) { padding: 0; }
+  .table-wrap .risk { grid-area: 1 / 1 / 4; }
+  .table-wrap .risk .score { font-size: 19px; }
+  .table-wrap .sum { grid-area: 1 / 2 / 2 / 4; font-size: 15px; font-weight: 600; text-align: left; }
+  .table-wrap .when { grid-area: 1 / 4; }
+  .table-wrap .from { grid-area: 2 / 2; }
+  .table-wrap .to { grid-area: 2 / 3; }
+  .table-wrap .to::before { content: "→ "; }
+  .table-wrap .id { grid-area: 2 / 4; }
+  .table-wrap :is(.when, .id) { color: var(--mute); font-size: 13px; text-align: right; }
+  .table-wrap .why { grid-area: 3 / 2 / 4 / 5; min-width: 0; }
+}
 .pager { display: flex; align-items: center; gap: 8px; padding-top: 12px; color: var(--mute); font-size: 13px; }
 .pager .next svg { transform: rotate(180deg); }
 .pager button { min-height: 32px; width: 32px; }
@@ -113,9 +128,6 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: .93
   .facts dd { font-size: 20px; }
   .table-tools .search { width: 100%; }
   .table-tools .count { display: none; }
-  .table-wrap :is(th, td) { padding-right: 12px; }
-  .table-wrap .right { padding-right: 14px; }
-  .table-wrap td.wrap { min-width: 78px; line-height: 1.2; white-space: normal; }
   .verdict { flex-direction: column; }
   .bars li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
   .bars .step { grid-column: 1 / 3; grid-row: 2; }

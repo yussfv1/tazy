@@ -10,6 +10,8 @@ import { choice, download, el, fileName, fill, whenShown } from './dom.js';
 import { icon } from './icons.js';
 
 const SMALLEST = { width: 0.75, height: 0.82 }; // настолько уменьшаем граф, чтобы увидеть его целиком. Мельче подписи уже не прочитать
+const DESK = { width: 840, height: 330 }; // доска на обычном ноутбуке. Если она больше, граф тоже рисуем крупнее
+const LARGEST = 1.5;
 const view = { neighbours: false, steps: 1, place: '', left: 0, top: 0, pressed: null }; // place, left и top: что показано и докуда прокрутили
 onOpen(() => { Object.assign(view, { neighbours: false, steps: 1 }); });
 let stopRun = null, watcher = null, ready = null;
@@ -28,10 +30,15 @@ export function graphPane({ story, title }) {
     stopRun?.();
     fill(board); // у пустой доски высота такая, какая свободна на первом экране
     const { clientWidth: width, clientHeight: height } = board, half = Math.round(innerHeight / 2), fixed = getComputedStyle(board).flexGrow === '0'; // на телефоне доска одной высоты
-    scene = layout(picture, Math.max(320, width), { least: Math.max(180, height), most: half });
+    const grow = Math.min(LARGEST, Math.max(1, Math.min(width / DESK.width, height / DESK.height)));
+    const plan = room => layout(picture, Math.max(320, room), { least: Math.max(180, height / grow), most: half / grow });
+    const scaleOf = ({ width: long, height: tall }) => Math.min(grow, Math.max(SMALLEST.width, width / long), Math.max(SMALLEST.height, (fixed ? height : Math.max(height, half)) / tall));
+    scene = plan(width / grow);
+    zoom = scaleOf(scene);
+    if (zoom < grow) { scene = plan(width / zoom); zoom = scaleOf(scene); } // граф высокий и стал мельче: по бокам освободилось место, раздвигаем столбцы
     drawn = drawGraph(scene, { selected: app.selected, focus, onPick: pick });
     fill(board, drawn.svg);
-    zoom = shrink(drawn.svg, scene, width, fixed ? height : Math.max(height, half));
+    if (zoom !== 1) Object.assign(drawn.svg.style, { width: `${Math.floor(scene.width * zoom)}px`, height: `${Math.floor(scene.height * zoom)}px` });
     const { left, top } = view.place === place ? view : startScroll(picture, scene, focus, board, zoom);
     Object.assign(board, { scrollLeft: left, scrollTop: top });
     view.place = place;
@@ -86,14 +93,6 @@ function pick(target) {
   view.pressed = document.activeElement?.getAttribute('aria-label');
   const { selected, focus } = app, same = other => other?.type === target.type && other.id === target.id;
   select(same(selected) || same(focus) ? null : target);
-}
-
-/** Граф чуть больше доски показываем помельче, зато целиком. Возвращает, во сколько раз уменьшили. */
-function shrink(svg, { width, height }, freeWidth, freeHeight) {
-  const zoom = Math.min(1, Math.max(SMALLEST.width, freeWidth / width), Math.max(SMALLEST.height, freeHeight / height));
-  if (zoom === 1) return 1;
-  Object.assign(svg.style, { width: `${Math.floor(width * zoom)}px`, height: `${Math.floor(height * zoom)}px` });
-  return zoom;
 }
 
 /** Если граф не влез: дело показываем с начала следа, а выбранный счёт ставим в середину. */

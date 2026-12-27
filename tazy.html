@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Приложение может обращаться только к своим файлам. Таблица с переводами остаётся на компьютере. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-y3RBFsGLUfyhvIYwhmO404dj2N78pIXzhsSU9ynvi2M='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fSuSkR9ESSl8QJBE+4V5/Z6IIat7k6LST8pwffWx2Eo='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Тазы</title>
   <meta name="description" content="Находит подозрительные переводы, показывает путь денег и объясняет, почему">
   <meta name="theme-color" content="#f4f5f7">
@@ -485,7 +485,22 @@ marker path { fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linej
 .table-wrap td.why { width: 100%; min-width: 210px; color: #3b4350; font-size: 13px; line-height: 1.3; white-space: normal; }
 .table-wrap td.why span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 @container (max-width: 1000px) { .table-wrap .rare { display: none; } }
-@container (max-width: 640px) { .table-wrap .why { display: none; } }
+/* На телефоне столбцы не влезут, поэтому каждый перевод это карточка */
+@container (max-width: 640px) {
+  .table-wrap thead { display: none; }
+  .table-wrap tbody tr { display: grid; grid-template-columns: 40px auto minmax(0, 1fr) auto; gap: 1px 6px; height: auto; padding-block: 9px; }
+  .table-wrap tbody td:nth-child(n) { padding: 0; }
+  .table-wrap .risk { grid-area: 1 / 1 / 4; }
+  .table-wrap .risk .score { font-size: 19px; }
+  .table-wrap .sum { grid-area: 1 / 2 / 2 / 4; font-size: 15px; font-weight: 600; text-align: left; }
+  .table-wrap .when { grid-area: 1 / 4; }
+  .table-wrap .from { grid-area: 2 / 2; }
+  .table-wrap .to { grid-area: 2 / 3; }
+  .table-wrap .to::before { content: "→ "; }
+  .table-wrap .id { grid-area: 2 / 4; }
+  .table-wrap :is(.when, .id) { color: var(--mute); font-size: 13px; text-align: right; }
+  .table-wrap .why { grid-area: 3 / 2 / 4 / 5; min-width: 0; }
+}
 .pager { display: flex; align-items: center; gap: 8px; padding-top: 12px; color: var(--mute); font-size: 13px; }
 .pager .next svg { transform: rotate(180deg); }
 .pager button { min-height: 32px; width: 32px; }
@@ -558,9 +573,6 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: .93
   .facts dd { font-size: 20px; }
   .table-tools .search { width: 100%; }
   .table-tools .count { display: none; }
-  .table-wrap :is(th, td) { padding-right: 12px; }
-  .table-wrap .right { padding-right: 14px; }
-  .table-wrap td.wrap { min-width: 78px; line-height: 1.2; white-space: normal; }
   .verdict { flex-direction: column; }
   .bars li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
   .bars .step { grid-column: 1 / 3; grid-row: 2; }
@@ -2905,7 +2917,7 @@ const standard = {
   finds: [
     {
       id: 'split', name: 'Дробление', own: false, weight: NOSE.split.weight,
-      about: 'За двое суток со счёта ушло три и больше перевода чуть ниже круглой суммы: 49 900 вместо 50 000. На один счёт или на разные.',
+      about: 'За двое суток со счёта ушло три и больше перевода чуть ниже круглой суммы: 49\u00a0900 вместо 50\u00a0000. На один счёт или на разные.',
     },
   ],
 
@@ -3306,7 +3318,7 @@ function describeCases(found, book) {
       when: `${day(rows[0].time)}, ${clock(rows[0].time)}`,
     };
   });
-  cases.sort((a, b) => b.score - a.score || b.amount - a.amount);
+  cases.sort((a, b) => b.score - a.score || b.accounts.length - a.accounts.length || b.amount - a.amount); // риск одинаковый: выше то дело, где больше счетов
   cases.forEach((item, i) => { item.number = i + 1; for (const row of item.rows) (row.cases ??= []).push(item); });
   return cases;
 }
@@ -6367,7 +6379,7 @@ function matching(current, type, view) {
   const fits = item => (type !== 'case' || view.kind === 'all' || item.kind === view.kind)
     && (view.level === 'all' || (view.level === 'marked' ? isMarked(type, current.id(item)) : type !== 'account' || levelOf(current.score(item)).id === view.level));
   const ORDERS = { risk: () => 0, money: (a, b) => b.now.left - a.now.left, fresh: (a, b) => b.start - a.start };
-  const byRisk = (a, b) => current.score(b) - current.score(a) || (b.amount ?? 0) - (a.amount ?? 0), order = type === 'case' ? ORDERS[view.order] : ORDERS.risk;
+  const byRisk = (a, b) => current.score(b) - current.score(a), order = type === 'case' ? ORDERS[view.order] : ORDERS.risk;
   return search(items.filter(fits), view.query, current.parts).sort((a, b) => order(a, b) || byRisk(a, b));
 }
 
@@ -6809,7 +6821,7 @@ const BELOW = 22; // и на сколько время ниже
 const AIR = 6;                // а от суммы до кружков по бокам не меньше этого
 const SHIFTS = [0, -0.08, 0.08, -0.16, 0.16, -0.23, 0.23]; // места вдоль стрелки, которые пробуем
 const MAX_ID = 12, TAIL = 6; // длинный номер на графе сокращаем до «…345678»
-const FAN = 3, MANY = 7;      // веер: столько стрелок у одного счёта. Когда их совсем много, пишем только суммы
+const FAN = 3, MANY = 6;      // веер: столько стрелок у одного счёта. Когда их совсем много, пишем только суммы
 
 const shortId = id => (id.length > MAX_ID ? `…${id.slice(-TAIL)}` : id);
 
@@ -7277,11 +7289,14 @@ async function graphPhoto({ svg, frame }, title) {
 
 /** Вырезает из графа полосу от top высотой height и превращает её в картинку. */
 async function toImage(svg, { top, width, height }) {
+  const walked = svg.classList.contains('walked'); // пёс уже пробежал: стрелки под его следами бледные, а на снимке нужны обычные
+  svg.classList.remove('walked');
   const copy = svg.cloneNode(true), copies = [copy, ...copy.querySelectorAll('*')];
   [svg, ...svg.querySelectorAll('*')].forEach((node, i) => {
     const style = getComputedStyle(node);
     copies[i].setAttribute('style', LOOK.map(name => `${name}:${style.getPropertyValue(name)}`).join(';'));
   });
+  svg.classList.toggle('walked', walked);
   for (const extra of copy.querySelectorAll('.runner, .halo, .prints')) extra.remove();
   for (const [name, value] of Object.entries({ viewBox: `0 ${top} ${width} ${height}`, width, height })) copy.setAttribute(name, value);
   const image = new Image();
@@ -7415,6 +7430,8 @@ const { choice, download, el, fileName, fill, whenShown } = src_ui_dom_js;
 const { icon } = src_ui_icons_js;
 
 const SMALLEST = { width: 0.75, height: 0.82 }; // настолько уменьшаем граф, чтобы увидеть его целиком. Мельче подписи уже не прочитать
+const DESK = { width: 840, height: 330 }; // доска на обычном ноутбуке. Если она больше, граф тоже рисуем крупнее
+const LARGEST = 1.5;
 const view = { neighbours: false, steps: 1, place: '', left: 0, top: 0, pressed: null }; // place, left и top: что показано и докуда прокрутили
 onOpen(() => { Object.assign(view, { neighbours: false, steps: 1 }); });
 let stopRun = null, watcher = null, ready = null;
@@ -7433,10 +7450,15 @@ function graphPane({ story, title }) {
     stopRun?.();
     fill(board); // у пустой доски высота такая, какая свободна на первом экране
     const { clientWidth: width, clientHeight: height } = board, half = Math.round(innerHeight / 2), fixed = getComputedStyle(board).flexGrow === '0'; // на телефоне доска одной высоты
-    scene = layout(picture, Math.max(320, width), { least: Math.max(180, height), most: half });
+    const grow = Math.min(LARGEST, Math.max(1, Math.min(width / DESK.width, height / DESK.height)));
+    const plan = room => layout(picture, Math.max(320, room), { least: Math.max(180, height / grow), most: half / grow });
+    const scaleOf = ({ width: long, height: tall }) => Math.min(grow, Math.max(SMALLEST.width, width / long), Math.max(SMALLEST.height, (fixed ? height : Math.max(height, half)) / tall));
+    scene = plan(width / grow);
+    zoom = scaleOf(scene);
+    if (zoom < grow) { scene = plan(width / zoom); zoom = scaleOf(scene); } // граф высокий и стал мельче: по бокам освободилось место, раздвигаем столбцы
     drawn = drawGraph(scene, { selected: app.selected, focus, onPick: pick });
     fill(board, drawn.svg);
-    zoom = shrink(drawn.svg, scene, width, fixed ? height : Math.max(height, half));
+    if (zoom !== 1) Object.assign(drawn.svg.style, { width: `${Math.floor(scene.width * zoom)}px`, height: `${Math.floor(scene.height * zoom)}px` });
     const { left, top } = view.place === place ? view : startScroll(picture, scene, focus, board, zoom);
     Object.assign(board, { scrollLeft: left, scrollTop: top });
     view.place = place;
@@ -7491,14 +7513,6 @@ function pick(target) {
   view.pressed = document.activeElement?.getAttribute('aria-label');
   const { selected, focus } = app, same = other => other?.type === target.type && other.id === target.id;
   select(same(selected) || same(focus) ? null : target);
-}
-
-/** Граф чуть больше доски показываем помельче, зато целиком. Возвращает, во сколько раз уменьшили. */
-function shrink(svg, { width, height }, freeWidth, freeHeight) {
-  const zoom = Math.min(1, Math.max(SMALLEST.width, freeWidth / width), Math.max(SMALLEST.height, freeHeight / height));
-  if (zoom === 1) return 1;
-  Object.assign(svg.style, { width: `${Math.floor(width * zoom)}px`, height: `${Math.floor(height * zoom)}px` });
-  return zoom;
 }
 
 /** Если граф не влез: дело показываем с начала следа, а выбранный счёт ставим в середину. */
@@ -7588,7 +7602,8 @@ const { el, fill, keepFocus } = src_ui_dom_js;
 const { icon } = src_ui_icons_js;
 
 /**
- * columns: [{ title, sort: row => значение для сортировки, show: row => что показать, right: true для чисел, rare: true если на узком экране можно спрятать, wrap: true если можно в две строки, style: свой класс }]
+ * columns: [{ name, title, sort: row => значение для сортировки, show: row => что показать, right: true для чисел, rare: true если на узком экране можно спрятать }]
+ * name это класс столбца: по нему стили знают, куда поставить его в карточке на телефоне
  * memory: сюда таблица пишет страницу и порядок, чтобы после «назад» человек увидел то же самое место
  */
 function dataTable({ columns, rows, pageSize = 50, onRow, memory = {} }) {
@@ -7596,7 +7611,7 @@ function dataTable({ columns, rows, pageSize = 50, onRow, memory = {} }) {
   const head = el('tr'), body = el('tbody'), pager = el('div.pager');
   const wrap = el('div.table-wrap', null, el('table', null, el('thead', null, head), body));
   const turn = step => { page += step; keepFocus(pager, render); wrap.scrollIntoView({ block: 'start' }); };
-  const classes = ({ right, rare, wrap: two, style }) => [right && 'right', rare && 'rare', two && 'wrap', style].filter(Boolean).join(' ');
+  const classes = ({ name, right, rare }) => [name, right && 'right', rare && 'rare'].filter(Boolean).join(' ');
 
   const render = () => {
     const pages = Math.max(1, Math.ceil(list.length / pageSize));
@@ -7648,16 +7663,16 @@ const { dataTable } = src_ui_table_js;
 const { badge } = src_ui_score_js;
 
 const COLUMNS = [
-  { title: 'Риск', sort: row => row.risk.score, show: row => badge(row.risk.score), down: true },
-  { title: 'Когда', sort: row => row.time, show: row => dayAndClock(row.time), wrap: true },
-  { title: 'Откуда', sort: row => row.from, show: row => row.from },
-  { title: 'Куда', sort: row => row.to, show: row => row.to },
-  { title: 'Сумма', sort: row => row.amount, show: row => money(row.amount), right: true },
-  { title: 'Почему', sort: row => row.risk.reasons[0].text, show: row => why(row.risk), style: 'why' },
+  { name: 'risk', title: 'Риск', sort: row => row.risk.score, show: row => badge(row.risk.score), down: true },
+  { name: 'when', title: 'Когда', sort: row => row.time, show: row => dayAndClock(row.time) },
+  { name: 'from', title: 'Откуда', sort: row => row.from, show: row => row.from },
+  { name: 'to', title: 'Куда', sort: row => row.to, show: row => row.to },
+  { name: 'sum', title: 'Сумма', sort: row => row.amount, show: row => money(row.amount), right: true },
+  { name: 'why', title: 'Почему', sort: row => row.risk.reasons[0].text, show: row => why(row.risk) },
   { title: 'Канал', sort: row => channelName(row.channel), show: row => channelName(row.channel), rare: true },
   { title: 'Город', sort: row => row.city, show: row => row.city, rare: true },
   { title: 'Дней счёту', sort: row => row.age ?? -1, show: row => (row.age === null ? '' : number(row.age)), right: true, rare: true },
-  { title: 'Операция', sort: row => row.id, show: row => row.id },
+  { name: 'id', title: 'Операция', sort: row => row.id, show: row => row.id },
 ];
 
 /** Главная причина. Остальные человек увидит, когда нажмёт на строку. */
@@ -8405,7 +8420,7 @@ function back() {
 }
 
 function nameOf({ tab, focus, selected }) {
-  const target = selected ?? focus;
+  const target = selected && selected.id !== app.focus?.id ? selected : focus; // уже стоим на этом счёте: называем дело, из которого пришли
   if (!target || !['cases', 'accounts'].includes(tab)) return titleOf(tab);
   const item = find(target);
   return { case: () => item.name, group: () => item.title, row: () => `Перевод ${item.id}`, account: () => `Счёт ${item.id}`, wallet: () => `Кошелёк ${item.id}` }[target.type]();

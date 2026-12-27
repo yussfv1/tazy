@@ -11,6 +11,8 @@ import { pay, study } from './help.js';
 
 const { rows } = readTransactions(readFileSync(new URL('../data/transactions.csv', import.meta.url), 'utf8'));
 const result = analyze(rows);
+const caseOf = id => result.rows.find(row => row.id === id).cases[0].number; // номера дел меняются вместе с порядком, а операции нет
+const CHAIN = caseOf('T000743'), RING = caseOf('T000755'), NIGHT = caseOf('T000691'), TRIP = caseOf('T000181');
 const now = new Date(2026, 11, 27, 9, 5);
 const report = (marked = [], from = result) => buildReport({ result: from, marked: new Set(marked), file: 'transactions.csv', now });
 const account = (id, from = result) => buildAccountReport({ result: from, id, file: 'transactions.csv', now });
@@ -24,8 +26,8 @@ test('ничего не отмечено: в отчёте десять самы�
 });
 
 test('отмечены дела: в отчёте только они, от опасных к спокойным', () => {
-  const { cases, scope } = report(['case:24', 'case:6']);
-  assert.deepEqual(cases.map(item => item.number), [6, 24]);
+  const { cases, scope } = report([`case:${TRIP}`, `case:${CHAIN}`]);
+  assert.deepEqual(cases.map(item => item.number), [CHAIN, TRIP]);
   assert.equal(plain(scope), 'Отмечено для проверки: 2 дела. Остальное в отчёт не вошло.');
 });
 
@@ -40,7 +42,7 @@ test('отмечены перевод и счёт, а дела нет: деся�
 test('отмечена группа: в отчёте написано, чем связаны дела, и сами дела целиком', () => {
   const { groups: [group], cases, scope } = report(['group:2']);
   assert.equal(plain(scope), 'Отмечено для проверки: 1 группа, 2 дела. Остальное в отчёт не вошло.');
-  assert.deepEqual(cases.map(item => item.number), [2, 7]);
+  assert.deepEqual(cases.map(item => item.number), [RING, NIGHT]);
   assert.equal(plain(group.title), '2 дела вокруг счёта ACC0188');
   assert.match(plain(group.story), /^Счёт ACC0188 встречается сразу в нескольких делах/);
   assert.equal(group.ask, 'Проверьте эти дела вместе: возможно, за ними стоят одни и те же люди.');
@@ -48,7 +50,7 @@ test('отмечена группа: в отчёте написано, чем с
 });
 
 test('дело отмечено и само, и вместе с группой: второй раз не печатаем', () => {
-  assert.deepEqual(report(['group:2', 'case:2', 'case:6']).cases.map(item => item.number), [2, 6, 7]);
+  assert.deepEqual(report(['group:2', `case:${RING}`, `case:${CHAIN}`]).cases.map(item => item.number), [RING, CHAIN, NIGHT]);
 });
 
 test('у счёта есть первый вопрос владельцу, а возможного пострадавшего советуем просто спросить', () => {
@@ -71,7 +73,7 @@ test('переводы через Новый год: у обеих дат сто
 });
 
 test('в деле есть история, причины, переводы и совет', () => {
-  const [item] = report(['case:6']).cases;
+  const [item] = report([`case:${CHAIN}`]).cases;
   assert.equal(plain(item.title), 'Цепочка: 5 переводов');
   assert.match(plain(item.story), /^476 000 ₸ за 81 минуту прошли через 4 счёта/);
   assert.equal(plain(item.now), '405 600 ₸ ушли через банкомат 24 ноября, 13:13. Скорее всего, их сняли наличными.');
@@ -92,8 +94,7 @@ test('причины объясняют именно ту оценку, кото
 });
 
 test('одинаковую причину не повторяем в каждой строке таблицы', () => {
-  const [collector] = report(['case:9']).cases;
-  assert.match(collector.title, /^Сборщик/);
+  const [collector] = report([`case:${result.cases.find(item => item.kind === 'collector').number}`]).cases;
   assert.ok(collector.rows.every(row => row.reasons.length === 0));
   assert.match(collector.why.reasons[0], /прислали/);
 });
@@ -125,7 +126,7 @@ test('отчёт никого не обвиняет', () => {
 test('у каждого дела есть рисунок пути денег, кроме дел из одного перевода', () => {
   const { cases } = report(result.cases.map(({ number }) => `case:${number}`));
   for (const { graph, rows: shown } of cases) assert.equal(Boolean(graph), shown.length > 1);
-  assert.deepEqual(cases.find(item => item.number === 6).graph.nodes.map(node => node.id), ['ACC0158', 'ACC0148', 'ACC0162', 'ACC0218', 'ACC0012', 'ACC0093']);
+  assert.deepEqual(cases.find(item => item.number === CHAIN).graph.nodes.map(node => node.id), ['ACC0158', 'ACC0148', 'ACC0162', 'ACC0218', 'ACC0012', 'ACC0093']);
 });
 
 test('отчёт по счёту: кто это, что нашёл пёс, что спросить и все переводы по порядку', () => {

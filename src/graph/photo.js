@@ -33,11 +33,14 @@ export async function graphPhoto({ svg, frame }, title) {
 
 /** Вырезает из графа полосу от top высотой height и превращает её в картинку. */
 async function toImage(svg, { top, width, height }) {
+  const walked = svg.classList.contains('walked'); // пёс уже пробежал: стрелки под его следами бледные, а на снимке нужны обычные
+  svg.classList.remove('walked');
   const copy = svg.cloneNode(true), copies = [copy, ...copy.querySelectorAll('*')];
   [svg, ...svg.querySelectorAll('*')].forEach((node, i) => {
     const style = getComputedStyle(node);
     copies[i].setAttribute('style', LOOK.map(name => `${name}:${style.getPropertyValue(name)}`).join(';'));
   });
+  svg.classList.toggle('walked', walked);
   for (const extra of copy.querySelectorAll('.runner, .halo, .prints')) extra.remove();
   for (const [name, value] of Object.entries({ viewBox: `0 ${top} ${width} ${height}`, width, height })) copy.setAttribute(name, value);
   const image = new Image();

@@ -65,7 +65,7 @@ function matching(current, type, view) {
   const fits = item => (type !== 'case' || view.kind === 'all' || item.kind === view.kind)
     && (view.level === 'all' || (view.level === 'marked' ? isMarked(type, current.id(item)) : type !== 'account' || levelOf(current.score(item)).id === view.level));
   const ORDERS = { risk: () => 0, money: (a, b) => b.now.left - a.now.left, fresh: (a, b) => b.start - a.start };
-  const byRisk = (a, b) => current.score(b) - current.score(a) || (b.amount ?? 0) - (a.amount ?? 0), order = type === 'case' ? ORDERS[view.order] : ORDERS.risk;
+  const byRisk = (a, b) => current.score(b) - current.score(a), order = type === 'case' ? ORDERS[view.order] : ORDERS.risk;
   return search(items.filter(fits), view.query, current.parts).sort((a, b) => order(a, b) || byRisk(a, b));
 }
 

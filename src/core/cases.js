@@ -17,7 +17,7 @@ export function describeCases(found, book) {
       when: `${day(rows[0].time)}, ${clock(rows[0].time)}`,
     };
   });
-  cases.sort((a, b) => b.score - a.score || b.amount - a.amount);
+  cases.sort((a, b) => b.score - a.score || b.accounts.length - a.accounts.length || b.amount - a.amount); // риск одинаковый: выше то дело, где больше счетов
   cases.forEach((item, i) => { item.number = i + 1; for (const row of item.rows) (row.cases ??= []).push(item); });
   return cases;
 }

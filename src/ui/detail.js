@@ -54,7 +54,7 @@ function back() {
 }
 
 export function nameOf({ tab, focus, selected }) {
-  const target = selected ?? focus;
+  const target = selected && selected.id !== app.focus?.id ? selected : focus; // уже стоим на этом счёте: называем дело, из которого пришли
   if (!target || !['cases', 'accounts'].includes(tab)) return titleOf(tab);
   const item = find(target);
   return { case: () => item.name, group: () => item.title, row: () => `Перевод ${item.id}`, account: () => `Счёт ${item.id}`, wallet: () => `Кошелёк ${item.id}` }[target.type]();

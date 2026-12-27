@@ -4,7 +4,8 @@ import { el, fill, keepFocus } from './dom.js';
 import { icon } from './icons.js';
 
 /**
- * columns: [{ title, sort: row => значение для сортировки, show: row => что показать, right: true для чисел, rare: true если на узком экране можно спрятать, wrap: true если можно в две строки, style: свой класс }]
+ * columns: [{ name, title, sort: row => значение для сортировки, show: row => что показать, right: true для чисел, rare: true если на узком экране можно спрятать }]
+ * name это класс столбца: по нему стили знают, куда поставить его в карточке на телефоне
  * memory: сюда таблица пишет страницу и порядок, чтобы после «назад» человек увидел то же самое место
  */
 export function dataTable({ columns, rows, pageSize = 50, onRow, memory = {} }) {
@@ -12,7 +13,7 @@ export function dataTable({ columns, rows, pageSize = 50, onRow, memory = {} }) 
   const head = el('tr'), body = el('tbody'), pager = el('div.pager');
   const wrap = el('div.table-wrap', null, el('table', null, el('thead', null, head), body));
   const turn = step => { page += step; keepFocus(pager, render); wrap.scrollIntoView({ block: 'start' }); };
-  const classes = ({ right, rare, wrap: two, style }) => [right && 'right', rare && 'rare', two && 'wrap', style].filter(Boolean).join(' ');
+  const classes = ({ name, right, rare }) => [name, right && 'right', rare && 'rare'].filter(Boolean).join(' ');
 
   const render = () => {
     const pages = Math.max(1, Math.ceil(list.length / pageSize));

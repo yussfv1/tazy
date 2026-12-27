@@ -1,7 +1,7 @@
 // Дробление: большую сумму разрезали на куски чуть ниже круглого порога, чтобы не привлекать внимание.
 import { duration, money, plural, transfers } from '../words.js';
-import { distinct, eachWindow, groupBy, total } from '../ledger.js';
-import { NOSE } from '../nose.js';
+import { distinct, eachWindow, groupBy, regularsOf, total } from '../ledger.js';
+import { CALM, NOSE } from '../nose.js';
 
 export default {
   finds: [
@@ -14,8 +14,9 @@ export default {
 
   find(book, report, alibi) {
     const above = row => roundAbove(row.amount, book.scale);
+    const isTakings = takingsOf(book);
     // в магазине цена 49 990 обычная
-    const free = row => !alibi.has(row.id) && !report.isTaken(row) && !book.get(row.to).shop;
+    const free = row => !alibi.has(row.id) && !report.isTaken(row) && !book.get(row.to).shop && !isTakings(row);
     for (const account of book.accounts.values()) {
       const near = account.out.filter(row => above(row) && free(row));
       if (near.length < NOSE.split.count) continue;
@@ -32,6 +33,15 @@ export default {
     }
   },
 };
+
+/** Магазин каждый вечер отдаёт выручку хозяину. Сумма там какая вышла, и чуть ниже круглой она бывает случайно. */
+function takingsOf(book) {
+  const usual = new Map();
+  for (const account of book.accounts.values()) {
+    if (distinct(account.in, 'from') >= CALM.trade.payers) usual.set(account.id, regularsOf(account, NOSE.split.period));
+  }
+  return row => usual.get(row.from)?.has(row.to);
+}
 
 /** people: если за это время пришло больше разных людей, это уже похоже на обычную цену, а не на дробление. */
 function openCases(list, report, { count, period, people = Infinity } = NOSE.split) {

@@ -54,6 +54,36 @@ test('ночью с магазина уводят деньги: пёс лает 
   }
 });
 
+/** Большой магазин: почти все покупатели впервые, а выручку каждый вечер забирает хозяин. */
+function sweeper(seed, days) {
+  const { whole: from } = randomFrom(seed), rows = [];
+  for (let i = 0; i < days; i++) {
+    let pot = 0;
+    for (let k = from(10, 25); k--;) {
+      const sum = from(8, 220) * 100;
+      rows.push(pay(at(i, from(540, 1200)), `покупатель ${from(1, 5000)}`, 'Магазин', sum));
+      pot += sum;
+    }
+    rows.push(pay(at(i, 1230), 'Магазин', 'хозяин', Math.round(pot * from(75, 92) / 100), { age: 700 }));
+  }
+  return rows;
+}
+
+test('хозяин каждый вечер забирает выручку большого магазина: пёс молчит', () => {
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    for (const days of [5, 14, 28]) {
+      const rows = sweeper(seed, days);
+      for (const list of [rows, plain(rows)])
+        assert.deepEqual(loud(study(list)).map(row => `${row.from} → ${row.to} ${row.amount}`), [], `${seed}, ${days} дней`);
+    }
+  }
+});
+
+test('то же самое на новом счёте похоже на сбор чужих денег', () => {
+  const rows = sweeper(1, 14).map(row => (row.from === 'Магазин' ? { ...row, age: 20 } : row));
+  assert.ok(study(rows).kinds.includes('collector'));
+});
+
 /** Чужие деньги: каждый день новые люди, а собранное уходит утром, вечером или раз в два дня. */
 function dropper(seed, { every = 1, hour = 19, bosses = 1 }) {
   const { whole: from } = randomFrom(seed), rows = [];
@@ -80,6 +110,11 @@ test('на счёт две недели собирают деньги и каж�
     assert.equal(result.kinds.filter(kind => kind === 'collector').length, count, name);
     assert.equal(loud(result).length, rows.length, name);
   }
+});
+
+test('большую сумму три вечера подряд отправили кусками одному человеку: это дробление', () => {
+  const rows = [198_000, 199_000, 197_000].map((sum, i) => pay(at(i, 1200), 'Кто-то', 'друг', sum));
+  assert.deepEqual(study(rows).kinds, ['split']);
 });
 
 test('мелкая трата между сборами в дело не попадает', () => {

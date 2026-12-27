@@ -84,12 +84,12 @@ function byDay(rows) {
   return days;
 }
 
-/** Кому счёт платит не первый день: работник, поставщик, родственник. */
-export function regularsOf({ out }) {
+/** Кому счёт платит не первый день: работник, поставщик, родственник. least: сколько времени должно пройти. */
+export function regularsOf({ out }, least = DAY) {
   const first = new Map(), regulars = new Set();
   for (const { to, time } of out) {
     if (!first.has(to)) first.set(to, time);
-    else if (time - first.get(to) >= DAY) regulars.add(to);
+    else if (time - first.get(to) >= least) regulars.add(to);
   }
   return regulars;
 }

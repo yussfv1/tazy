@@ -6,18 +6,23 @@ import { readFileSync } from 'node:fs';
 import { analyze } from '../src/core/analyze.js';
 import { decodeFile, readTransactions } from '../src/core/csv.js';
 import { nameOf } from '../src/core/signs/index.js';
-import { day, money, plural } from '../src/core/words.js';
-import { addUp, checkTown } from '../src/fox/check.js';
+import { day, money, plural, times, transfers } from '../src/core/words.js';
+import { findWallets } from '../src/crypto/match.js';
+import { readCoins } from '../src/crypto/read.js';
+import { checkTowns } from '../tools/check.mjs';
+import { addMonths, liveMonth, middle } from '../tools/duty.mjs';
 
 const file = path => new URL(`../${path}`, import.meta.url);
 const plain = text => String(text).replace(/[\u00A0\u202F]/g, ' ');
-const has = (path, text) => assert.ok(plain(readFileSync(file(path), 'utf8')).includes(plain(text)), `${path}: теперь должно быть «${plain(text)}»`);
+const textOf = path => plain(readFileSync(file(path), 'utf8'));
+const has = (path, text) => assert.ok(textOf(path).includes(plain(text)), `${path}: теперь должно быть «${plain(text)}»`);
+const hasLine = (path, start, end) => assert.ok(textOf(path).split(/\r?\n/).some(row => row.startsWith(plain(start)) && row.endsWith(plain(end))), `${path}: нет строки «${plain(start)} … ${plain(end)}»`);
 const line = (...cells) => `| ${cells.join(' | ')} |`;
 const percent = share => `${(share * 100).toFixed(1).replace('.', ',')}%`;
-const towns = hard => addUp(Array.from({ length: 60 }, (_, i) => checkTown(5000 + i, { hard })));
 
-const { rows, cases, groups, summary } = analyze(readTransactions(decodeFile(readFileSync(file('data/transactions.csv')))).rows);
-const usual = towns(false), careful = towns(true);
+const read = () => readTransactions(decodeFile(readFileSync(file('data/transactions.csv')))).rows;
+const result = analyze(read()), { rows, cases, groups, summary } = result;
+const usual = checkTowns(60), careful = checkTowns(60, { hard: true });
 const score = id => rows.find(row => row.id === id).risk.score;
 
 test('docs/data.md: все дела с теми же оценками и суммами', () => {
@@ -45,6 +50,41 @@ test('docs/pdf.md: пример группы', () => {
   const { cases: linked } = groups.find(({ shared }) => shared.some(({ id }) => id === 'ACC0188'));
   assert.deepEqual(linked.map(item => item.kind), ['night', 'ring']);
   has('docs/pdf.md', `ACC0188 есть и в ночной серии ${day(linked[0].start)}, и в кольце ${day(linked[1].start)}`);
+});
+
+test('docs/data.md: группы', () => {
+  for (const { shared: [{ id }], cases: linked, amount } of groups) hasLine('docs/data.md', `| ${id} | ${linked.map(item => item.number).join(' и ')}, `, ` | ${money(amount)} |`);
+});
+
+test('живой месяц в docs/data.md и docs/pdf.md', () => {
+  const month = liveMonth(read()), { barks, extra, chains, left, misses } = addMonths([month]), quiet = new Set(cases.flatMap(item => item.rows.map(row => row.id)));
+  assert.deepEqual([extra, left.length], [1, chains]); // зря один раз, а на все цепочки залаял с первого перевода
+  has('docs/data.md', `он залаял ${times(barks)}`);
+  has('docs/data.md', `на перевод ${[...month.barks.keys()].find(id => !quiet.has(id))}`);
+  has('docs/data.md', `До последнего оставалось от ${left[0]} до ${left.at(-1)} минут`);
+  has('docs/data.md', `${times(misses.length)} предсказал, когда деньги уйдут дальше. Обычно ошибался на ${middle(misses)} минут, сильнее всего на ${misses.at(-1)}`);
+  has('docs/pdf.md', `за ${left[0]}–${left.at(-1)} минуты до последнего`);
+});
+
+test('кошельки в docs/data.md и docs/pdf.md', () => {
+  const coins = readCoins(readFileSync(file('data/crypto.csv'), 'utf8')).rows, wallets = findWallets(result, coins), { real, said, right } = usual.coins;
+  has('docs/data.md', `${transfers(coins.length)} на ${plural(new Set(coins.map(coin => coin.wallet)).size, 'кошелёк', 'кошелька', 'кошельков')}`);
+  for (const { id, amount } of wallets) hasLine('docs/data.md', `| ${id} | `, ` | ${money(amount)} |`);
+  has('docs/pdf.md', `пёс ${times(wallets[0].tries)} сдвинул эти переводы`);
+  for (const path of ['docs/data.md', 'docs/pdf.md']) {
+    has(path, `верно назвал ${right} связи`);
+    has(path, `из ${real} и ${times(said - right)} ошибся`);
+  }
+});
+
+test('docs/video.md: кадры идут подряд и вместе короче пяти минут', () => {
+  const frames = [...textOf('docs/video.md').matchAll(/^\| \d+ \| .+ \| (\d):(\d\d)–(\d):(\d\d) \| (\d+) \|$/gm)].map(([, ...numbers]) => numbers.map(Number));
+  let end = 0;
+  for (const [m1, s1, m2, s2, long] of frames) {
+    assert.deepEqual([m1 * 60 + s1, m2 * 60 + s2], [end, end + long]);
+    end += long;
+  }
+  assert.ok(frames.length > 5 && end < 300, `видео длится ${end} секунд`);
 });
 
 test('docs/pdf.md: проверка на 60 городах', () => {

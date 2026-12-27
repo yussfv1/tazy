@@ -7,16 +7,17 @@ import { DAY, HOUR, MINUTE, stamp } from '../src/core/words.js';
 import { randomFrom } from '../src/fox/town.js';
 
 const file = path => new URL(`../${path}`, import.meta.url);
-const { rows, cases, accounts } = analyze(readTransactions(readFileSync(file('data/transactions.csv'), 'utf8')).rows);
+const { rows, cases, groups, accounts } = analyze(readTransactions(readFileSync(file('data/transactions.csv'), 'utf8')).rows);
 const { whole, between, spread } = randomFrom(9), coins = [];
 const put = (wallet, time, amount) => coins.push({ wallet, time, amount: Math.round(amount / 100) * 100 });
 /** На кошелёк пришли деньги из этих переводов. how: через сколько минут и какая часть осталась после комиссии */
 const follow = (wallet, list, how) => list.forEach((row, i) => put(wallet, row.time + how[i][0] * MINUTE + 21_000, row.amount * how[i][1]));
 
 // Из четырёх цепочек деньги сняли в банкоматах, и потом они пришли на один кошелёк. Ещё три крупных перевода привели на другой.
-// В банковском файле эти дела ничем не связаны.
+// В банковском файле эти дела ничем не связаны, поэтому увидеть это можно только по второму файлу.
 const cash = cases.filter(item => item.kind === 'chain' && item.rows.at(-1).channel === 'atm').map(item => item.rows.at(-1));
-const spikes = cases.filter(item => item.kind === 'amount').slice(0, 3).map(item => item.rows[0]);
+const alone = item => !groups.some(group => group.cases.includes(item));
+const spikes = cases.filter(item => item.kind === 'amount' && alone(item)).slice(0, 3).map(item => item.rows[0]);
 follow('WAL0007', cash.sort((a, b) => a.time - b.time), [[34, 0.974], [27, 0.966], [18, 0.97], [52, 0.971]]);
 follow('WAL0011', spikes, [[9, 0.985], [14, 0.981], [23, 0.978]]);
 

@@ -1,5 +1,5 @@
 // Столбцы графа слева направо: один столбец это один шаг денег. Только числа, без страницы.
-import { captionWidth, idHalf, roleWidth } from './labels.js';
+import { captionWidth, idHalf, roleHalf, roleWidth } from './labels.js';
 
 export const SIDE = 56;                // от крайнего столбца до края рисунка
 // расстояние между столбцами. bare: на стрелках нет сумм, wide: стрелки наклонные или рядом с временем ещё и дата
@@ -93,7 +93,8 @@ export function columns({ nodes, links }, width, { words, most }) {
 
 /**
  * Соседи рядом со счётом дела. spread: на сколько их раздвинуть, чтобы длинный номер не лёг на соседний кружок.
- * step: на сколько раздвинуть сами столбцы, если соседи есть у двух счетов подряд. side: сколько им нужно до края.
+ * step: на сколько раздвинуть сами столбцы, если соседи есть у двух счетов подряд или рядом высокий столбец. side:
+ * сколько им нужно до края.
  */
 function nearby(nodes, layers) {
   const own = nodes.filter(node => ['above', 'below'].includes(node.place)), half = Math.max(0, ...own.map(idHalf));
@@ -101,7 +102,13 @@ function nearby(nodes, layers) {
   const wide = (layer, place) => own.filter(node => node.layer === layer && node.place === place).length - 1;
   const steps = layers.slice(1).flatMap((layer, i) => ['above', 'below'].map(place => {
     const [left, right] = [wide(layers[i], place), wide(layer, place)];
-    return left < 0 || right < 0 ? 0 : (left + right) / 2 * spread + half * 2 + NEAR.air;
+    if (left >= 0 && right >= 0) return (left + right) / 2 * spread + half * 2 + NEAR.air;
+    // соседи одного счёта встают вровень с кружками высокого столбца
+    const tall = nodes.filter(node => node.place === 'main' && node.layer === (left < 0 ? layers[i] : layer));
+    if (tall.length < 2 || Math.max(left, right) < 0) return 0;
+    return Math.max(left, right) / 2 * spread
+      + half
+      + Math.max(...tall.map(node => Math.max(idHalf(node), roleHalf(node))));
   }));
   const edges = [layers[0], layers.at(-1)].flatMap(layer => ['above', 'below'].map(place => wide(layer, place)));
   return { spread, step: Math.max(0, ...steps), side: Math.max(0, ...edges) / 2 * spread + half + NEAR.air };
@@ -133,7 +140,8 @@ function margins(nodes, edges, { width, steps, links, words, most, step, near })
             words.get(links.find(link => link.hot.length && [link.from, link.to].includes(node.id))?.key))));
     });
     // все суммы ушли к номерам счетов
-    const least = steps === 1 || (steps === 2 && edges.every(([{ id }]) => aside.has(id))) ? STEP.bare : step;
+    const bare = steps === 1 || (steps === 2 && edges.every(([{ id }]) => aside.has(id)));
+    const least = bare ? Math.max(STEP.bare, near.step) : step;
     if ((width * WIDER - before - after) / steps >= least) return { before, after, aside, least };
   }
   return { before: side, after: side, aside: new Map(), least: step };

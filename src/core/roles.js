@@ -7,13 +7,13 @@ import { combine, levelOf, mainReason, topReasons } from './score.js';
 
 const ROLES = {
   start: 'начало следа', transit: 'посредник', end: 'конец следа', collector: 'сборщик', payer: 'платил сборщику',
-  bait: 'раздаёт наживку', pyramid: 'собирает на пирамиду', pack: 'счёт из стаи', lured: 'возможно, обманут',
+  bait: 'раздаёт наживку', pyramid: 'собирает на пирамиду', pack: 'счёт из стаи', lured: 'возможно, обманут', tested: 'карту могли украсть',
   ring: 'участник кольца', splitter: 'дробит сумму', target: 'получатель', burst: 'ночная серия',
   receiver: 'получатель', card: 'карта в двух городах', spike: 'крупный перевод', odd: 'странный перевод', shop: 'магазин', plain: 'обычный счёт',
 };
 
 // Эти люди скорее сами пострадали: им звонят, а не подозревают
-const VICTIMS = new Set(['start', 'payer', 'lured', 'spike', 'odd', 'receiver']);
+const VICTIMS = new Set(['start', 'payer', 'lured', 'tested', 'spike', 'odd', 'receiver']);
 
 export function scoreAccounts(book, cases) {
   const notes = new Map(), casesOf = new Map();
@@ -58,6 +58,16 @@ const BY_KIND = {
     const senders = distinct(rows, 'from');
     for (const [id, own] of groupBy(rows, row => row.from)) note(id, 'pack', `Вместе с ещё ${plural(senders - 1, 'счётом', 'счетами', 'счетами')} платил одним и тем же людям, сам отправил ${money(total(own))}`);
     for (const [id, own] of groupBy(rows, row => row.to)) note(id, 'receiver', `Почти одновременно получил деньги от ${plural(own.length, 'счёта', 'счетов', 'счетов')}, вместе ${money(total(own))}`);
+  },
+  copy({ rows }, note) {
+    const senders = distinct(rows, 'from'), one = distinct(rows, 'to') === 1, others = plural(senders - 1, 'человек', 'человека', 'человек');
+    for (const [id, own] of groupBy(rows, row => row.from)) {
+      if (one) note(id, 'tested', `Этой картой заплатили ровно то же, что и картами ещё ${plural(senders - 1, 'человека', 'человек', 'человек')}. Возможно, её данные украли`);
+      else note(id, 'lured', `Отправил ${money(total(own))} по тем же шагам, что и ещё ${others}. Возможно, человека обманули`);
+    }
+    for (const [id, own] of groupBy(rows, row => row.to)) note(id, 'receiver', one
+      ? 'Здесь проверяли чужие карты. Владелец мог об этом не знать'
+      : `Получил от ${plural(own.length, 'человека', 'человек', 'человек')} одну и ту же сумму, ${money(own[0].amount)}`);
   },
   chain: noteTrail,
   diamond: noteTrail,

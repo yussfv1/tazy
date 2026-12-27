@@ -23,8 +23,9 @@ export function coinsFor(rows, truth, seed) {
   };
   const follow = (id, row) => put(id, row.time + between(5, 170) * MINUTE, row.amount * between(0.95, 0.995), row);
 
-  // Мошенники: у шайки от одного до трёх кошельков, туда уходит то, что осталось в конце схемы
-  const hot = rows.filter(row => truth.has(row.id) && truth.get(row.id) !== 'телепорт'), senders = new Set(hot.map(row => row.from));
+  // Мошенники: у шайки от одного до трёх кошельков, туда уходит то, что осталось в конце схемы.
+  // Картой платят в магазине, оттуда деньги на кошелёк не уходят
+  const hot = rows.filter(row => truth.has(row.id) && row.channel !== 'card'), senders = new Set(hot.map(row => row.from));
   const purses = Array.from({ length: whole(1, 3) }, wallet);
   for (const row of hot) if (!senders.has(row.to) && chance(0.6)) follow(pick(purses), row);
 

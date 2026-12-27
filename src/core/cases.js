@@ -4,6 +4,7 @@ import { distinct, highest, total } from './ledger.js';
 import { moneyNow } from './money-now.js';
 import { NOSE } from './nose.js';
 import { sentFirst } from './roles.js';
+import { steps } from './signs/copy.js';
 
 export function describeCases(found, book) {
   const cases = found.map(item => {
@@ -99,6 +100,17 @@ const TEXT = {
       story: `${senders} за ${span(rows)} заплатили одним и тем же ${plural(distinct(rows, 'to'), 'человеку', 'людям', 'людям')}, всего ${money(total(rows))}. `
         + 'Похоже, всеми счетами управляет один человек.',
       ask: `Узнайте у владельца ${rows[0].from}, кто ещё пользуется его счётом`,
+      amount: total(rows),
+    };
+  },
+  copy: (item, rows) => {
+    const one = distinct(rows, 'to') === 1, senders = distinct(rows, 'from');
+    return {
+      title: `Под копирку: ${people(senders)}`,
+      story: one
+        ? `С ${plural(senders, 'карты', 'карт', 'карт')} за ${span(rows)} заплатили в одном месте одно и то же: ${steps(rows)}. Так проверяют, работают ли украденные карты.`
+        : `${people(senders)} отправили одни и те же суммы одним и тем же счетам: ${steps(rows)}. Так тянут «предоплату»: каждый раз просят всё больше.`,
+      ask: one ? `Спросите владельца ${rows[0].from}, где сейчас его карта` : `Спросите владельца ${rows[0].from}, за что он платил и что ему обещали`,
       amount: total(rows),
     };
   },

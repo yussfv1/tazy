@@ -25,6 +25,9 @@ export const NOSE = {
   pyramid: { people: 3, period: 14 * DAY, profit: [1.02, 3], fresh: 24, share: 0.8, minAmount: 5_000, weight: 78 },
   // Стая: несколько счетов почти одновременно платят одним и тем же людям. near: на сколько соседних переводов смотрим у одного получателя
   pack: { accounts: 3, receivers: 3, period: 6 * HOUR, near: 30, minTotal: 50_000, weight: 78 },
+  // Под копирку: разные люди повторяют одни и те же платежи, и суммы растут. ratio: во сколько раз больше следующая,
+  // cards, quick, burst: сколько карт, как быстро идёт второе списание и за сколько времени проверили все карты
+  copy: { people: 3, ratio: 2, pause: 3 * DAY, near: 15, cards: 4, quick: 30 * MINUTE, burst: 6 * HOUR, weight: 78 },
   // Дробление: несколько переводов чуть ниже круглой суммы. rounds: какие суммы считаем круглыми
   split: {
     rounds: [
@@ -75,7 +78,7 @@ export const ALIBI_LIMIT = 35;
 /** Вес роли в деле, по нему считаем риск счёта. Город сам по себе счёт опасным не делает, поэтому у card меньше 70. */
 export const ROLE_WEIGHT = {
   transit: 85, collector: 85, bait: 85, pyramid: 85, pack: 82, ring: 80, splitter: 78, target: 78, end: 75, burst: 74, card: 66,
-  start: 55, spike: 55, odd: 55, payer: 45, lured: 45, receiver: 45,
+  start: 55, spike: 55, odd: 55, payer: 45, lured: 45, tested: 45, receiver: 45,
 };
 
 /** Возможного пострадавшего и простого получателя держим на среднем уровне. */

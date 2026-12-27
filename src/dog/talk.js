@@ -34,6 +34,10 @@ const SHORT = {
     { strong: `${bills(distinct(rows, 'from'))} отправили ${money(amount)}` },
     ' одним и тем же людям', { wide: `, и всё за ${span(rows)}. Похоже, ими управляет один человек` }, '.',
   ],
+  copy: ({ rows }) => [
+    { strong: `${people(distinct(rows, 'from'))} заплатили под копирку` },
+    ': те же суммы, тем же получателям', { wide: ', и каждый раз всё больше' }, '.',
+  ],
   split: ({ amount, rows }) => {
     const receivers = distinct(rows, 'to');
     return [

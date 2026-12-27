@@ -228,6 +228,28 @@ export const SCHEMES = {
       for (const to of receivers) if (from !== to) town.pay(start + between(0, town.dare(120, 400)) * MINUTE, from, to, round(spread(base, 0.25), 100), { scheme: 'стая' });
     });
   },
+  'под копирку'(town) {
+    const { whole, between, chance, pick } = town.random, people = [...town.crowd(whole(town.dare(4, 3), 7), null)];
+    if (chance(0.5)) { // проверяют украденные карты: сначала мелочь, потом побольше
+      const shop = pick(town.shops), small = whole(50, 90) * 10, more = small * whole(3, 12);
+      let time = town.moment(0, 23);
+      for (const person of people) {
+        town.pay(time, person, shop, small, { channel: 'card', scheme: 'под копирку' });
+        town.pay(time + between(0.2, town.dare(4, 30)) * MINUTE, person, shop, more, { channel: 'card', scheme: 'под копирку' });
+        time += between(1, town.dare(6, 60)) * MINUTE;
+      }
+      return;
+    }
+    const steps = [{ to: town.mule(), amount: round(between(2500, 9000), 100) }];
+    repeat(whole(2, 3), () => steps.push({ to: town.mule(), amount: round(steps.at(-1).amount * between(town.dare(2.4, 1.7), 4.5), 100) }));
+    for (const person of people) { // предоплата, которая всё растёт
+      let time = town.moment(9, 20);
+      for (const { to, amount } of steps) {
+        if (to !== person) town.pay(time, person, to, amount, { scheme: 'под копирку' });
+        time += between(0.5, town.dare(12, 60)) * HOUR;
+      }
+    }
+  },
   'дробление'(town) {
     const { whole, between, chance, pick } = town.random;
     const limit = pick([50_000, 100_000, 200_000, 300_000]), from = pick(town.people), one = town.mule();

@@ -132,6 +132,37 @@ test('стая: четыре счёта почти одновременно пл
   assert.ok(!study(friends).kinds.includes('pack'), 'двое друзей это ещё не стая');
 });
 
+test('касса взаимопомощи: друзья по очереди скидываются друг другу, это не стая', () => {
+  const people = ['F1', 'F2', 'F3', 'F4', 'F5'];
+  const rounds = name => people.slice(0, 4).flatMap((lucky, round) => people.filter(friend => friend !== lucky)
+    .map((friend, i) => pay(`2026-11-${10 + round * 5} 19:${10 + i * 9}`, friend, name(lucky), 40_000)));
+  assert.deepEqual(study(rounds(lucky => lucky)).kinds, []);
+  assert.deepEqual(study(rounds(lucky => `чужой ${lucky}`)).kinds, ['pack'], 'те же люди платят чужим');
+});
+
+test('под копирку: на пяти картах подряд проверили, проходят ли платежи', () => {
+  const card = { channel: 'card' }, tests = ['C1', 'C2', 'C3', 'C4', 'C5'].flatMap((from, i) => [
+    pay(`2026-11-10 03:1${i}`, from, 'КАССА', 40, card), pay(`2026-11-10 03:1${i + 1}`, from, 'КАССА', 500, card)]);
+  const { kinds, cases, accounts } = study(tests);
+  assert.deepEqual(kinds, ['copy']);
+  assert.ok(tests.every(row => row.risk.score >= 70));
+  assert.match(plain(cases[0].story), /^С 5 карт за 5 минут заплатили в одном месте одно и то же: сначала 40 ₸, потом 500 ₸/);
+  assert.ok(accounts.get('C1').risk.score < 70 && accounts.get('C1').victim, 'хозяин карты сам пострадал');
+  const lunch = tests.map((row, i) => ({ ...row, amount: row.amount + i }));
+  assert.deepEqual(study(lunch).kinds, [], 'суммы разные: просто очередь в кассу');
+});
+
+test('под копирку: троих в разные дни вели по одной и той же растущей предоплате', () => {
+  const script = [['X', 4900], ['Y', 15_000], ['Z', 48_000], ['X', 120_000]];
+  const victims = ['V1', 'V2', 'V3'].flatMap((from, i) => script.map(([to, amount], step) => pay(`2026-11-${10 + i * 4} ${10 + step * 3}:00`, from, to, amount)));
+  const { kinds, cases } = study(victims);
+  assert.deepEqual(kinds, ['copy']);
+  assert.equal(cases[0].rows.length, 12, 'четыре шага это одно дело, а не два');
+  assert.match(plain(cases[0].story), /сначала 4\s900 ₸, потом 15\s000 ₸, потом 48\s000 ₸, потом 120\s000 ₸/);
+  const fees = victims.map(row => ({ ...row, amount: 15_000 }));
+  assert.deepEqual(study(fees).kinds, [], 'одинаковые взносы не растут');
+});
+
 test('наживка: раздал понемногу, а вернули в разы больше', () => {
   const people = ['V1', 'V2', 'V3', 'V4'];
   const given = people.map((to, i) => pay(`2026-11-10 10:0${i}`, 'H', to, 5000, { age: 8 }));

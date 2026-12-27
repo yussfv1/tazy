@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Приложение может обращаться только к своим файлам. Таблица с переводами остаётся на компьютере. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Gd9I4PawFfWkul/CMWZTSJBZ6q1M2KWE+CE+3Pwh5Rw='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-C7hH+q0ODzwSrsHwmE7LHFmr2yfL1/qwSx4HH8whesM='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Тазы</title>
   <meta name="description" content="Находит подозрительные переводы, показывает путь денег и объясняет, почему">
   <meta name="theme-color" content="#f4f5f7">
@@ -3791,9 +3791,10 @@ return { standard };
 
 // src/core/signs/exchange.js
 const src_core_signs_exchange_js = (() => {
-// СВОЙ ПРИЗНАК. Обменник: клиент платит на один счёт, а другой счёт тут же отправляет ту же сумму кому-то ещё,
-// каждый раз без одной и той же комиссии. Между собой эти два счёта ничего не переводят, поэтому следа не видно.
-const { duration, money, percent, times } = src_core_words_js;
+// СВОЙ ПРИЗНАК. Обменник: клиент платит на один счёт, а другой счёт вскоре отправляет ту же сумму кому-то ещё
+// или ему же, каждый раз без одной и той же комиссии. Между собой эти два счёта ничего не переводят, поэтому
+// следа не видно.
+const { duration, HOUR, money, percent, plural, times } = src_core_words_js;
 const { between, distinct, total } = src_core_ledger_js;
 const { NOSE } = src_core_nose_js;
 
@@ -3802,6 +3803,7 @@ const standard = {
     {
       id: 'exchange', name: 'Обменник', own: true, weight: NOSE.exchange.weight,
       about: `На один счёт приходят деньги, и не позже чем через ${duration(NOSE.exchange.wait)} другой счёт отправляет почти столько же. `
+        + `Если тому же человеку, то ждём до ${plural(NOSE.exchange.back / HOUR, 'часа', 'часов', 'часов')}. `
         + `Так ${times(NOSE.exchange.deals)} или больше, и доля, которую оставили себе, всегда одна и та же.`,
     },
   ],

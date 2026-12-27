@@ -168,6 +168,12 @@ test('число признаков в текстах', () => {
   assert.ok(all && own, `признаков ${FINDS.length}: поправьте слова в этом тесте и в текстах`);
   has('README.md', `${all}ь признаков, ${own}ь наших`);
   has('docs/pdf.md', `${all}и признакам. Десять из них придумали мы`);
+  has('docs/video.md', `«${own[0].toUpperCase()}${own.slice(1)}ь признаков мы придумали сами`);
+  for (const sign of FINDS) {
+    if (!sign.own) continue;
+    has('docs/pdf.md', `| ${sign.name}, **наш** | `);
+    has('docs/idea.md', `| ${sign.name} | `);
+  }
 });
 
 test('README.md: последняя проверка', () => {

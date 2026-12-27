@@ -103,6 +103,21 @@ export const VIEWS = {
     };
   },
 
+  /** Пёс отвечает: слова стоят в облачке. talks: пока звучит голос, пасть двигается. */
+  talk: ({ answer: { say, more, items, buttons }, talks }) => {
+    const [first] = buttons, actions = [first ? { id: 'answer', title: first.title, main: true } : items.length && { id: 'item', title: 'Показать', main: true }, (more.length > 0 || items.length > 0) && { id: 'chat', title: 'Подробнее' }].filter(Boolean);
+    return { bubble: true, text: [say], close: true, actions: actions.length ? actions : null, picture: { ...ALONE, pose: 'stand', spot: 0.4, size: 1.1, inBubble: true, talks } };
+  },
+
+  /** Слушает один вопрос. heard: что уже услышал. */
+  listening: ({ heard }) => ({ bubble: true, text: [heard || 'Слушаю вас…'], close: true, picture: { ...ALONE, pose: 'stand', spot: 0.4, size: 1.1, inBubble: true } }),
+
+  /** Первый раз просим разрешение прямо в окошке. */
+  permit: ({ title, text }) => ({
+    title, text: [text], close: true, actions: [{ id: 'allow', title: 'Разрешить', main: true }, { id: 'refuse', title: 'Не надо' }],
+    picture: { ...ALONE, pose: 'rest', size: 1 },
+  }),
+
   /** Ответ на вопрос «Что ты видишь?» прямо в окошке. */
   eyes: (view, { eyes, result }) => ({
     title: 'Что я вижу', text: [`Сейчас пёс ${eyes}. Остальное на экране закрыто.`], close: true, actions: [{ id: 'settings', title: 'Изменить в приложении' }],

@@ -1,0 +1,87 @@
+/* Чат с псом. На широком экране это третья колонка, на среднем лежит поверх, на телефоне занимает всё. */
+#chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); border-left: 1px solid var(--line); }
+.chat-head { display: flex; align-items: center; gap: 2px; padding: 10px 10px 8px 14px; border-bottom: 1px solid var(--line); }
+.chat-head .dog-art { flex: none; height: 62px; margin-right: 10px; }
+.chat-head > div { flex: 1; min-width: 0; }
+.chat-head h2 { font-size: 17px; }
+.chat-head small { display: block; overflow: hidden; color: var(--mute); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.listening .chat-head small { color: var(--focus); font-weight: 600; }
+.chat-head .icon[aria-pressed=true] { color: var(--ink); }
+
+.chat-log { position: relative; display: flex; flex: 1; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; padding: 14px; outline-offset: -3px; scrollbar-width: thin; }
+.chat-you { align-self: flex-end; max-width: 86%; margin-top: 6px; padding: 8px 13px; border-radius: 16px 16px 4px 16px; background: var(--pick); font-weight: 500; overflow-wrap: anywhere; }
+.chat-dog { align-self: flex-start; width: 100%; }
+.chat-dog > * + * { margin-top: 8px; }
+.chat-dog > p:first-child { font-size: 15px; font-weight: 600; line-height: 1.4; }
+.chat-more { color: #3b4350; }
+.chat-cards { display: grid; gap: 6px; }
+.chat-card { display: grid; grid-template: auto auto / 36px minmax(0, 1fr); align-items: center; gap: 0 8px; min-height: 0; padding: 8px 12px 9px; border-color: var(--line); border-radius: 10px; font-weight: 400; text-align: left; }
+.chat-card .score { grid-row: 1 / 3; font-size: 20px; }
+.chat-card b { font-size: 14px; font-weight: 600; }
+.chat-card small { display: -webkit-box; overflow: hidden; color: var(--mute); font-size: 12.5px; line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.chat-card .purse { grid-row: 1 / 3; }
+.chat-cards .quiet { justify-self: start; min-height: 32px; padding-inline: 10px; font-size: 13px; }
+.chat-letter { max-height: 220px; overflow-y: auto; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--rail); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-letter b { display: block; margin-bottom: 6px; }
+.chat-hints { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.chat-hints button { min-height: 32px; padding: 4px 12px; border-color: var(--line); border-radius: 16px; color: #3b4350; font-size: 13px; font-weight: 500; }
+
+.chat-ask { display: flex; gap: 8px; padding: 10px 14px 0; }
+.chat-ask input { flex: 1; min-width: 0; min-height: 44px; border-radius: 12px; font-size: 15px; }
+.chat-ask button.icon { width: 44px; min-height: 44px; border-radius: 12px; }
+.chat-ask button.icon svg { width: 21px; height: 21px; }
+.listening .chat-ask button[aria-pressed=true] { border-color: var(--focus); background: var(--focus); color: #fff; animation: hears 1.4s infinite; }
+@keyframes hears { 0% { box-shadow: 0 0 0 0 rgb(47 91 211 / .45); } 70%, 100% { box-shadow: 0 0 0 12px rgb(47 91 211 / 0); } }
+.chat-note { display: flex; align-items: center; gap: 6px; padding: 7px 16px 10px; font-size: 12px; }
+.chat-note svg { width: 13px; height: 13px; }
+.chat-trouble { padding: 8px 14px 0; color: var(--high); font-size: 13px; }
+
+/* Суммы и номера спрятаны: наведите мышь или нажмите */
+#chat[data-hide] .secret { border-radius: 6px; background: #d5dce4; color: transparent; cursor: help; user-select: none; }
+#chat[data-hide] .secret:is(:hover, :focus) { background: none; color: inherit; }
+
+/* Кнопка «Спросить» в панели слева */
+.ask-dog { display: flex; margin-bottom: 14px; }
+.ask-dog button { min-height: 40px; }
+.ask-dog button:first-child { flex: 1; justify-content: flex-start; min-width: 0; padding-inline: 10px; gap: 11px; border-radius: 8px 0 0 8px; font-size: 15px; white-space: nowrap; }
+.ask-dog button:last-child { width: 40px; margin-left: -1px; border-radius: 0 8px 8px 0; }
+.ask-dog button:only-child { border-radius: 8px; }
+#rail nav > .ask-phone { display: none; }
+
+@media (min-width: 1180px) {
+  body.chatting { grid-template-columns: 208px minmax(0, 1fr) 380px; }
+  body.bare.chatting { grid-template-columns: minmax(0, 1fr) 380px; }
+}
+/* Ноутбук: когда чат открыт, от панели слева остаются значки, а список дел чуть уже. Так графу хватает места */
+@media (min-width: 1180px) and (max-width: 1599px) {
+  body.chatting:not(.bare) { grid-template-columns: 60px minmax(0, 1fr) 372px; }
+  .chatting #rail .brand { justify-content: center; gap: 0; padding: 0; font-size: 0; }
+  .chatting #rail nav > :is(a, button), .chatting .rail-foot button { justify-content: center; gap: 0; padding: 0; }
+  .chatting #rail nav > :is(a, button) :is(span, small), .chatting .rail-foot button > span, .chatting .file-button svg:last-child { display: none; }
+  .chatting .file-button svg:first-child { display: block; }
+  .chatting .ask-dog button:first-child { justify-content: center; padding: 0; border-radius: 8px; }
+  .chatting .ask-dog :is(span, button:last-child:not(:first-child)) { display: none; }
+  .chatting #rail .alarms { position: absolute; margin: -22px 0 0 22px; }
+  .chatting .work { grid-template-columns: 236px minmax(0, 1fr); }
+  .chatting .marked-bar { width: 212px; }
+  .chatting .graph-bar { flex-direction: column; gap: 6px; }
+  .chatting .graph-bar .say { min-height: 1.5em; }
+}
+/* Уже: чат ложится поверх экрана */
+@media (max-width: 1179px) {
+  #chat { position: fixed; inset: 0 0 0 auto; z-index: 60; width: min(400px, 100%); box-shadow: -12px 0 40px rgb(21 24 30 / .22); animation: arrives .2s cubic-bezier(.2, .8, .2, 1); }
+  @keyframes arrives { from { transform: translateX(40px); opacity: 0; } }
+}
+@media (max-width: 1040px) and (min-width: 760px) {
+  .ask-dog button:first-child { justify-content: center; padding: 0; border-radius: 8px; }
+  .ask-dog :is(span, button:last-child:not(:first-child)) { display: none; }
+}
+@media (max-width: 759px) {
+  .ask-dog { display: none; }
+  #rail nav > .ask-phone { display: flex; border: 0; }
+  #chat { width: 100%; border: 0; padding-bottom: env(safe-area-inset-bottom); }
+  .chat-head { padding-top: max(10px, env(safe-area-inset-top)); }
+  .chat-head .icon { width: 44px; min-height: 44px; }
+  .chat-ask input { font-size: 16px; } /* мельче, и айфон сам увеличит страницу */
+  .chat-hints button { min-height: 38px; font-size: 14px; }
+}

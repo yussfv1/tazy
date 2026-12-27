@@ -48,6 +48,9 @@ export class Duty {
       .filter(({ item, trail }) => ![...item.rows, ...trail].some(row => this.trusted.has(row.from))); // путь начали свои, значит и дальше идут их деньги
   }
 
+  /** Какую оценку пёс поставил переводу, когда увидел его. */
+  scoreOf(id) { return this.rows.find(row => row.id === id)?.risk.score ?? null; }
+
   trust(ids) { for (const id of ids) this.trusted.add(id); }
   distrust(ids) { for (const id of ids) this.trusted.delete(id); }
 }

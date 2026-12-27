@@ -1,5 +1,5 @@
 // Состояние приложения: какой файл открыт, что нашёл пёс и на что смотрит человек. Меняет его app.js.
-export const TABS = ['cases', 'accounts', 'rows', 'dog', 'check', 'rules'];
+export const TABS = ['cases', 'danger', 'accounts', 'rows', 'dog', 'check', 'rules'];
 
 export const app = {
   tab: 'cases',

@@ -1,17 +1,22 @@
-// Настройки пса. Только эти три и лежат в браузере, данных там нет.
-const STORE = 'tazy-pes';
-export const DEFAULTS = { limit: 70, sound: false, hide: false }; // с какой оценки лаять, лаять ли вслух, прятать ли суммы и номера
+// Настройки пса и разрешения. В браузере лежат только они, данных там нет. Все разрешения сначала выключены.
+const STORE = 'tazy-pes', FROM = 40, TO = 95;
+// limit: с какой оценки лаять. sound: лаять ли вслух. hide: прятать ли суммы и номера. mic: можно ли слушать вопрос.
+// speak и voice: отвечать ли вслух и каким голосом. notify: присылать ли уведомления, когда приложение свёрнуто
+export const DEFAULTS = { limit: 70, sound: false, hide: false, mic: false, speak: false, voice: '', notify: false };
 
 export function savedSettings() {
-  try {
-    const { limit, sound, hide } = JSON.parse(localStorage.getItem(STORE)) ?? {};
-    return { limit: limit >= 40 && limit <= 95 ? limit : DEFAULTS.limit, sound: sound === true, hide: hide === true };
-  } catch { return DEFAULTS; }
+  try { return checked(JSON.parse(localStorage.getItem(STORE)) ?? {}); } catch { return { ...DEFAULTS }; }
 }
 
-export function saveSettings({ limit, sound, hide }) {
+/** Чужим и испорченным значениям не верим: вместо них берём обычные. */
+const checked = saved => Object.fromEntries(Object.entries(DEFAULTS).map(([name, usual]) => {
+  const value = saved[name], fits = typeof value === typeof usual && (name !== 'limit' || (value >= FROM && value <= TO));
+  return [name, fits ? value : usual];
+}));
+
+export function saveSettings(settings) {
   try {
-    localStorage.setItem(STORE, JSON.stringify({ limit, sound, hide }));
+    localStorage.setItem(STORE, JSON.stringify(checked(settings)));
   } catch { /* без хранилища настройки проживут до закрытия */ }
 }
 

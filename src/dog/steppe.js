@@ -9,6 +9,7 @@ const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 // Размеры рисунков: насколько пёс высок и докуда достаёт его нос
 const POSES = { stand: { height: 119, nose: 68, room: 1 }, lie: { height: 54, nose: 60, room: 0.6 }, rest: { height: 90, nose: 70, room: 0.8 } };
 const BARK_NOSE = 92;
+const TINY = 0.4; // мельче этого пса за облачком не видно
 
 /**
  * Где что стоит. Тропа спускается слева с холма, проходит мимо пса на переднем плане и справа уходит за холм:
@@ -42,7 +43,7 @@ export function steppe() {
   let box, picture, place, mood = null, key = null, at = 0, reach = 0, phase = 0, speed = 0;
   let bark = { id: null, from: null }; // на какой перевод пёс лает и когда начал
 
-  /** Нарисовать заново: сменилось состояние или размер окна. still: сразу конечный кадр, без движения. */
+  /** Нарисовать заново: сменилось состояние или размер окна. still: сразу конечный кадр, без движения. Возвращает, где у пса пасть, или null, если под словами его не видно. */
   function paint(newBox, newPicture, still) {
     [box, picture, place] = [newBox, newPicture, geometry(newBox, newPicture)];
     svg.setAttribute('viewBox', `0 0 ${box.W} ${box.H}`);
@@ -57,6 +58,7 @@ export function steppe() {
     drawSky();
     drawTrail();
     drawDog(0, still);
+    return place.scale < TINY ? null : place.dogX + 52 * place.scale;
   }
 
   /** Один кадр. step: сколько миллисекунд прошло с прошлого. */
@@ -91,8 +93,8 @@ export function steppe() {
   }
 
   function drawDog(now, still = false) {
-    const { pose = 'stand', look = 1, sleep, hideSmall } = picture, { scale } = place;
-    if (hideSmall && place.small) { dog.innerHTML = ''; return; }
+    const { pose = 'stand', look = 1, sleep, hideSmall, inBubble } = picture, { scale } = place;
+    if ((hideSmall && place.small) || (inBubble && scale < TINY)) { dog.innerHTML = ''; return; }
     const y = place.low + place.r * (pose === 'stand' ? -0.7 : 0.4);
     const side = look === 'around' ? (Math.floor(now / 2600) % 2 ? -1 : 1) : look;
     dog.setAttribute('transform', `translate(${place.dogX.toFixed(1)} ${y.toFixed(1)}) scale(${(side * scale).toFixed(3)} ${scale.toFixed(3)})`);
@@ -110,6 +112,7 @@ export function steppe() {
     const shade = `<ellipse class="shade" cy="0" rx="${(50 - speed * 10).toFixed(1)}" ry="4.500"/>`;
     const arrived = bark.id && speed < 0.1 && at >= (picture.route?.here ?? 0);
     if (arrived && !still) bark.from ??= now;
+    if (picture.talks) return `${shade}${hound(!still && Math.sin(now / 95) + Math.sin(now / 41) > 0.35 ? 'bark' : 'stand', { tail: Math.sin(now / 260) * 6 + 6 })}`; // говорит: пасть открывается не ровно, как в речи
     const open = still && arrived ? 1 : bark.from === null ? 0 : barkAt(now - bark.from);
     if (open > 0.3) return `${shade}${hound('bark', { tail: 8 })}<path class="bark" style="opacity:${open.toFixed(2)}" d="M72-122L81-128M76-109H88M73-97L82-91"/>`;
     return `${shade}${speed > 0.15 ? gallop(phase) : hound('stand', { tail: Math.sin(now / 700) * 3 + 4 })}`;

@@ -3,6 +3,8 @@ import { clock } from '../core/words.js';
 import { standAbove } from '../dog/above.js';
 import { Alarms } from '../dog/alarms.js';
 import { Duty } from '../dog/duty.js';
+import { canHear } from '../dog/ears.js';
+import { notify } from '../dog/notify.js';
 import { ShowClock, pickShow } from '../dog/show.js';
 import { eyesText } from '../dog/talk.js';
 import { bark } from '../dog/voice.js';
@@ -17,6 +19,7 @@ import { isMarked, setMark } from './marks.js';
 import { app, find } from './state.js';
 
 const PAUSE = 7000; // сколько решение остаётся на экране, чтобы его можно было вернуть
+const FEED = 40;    // сколько последних переводов помнит лента
 
 export const post = { ...savedSettings(), watching: false, looking: null, above: false, showing: false, trouble: '' };
 
@@ -24,13 +27,21 @@ let changed = () => {};
 /** Зовём, когда у пса что-то поменялось: экран «Дежурство» и меню обновят подписи. */
 export const onPost = callback => { changed = callback; };
 
-const real = { alarms: new Alarms(), duty: null, chosen: false }; // chosen: человек сам включал или выключал слежку за файлом
+const real = { alarms: new Alarms(), duty: null, feed: [], fresh: null, chosen: false }; // chosen: человек сам включал или выключал слежку за файлом
 let demo = null; // показ идёт отдельно, чтобы его тревоги не смешались с настоящими
 let above = null, stopWatching = () => {}, eyes = null;
 
 const nowAt = () => demo ?? real;
 const here = () => above ?? window; // чьими часами пользоваться: у свёрнутого сайта они засыпают, у окошка нет
 export const waitingAlarms = () => real.alarms.list.length;
+/** Последняя тревога, если человек её ещё не решил. */
+export const freshAlarm = () => (real.alarms.list.includes(real.fresh) ? real.fresh : null);
+/** Переводы, которые пришли при псе, свежие сверху: { row, score, bark } */
+export const feed = () => nowAt().feed;
+
+let helper = { ask: () => {}, hear: () => {}, press: () => {}, alarm: () => {} };
+/** Разговор и голос живут в chat-bubble.js. Он сам приходит сюда, иначе файлы импортировали бы друг друга по кругу. */
+export const onHelper = given => { helper = given; };
 
 /** Всё, что окошко знает о мире. Берём каждый раз заново, поэтому оно не показывает устаревшее. */
 export const data = {
@@ -39,6 +50,7 @@ export const data = {
   get watching() { return post.watching; },
   get looking() { return post.looking; },
   get hide() { return post.hide; },
+  get canHear() { return canHear(); },
   get eyes() { return eyesText({ file: app.file, watching: post.watching, looking: post.looking }); },
   isMarked(view) {
     const { type, id } = target(view);
@@ -46,7 +58,10 @@ export const data = {
   },
 };
 
-export const dog = dogWindow({ data, home, on: { ask: answer, press, blind: () => look(false), pause, finish: stopShow, file: dropFile } });
+export const dog = dogWindow({
+  data, home,
+  on: { sniff: answer, ask: text => helper.ask(text), hear: () => helper.hear(), press: pressDog, blind: () => look(false), pause, finish: stopShow, file: dropFile },
+});
 
 /** Что показывать, когда человек ничего не спросил. */
 function home() {
@@ -61,9 +76,19 @@ function home() {
 function raise(place, news) {
   if (!news.length) return;
   place.alarms.add(news);
+  place.fresh = news.find(alarm => place.alarms.list.includes(alarm)); // по одному следу могло прийти сразу несколько тревог, осталась одна
   if (place === nowAt()) dog.home();
   if (post.sound) bark();
+  helper.alarm(place.fresh);
+  if (post.notify && place === real && document.hidden && !above) notify('Опасный перевод', `Риск ${place.fresh.item.score} из 100. Нажмите, и пёс покажет путь денег.`, () => go('dog'));
   tell();
+}
+
+/** Запоминаем для ленты, что пёс увидел и что об этом решил. */
+function remember(place, rows, news) {
+  const barked = new Set(news.map(({ row }) => row.id));
+  const seen = rows.map(row => ({ row, score: place.duty.scoreOf(row.id), bark: barked.has(row.id) }));
+  place.feed = [...seen.reverse(), ...place.feed].slice(0, FEED);
 }
 
 function tell() {
@@ -71,7 +96,7 @@ function tell() {
   changed();
 }
 
-function press(id, view) {
+export function pressDog(id, view) {
   if (id === 'path') showPath(view);
   if (id === 'trust' || (id === 'mark' && view.kind === 'alarm')) decide(id, view);
   else if (id === 'mark') {
@@ -82,6 +107,7 @@ function press(id, view) {
   if (id === 'undo') takeBack(view);
   if (id === 'next') { nowAt().alarms.next(); dog.home(); }
   if (id === 'settings') { window.focus(); go('dog'); }
+  helper.press(id, view);
 }
 
 function showPath(view) {
@@ -162,7 +188,9 @@ function guard() {
     clock: here(),
     onTrouble: text => { if (post.trouble !== text) { post.trouble = text; changed(); } },
     onRows: rows => {
-      const now = new Set(rows.map(printOf)), stays = row => now.has(printOf(row)), old = app.result.rows, news = real.duty.reread(rows);
+      const now = new Set(rows.map(printOf)), stays = row => now.has(printOf(row)), old = app.result.rows;
+      const before = new Set(old.map(printOf)), came = rows.filter(row => !before.has(printOf(row))), news = real.duty.reread(rows);
+      if (came.length) remember(real, came, news);
       post.trouble = '';
       real.alarms.keep(stays);
       if (rows.length !== old.length || !old.every(stays)) updateRows(rows);
@@ -223,14 +251,16 @@ export async function look(on) {
 export function startShow() {
   const show = pickShow(app.result);
   if (!show) return;
-  demo = { alarms: new Alarms(), duty: new Duty(show.past, post.limit), last: null };
+  demo = { alarms: new Alarms(), duty: new Duty(show.past, post.limit), feed: [], last: null };
   const place = demo;
   demo.clock = new ShowClock(show, {
     onTime: (time, part) => dog.strip.set({ time: clock(time), part }),
     onRow: row => {
       place.last = row;
       const news = place.duty.add([row]);
+      remember(place, [row], news);
       raise(place, news);
+      changed();
       if (!news.length && dog.view.kind === 'quiet') dog.home();
     },
     onEnd: () => dog.strip.set({ button: 'ещё раз' }),
@@ -271,9 +301,15 @@ export function setSound(on) {
 }
 
 export function setHide(on) {
-  post.hide = on;
+  allow({ hide: on });
   dog.refresh();
+}
+
+/** Простые разрешения и привычки: микрофон, голос, уведомления. Меняем и сразу запоминаем. */
+export function allow(changes) {
+  Object.assign(post, changes);
   saveSettings(post);
+  changed();
 }
 
 /** «Пёс, забудь всё»: закрываем файл, глаза и окошко, стираем настройки. */
@@ -294,7 +330,7 @@ async function dropFile(event) {
 onOpen(() => {
   look(false);
   stopGuard();
-  Object.assign(real, { alarms: new Alarms(), duty: null, chosen: false });
+  Object.assign(real, { alarms: new Alarms(), duty: null, feed: [], fresh: null, chosen: false });
   post.trouble = '';
   stopShow();
   tell();

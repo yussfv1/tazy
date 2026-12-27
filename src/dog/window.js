@@ -3,6 +3,7 @@
 import { levelOf } from '../core/score.js';
 import { SPEED } from './show.js';
 import { el, fill } from '../ui/dom.js';
+import { icon } from '../ui/icons.js';
 import { steppe } from './steppe.js';
 import { isNumber, splitSecrets } from './talk.js';
 import { VIEWS } from './views.js';
@@ -12,22 +13,23 @@ const FRAME_CALM = 90;  // когда ничего не происходит, х
 const CALM = new Set(['doze', 'note', 'quiet']);
 
 /**
- * data: что пёс знает сейчас: { file, result, watching, looking, eyes, hide, isMarked(состояние) };
+ * data: что пёс знает сейчас: { file, result, watching, looking, eyes, hide, canHear, isMarked(состояние) };
  * home(): что показывать, когда человек ничего не спросил; still: без движения, для картинки в настройках;
- * on: { ask(текст) → состояние, press(кнопка, состояние), blind(), pause(), finish(), file(перетащенный файл) }.
+ * on: { sniff(вставленный текст) → состояние, ask(вопрос), hear(), press(кнопка, состояние), blind(), pause(), finish(), file(перетащенный файл) }.
  */
 export function dogWindow({ data, home, on = {}, still = false }) {
   const scene = steppe(), strip = showStrip(on);
   const say = el('div.say', { role: 'status' }), stage = el('div.stage'), act = el('div.do');
-  const input = el('input', { type: 'text', placeholder: 'Вставьте номер счёта', 'aria-label': 'Номер счёта', autocomplete: 'off', spellcheck: 'false' });
-  const eyes = el('button.link', { type: 'button', onclick: () => (data.looking ? on.blind() : show(view.kind === 'eyes' ? home() : { kind: 'eyes' })) });
-  const send = el('button', { type: 'submit', hidden: true }, 'Спросить');
-  const ask = el('form.ask', { onsubmit: event => { event.preventDefault(); sniff(input.value); } }, input, send, eyes);
+  const input = el('input', { type: 'text', placeholder: 'Спросите или вставьте номер', 'aria-label': 'Вопрос или номер счёта', autocomplete: 'off', spellcheck: 'false' });
+  const eyes = el('button.icon', { type: 'button', onclick: () => (data.looking ? on.blind() : show(view.kind === 'eyes' ? home() : { kind: 'eyes' })) });
+  const send = el('button.icon.main', { type: 'submit', 'aria-label': 'Спросить', title: 'Спросить' }, icon('send'));
+  const mic = el('button.icon', { type: 'button', onclick: () => on.hear() });
+  const ask = el('form.ask', { onsubmit: event => { event.preventDefault(); question(); } }, input, send, mic, eyes);
   const root = el('div.dogbox', { tabindex: -1, onkeydown: event => { if (event.key === 'Escape') show(home()); } },
     scene.svg, el('div.inside', null, strip.node, say, stage, act, ask));
   let view = home(), now = null, motionless = still, tidy = () => {}, onFrame = null;
 
-  input.addEventListener('input', () => { send.hidden = !input.value.trim(); });
+  input.addEventListener('input', tools);
   // Номер можно вставить через Ctrl+V или перетащить в любое место окошка, даже не попадая в поле
   root.addEventListener('paste', event => { event.preventDefault(); sniff(event.clipboardData.getData('text')); });
   root.addEventListener('dragover', event => event.preventDefault());
@@ -40,10 +42,24 @@ export function dogWindow({ data, home, on = {}, still = false }) {
 
   /** Дали понюхать текст. Где в нём номера, решает хозяин окошка. */
   function sniff(text) {
-    if (!text.trim() || !data.result) return;
+    if (text.trim() && data.result) show(on.sniff(text));
+  }
+
+  /** Человек напечатал вопрос. Ответ пёс покажет сам, когда его придумает. */
+  function question() {
+    const text = input.value;
     input.value = '';
-    send.hidden = true;
-    show(on.ask(text));
+    tools();
+    on.ask(text);
+  }
+
+  /** Пока человек печатает, вместо микрофона стоит «Спросить». */
+  function tools() {
+    const typed = Boolean(input.value.trim()), hears = view.kind === 'listening';
+    send.hidden = !typed;
+    mic.hidden = typed || !data.canHear;
+    face(mic, hears ? 'stop' : 'mic', hears ? 'Я договорил' : 'Спросить голосом', hears);
+    face(eyes, 'eye', data.looking ? 'Не смотреть' : 'Что я вижу', Boolean(data.looking));
   }
 
   function show(next) {
@@ -56,11 +72,12 @@ export function dogWindow({ data, home, on = {}, still = false }) {
     root.dataset.view = view.kind;
     root.dataset.mood = now.picture.mood;
     root.toggleAttribute('data-hide', Boolean(data.hide));
+    root.toggleAttribute('data-bubble', Boolean(now.bubble));
     fill(say, now.close && el('button.close', { type: 'button', 'aria-label': 'Закрыть', onclick: () => show(home()) }, '×'), ...speech(now));
     fill(stage, now.seen?.length > 0 && el('div.seen', null, seenList(now.seen), el('p', null, now.note)));
     fill(act, (now.actions ?? []).map(actionButton));
     act.hidden = !now.actions;
-    eyes.textContent = data.looking ? 'Не смотреть' : 'Что я вижу';
+    tools();
     layout();
   }
 
@@ -95,7 +112,9 @@ export function dogWindow({ data, home, on = {}, still = false }) {
   function layout() {
     const W = root.clientWidth, H = root.clientHeight;
     if (!W || !H || !now) return;
-    scene.paint({ W, H, top: say.offsetTop + say.offsetHeight, bottom: act.offsetHeight ? act.offsetTop : ask.offsetTop }, now.picture, motionless);
+    const mouth = scene.paint({ W, H, top: say.offsetTop + say.offsetHeight, bottom: act.offsetHeight ? act.offsetTop : ask.offsetTop }, now.picture, motionless);
+    say.style.setProperty('--mouth', `${(mouth ?? 0).toFixed(0)}px`); // хвостик облачка показывает на пса
+    say.classList.toggle('alone', mouth === null);
     if (motionless) scene.tick(0, 0);
   }
 
@@ -133,6 +152,14 @@ export function dogWindow({ data, home, on = {}, still = false }) {
     /** Кого звать каждый кадр: так идут часы показа. null: никого. */
     set onFrame(callback) { onFrame = callback; },
   };
+}
+
+/** Кнопка со значком. Название видно, когда навели мышь, и его слышит тот, кто пользуется голосом. */
+function face(button, name, title, pressed) {
+  button.title = title;
+  button.setAttribute('aria-label', title);
+  button.setAttribute('aria-pressed', String(pressed));
+  fill(button, icon(name));
 }
 
 /** Полоска показа: всё время видно, что это запись, а не настоящее время. */

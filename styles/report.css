@@ -1,5 +1,5 @@
 /* Отчёт. На экране это лист бумаги с двумя кнопками, при печати остаётся только лист. */
-.reporting > :is(#rail, #main) { display: none; }
+.reporting > :is(#rail, #main, #chat) { display: none; }
 .report { grid-area: 1 / 1 / -1 / -1; overflow: auto; padding: 0 16px 56px; background: var(--hover); outline: none; }
 .report-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; max-width: 210mm; margin: 0 auto; padding: 14px 0; background: var(--hover); }
 .report-bar p { color: var(--mute); font-size: 14px; }

@@ -3,6 +3,9 @@ import { number, transfers } from '../core/words.js';
 import { head } from '../dog/drawing.js';
 import { forgetFile, go, mayReplace, openCoinsExample } from './app.js';
 import { app } from './state.js';
+import { canHear } from '../dog/ears.js';
+import { chat, talkNow, toggleChat } from './chat.js';
+import { voice } from './chat-voice.js';
 import { chooseCoins } from './coins-box.js';
 import { drawing, el, fill } from './dom.js';
 import { chooseFile } from './file-button.js';
@@ -18,9 +21,12 @@ export function drawRail(rail, { onTour, install }) {
   const parts = PARTS.filter(part => app.result || !part.count); // пока файла нет, показывать в этих разделах нечего
   fill(rail,
     el('a.brand', { href: '#cases', onclick: event => { event.preventDefault(); go('cases'); } }, logo(), 'Тазы'),
+    askDog(),
     el('nav', { 'aria-label': 'Разделы' },
       !app.result && el('button.quiet', { type: 'button', onclick: () => chooseFile() }, icon('file'), el('span', null, 'Открыть файл')),
-      parts.map(link), menu([icon('more'), el('span', null, 'Ещё')], [
+      parts.slice(0, 2).map(link),
+      el('button.ask-phone', { type: 'button', 'data-tour': 'ask-phone', onclick: toggleChat }, icon('chat'), el('span', null, 'Спросить')),
+      parts.slice(2).map(link), menu([icon('more'), el('span', null, 'Ещё')], [
       ...PARTS.filter(part => part.rare).map(part => ({ title: part.title, icon: part.icon ?? part.id, onclick: () => go(part.id) })),
       { title: 'Обучение', icon: 'play', onclick: onTour }, ...fileItems(),
     ], { style: 'button.quiet', up: true })),
@@ -29,6 +35,11 @@ export function drawRail(rail, { onTour, install }) {
       el('button.quiet', { type: 'button', onclick: onTour }, icon('play'), el('span', null, 'Обучение')),
       fileMenu()));
 }
+
+/** Главное место, куда нажать, если непонятно: спросить пса. Рядом микрофон, чтобы говорить сразу. */
+const askDog = () => el('div.ask-dog', null,
+  el('button', { type: 'button', 'data-tour': 'ask', title: 'Спросить Тазы', 'aria-pressed': String(chat.open), onclick: toggleChat }, icon('chat'), el('span', null, 'Спросить')),
+  canHear() && el('button.icon', { type: 'button', 'aria-label': voice.listening ? 'Я договорил' : 'Спросить голосом', title: 'Спросить голосом', 'aria-pressed': String(voice.listening), onclick: talkNow }, icon(voice.listening ? 'stop' : 'mic')));
 
 export const logo = () => drawing(head(), '-4 -2 104 104', 'svg.logo');
 

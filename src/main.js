@@ -4,21 +4,28 @@ import { ask } from './ui/ask.js';
 import { app } from './ui/state.js';
 import { onPost } from './ui/post.js';
 import { listPane, markedWords } from './ui/list-pane.js';
+import { dangerScreen } from './ui/danger-screen.js';
 import { detail } from './ui/detail.js';
 import { rowsScreen } from './ui/rows-screen.js';
 import { checkScreen } from './ui/check-screen.js';
 import { dogScreen, refreshDogScreen } from './ui/dog-screen.js';
+import { refreshAlarm } from './ui/alarm-note.js';
 import { rulesScreen } from './ui/rules-screen.js';
 import { errorBox, reading, welcome } from './ui/welcome.js';
 import { install, prepareInstall } from './ui/install.js';
 import { drawRail } from './ui/shell.js';
-import { titleOf } from './ui/titles.js';
+import { needsFile, titleOf } from './ui/titles.js';
+import { onChat, refreshChat } from './ui/chat.js';
+import { setDoors } from './ui/chat-do.js';
+import { onVoice, voice } from './ui/chat-voice.js';
+import { startBubble } from './ui/chat-bubble.js';
+import { prepareEars } from './dog/ears.js';
 import { icon } from './ui/icons.js';
 import { el, fill, keepFocus, narrow, shown } from './ui/dom.js';
 import { openReport } from './report/open.js';
 import { firstTime, startTour } from './tour/tour.js';
 
-const SCREENS = { cases: work, accounts: work, rows: rowsScreen, dog: dogScreen, check: checkScreen, rules: rulesScreen };
+const SCREENS = { cases: work, danger: dangerScreen, accounts: work, rows: rowsScreen, dog: dogScreen, check: checkScreen, rules: rulesScreen };
 const rail = document.getElementById('rail'), main = document.getElementById('main'), doors = () => ({ onTour: startTour, install: install() });
 
 /** Дела и счета: слева список, справа то, что в нём выбрано. */
@@ -30,7 +37,7 @@ function work() {
 
 const screen = () => {
   if (app.busy) return reading();
-  if (!app.result && ['cases', 'accounts', 'rows'].includes(app.tab)) return welcome(doors());
+  if (!app.result && needsFile(app.tab)) return welcome(doors());
   return [app.error && el('div.notice', null, errorBox(), el('button.icon.quiet', { type: 'button', 'aria-label': 'Закрыть', onclick: closeError }, icon('close'))), SCREENS[app.tab]()];
 };
 
@@ -45,8 +52,8 @@ onChange(part => {
   const { tab, inside } = app, focus = JSON.stringify(app.focus), sameTab = before.tab === tab, same = sameTab && before.focus === focus, opened = inside && !before.inside;
   const scroll = same && main.querySelector('.detail, .page')?.scrollTop;
   document.title = app.result ? `${titleOf(tab)}, Тазы` : 'Тазы';
-  document.body.classList.toggle('bare', !app.result && ['cases', 'accounts', 'rows'].includes(tab));
-  keepFocus(rail, () => drawRail(rail, doors()));
+  document.body.classList.toggle('bare', !app.result && needsFile(tab));
+  refreshRail();
   const show = () => { fill(main, screen()); shown(); };
   if (sameTab) keepFocus(main, show); else show();
   const page = main.querySelector('.detail, .page');
@@ -55,10 +62,17 @@ onChange(part => {
   before = { tab, focus, inside };
 });
 
+const refreshRail = () => keepFocus(rail, () => drawRail(rail, doors()));
 onPost(() => {
-  keepFocus(rail, () => drawRail(rail, doors()));
+  refreshRail();
+  refreshChat();
+  refreshAlarm();
   if (app.tab === 'dog') refreshDogScreen();
 });
+onChat(refreshRail);
+let hears = false; // микрофон рядом со «Спросить» показывает, что пёс слушает
+onVoice(() => { if (hears !== voice.listening) { hears = voice.listening; refreshRail(); } });
+startBubble();
 
 window.addEventListener('popstate', event => openFromAddress(event.state));
 
@@ -87,6 +101,8 @@ document.addEventListener('drop', async event => {
   if (handle?.kind === 'file') openHandle(handle); else openFile(file);
 });
 
+setDoors({ tour: startTour, install });
+prepareEars();
 prepareInstall(redraw);
 openFromAddress(history.state);
 if (firstTime()) startTour();

@@ -5,6 +5,7 @@ import { el } from './dom.js';
 import { chooseFile } from './file-button.js';
 import { hound } from './hound.js';
 import { icon } from './icons.js';
+import { openChat } from './chat.js';
 
 export function welcome({ onTour, install }) {
   const link = (title, name, onclick) => el('button.quiet', { type: 'button', onclick }, icon(name), title);
@@ -19,7 +20,7 @@ export function welcome({ onTour, install }) {
         el('button', { type: 'button', onclick: () => openExample() }, 'Попробовать на примере')),
       el('p.hint', null, icon('lock'), 'Файл остаётся на вашем компьютере')),
     el('nav.welcome-links', { 'aria-label': 'Ещё' },
-      link('Обучение', 'play', onTour), link('Точность', 'check', () => go('check')), link('Как считает', 'help', () => go('rules')),
+      link('Спросить Тазы', 'chat', openChat), link('Обучение', 'play', onTour), link('Точность', 'check', () => go('check')), link('Как считает', 'help', () => go('rules')),
       install && link('Установить', 'save', install)));
 }
 

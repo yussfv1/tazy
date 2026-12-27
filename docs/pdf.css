@@ -46,4 +46,4 @@ figcaption { margin-top: 1mm; color: var(--mute); font-size: 8.6pt; line-height:
 /* Небольшие картинки стоят справа, а текст обтекает их */
 figure:is(.obuchenie, .okoshko, .kolco, .koshelek) { float: right; width: 72mm; margin: 1mm 0 2mm 6mm; }
 figure.kolco { width: 50mm; }
-figure.koshelek { width: 106mm; }
+figure.koshelek { width: 100mm; }

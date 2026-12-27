@@ -5,6 +5,7 @@ import { curveLength, pointAt } from '../graph/curve.js';
 import { standing } from './drawing.js';
 
 const SCALE = 0.52;
+const LIFT = 20;              // бежит чуть выше стрелки, чтобы под лапами было видно след
 const SPEED = 0.24;           // пикселей за миллисекунду
 const REST = 420;             // остановка у счёта, чтобы успеть прочитать
 const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -18,6 +19,7 @@ const wait = ms => new Promise(done => setTimeout(done, ms));
 export function runAlong({ svg, scene, parts, route, ending, say, follow, done }) {
   let stopped = false;
   const curves = new Map(scene.links.map(link => [link.key, link.curve]));
+  const tops = new Map(scene.nodes.map(({ id, x, y, r }) => [id, { x, y: y - r + LIFT }])); // отдыхает пёс на самом кружке: так он не закрывает суммы на стрелках
   const steps = route.map(row => ({ row, key: `${row.from} ${row.to}` })).filter(step => curves.has(step.key));
   const hurry = Math.max(1, steps.length / 7); // длинное дело проходим быстрее
   const dog = el('g.runner', { 'aria-hidden': 'true' });
@@ -26,7 +28,7 @@ export function runAlong({ svg, scene, parts, route, ending, say, follow, done }
   let phase = 0, facing = 1;
 
   const stand = (point, tail = 0) => {
-    dog.setAttribute('transform', `translate(${point.x.toFixed(1)} ${(point.y - 20).toFixed(1)}) scale(${facing * SCALE} ${SCALE})`);
+    dog.setAttribute('transform', `translate(${point.x.toFixed(1)} ${(point.y - LIFT).toFixed(1)}) scale(${facing * SCALE} ${SCALE})`);
     dog.innerHTML = standing(phase, tail ? 0 : 1, tail);
     follow(point);
   };
@@ -45,16 +47,15 @@ export function runAlong({ svg, scene, parts, route, ending, say, follow, done }
     requestAnimationFrame(tick);
   });
   const light = id => parts.nodes.get(id)?.classList.add('lit');
+  /** Коротко перебежать по прямой: со счёта на след и обратно. */
+  const step = (from, to) => (still.matches ? null : move(from, to, t => ({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }), Math.min(260, 60 + Math.hypot(to.x - from.x, to.y - from.y) * 2) / hurry));
 
   const run = async () => {
     let place = null;
     for (const { row, key } of steps) {
       if (stopped) break;
       const curve = curves.get(key), start = curve[0], end = curve[3];
-      if (place && Math.hypot(place.x - start.x, place.y - start.y) > 80 && !still.matches) {
-        const from = place;
-        await move(from, start, t => ({ x: from.x + (start.x - from.x) * t, y: from.y + (start.y - from.y) * t }), 260 / hurry);
-      }
+      if (place) await step(place, start);
       light(row.from);
       say(row.wallet
         ? `${clock(row.time)}. Почти столько же, ${money(row.amount)}, ${after(row.delay)} пришло на кошелёк ${row.to}.`
@@ -64,15 +65,16 @@ export function runAlong({ svg, scene, parts, route, ending, say, follow, done }
       if (stopped) break;
       parts.links.get(key).classList.add('lit');
       light(row.to);
-      place = end;
-      stand(end, 6);
+      place = tops.get(row.to);
+      await step(end, place);
+      if (!stopped) stand(place, 6);
       await wait(REST / hurry);
     }
     if (!stopped) finishRun();
   };
 
   const finishRun = () => {
-    const last = steps.at(-1).row, spot = curves.get(steps.at(-1).key)[3], began = performance.now();
+    const last = steps.at(-1).row, spot = tops.get(last.to), began = performance.now();
     say(last.wallet
       ? `След привёл на кошелёк ${last.to}. Без второго файла он обрывался бы на счёте ${last.from}.`
       : `${last.channel === 'atm' ? 'След оборвался.' : `След привёл на счёт ${last.to}.`} ${ending}`);

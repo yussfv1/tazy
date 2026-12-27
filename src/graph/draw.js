@@ -10,6 +10,7 @@ import { HILLS } from './layout.js';
 
 const PRINT_STEP = 17;
 const MAX_ID = 12, TAIL = 6; // длинный номер на графе сокращаем до «…345678»
+const HALO = 5, ID = 17, ROLE = 32; // от края кружка: рамка выбранного, строка с номером, строка с ролью
 
 const shortId = id => (id.length > MAX_ID ? `…${id.slice(-TAIL)}` : id);
 
@@ -40,19 +41,19 @@ export function drawGraph(scene, { selected, focus, onPick, paper = false }) {
     return drawn;
   });
 
-  const { top, height } = paper ? crop(scene) : { top: 0, height: scene.height };
+  const frame = crop(scene), { top, height } = paper ? frame : { top: 0, height: scene.height };
   const svg = el('svg.graph', { viewBox: `0 ${top} ${scene.width} ${height}`, width: scene.width, height, role: paper ? 'img' : 'group', 'aria-label': 'Граф переводов' },
     el('defs', null, ['calm', 'hot', 'usual', 'alarm', 'guess'].map(kind => arrow(kind, number))),
     !paper && hills(scene.width),
     el('g', null, links), el('g', null, nodes));
-  return { svg, parts };
+  return { svg, parts, frame };
 }
 
 /** Самое верхнее и самое нижнее, что есть на рисунке. */
 function crop({ nodes, links }) {
   const curves = links.flatMap(link => pointsOn(link.curve).map(point => point.y)), labels = links.map(link => link.label).filter(Boolean);
   const top = Math.min(...nodes.map(node => node.y - node.r - (node.date ? 24 : 0)), ...curves, ...labels.map(label => label.top));
-  const bottom = Math.max(...nodes.map(node => node.y + node.r + (node.place === 'main' ? 36 : 20)), ...curves, ...labels.map(label => label.bottom));
+  const bottom = Math.max(...nodes.map(node => node.y + node.r + (node.place === 'main' ? 38 : 22)), ...curves, ...labels.map(label => label.bottom));
   return { top: Math.floor(top - 8), height: Math.ceil(bottom - top + 16) };
 }
 
@@ -60,14 +61,16 @@ const arrow = (kind, number) => el(`marker.arrow-${kind}`, { id: `arrow-${kind}-
   el('path', { d: 'M0 0.6L9.4 5L0 9.4L2.4 5Z' }));
 
 /** Снежные холмы сверху: граф стоит на том же поле, что и первый экран. */
+/** Холмы заходят за края рисунка: если граф уменьшили, по бокам не останется пустых мест. */
 function hills(width) {
+  const from = -Math.ceil(width / 80) * 20, to = width - from;
   const ridge = (base, height, length, shift) => {
-    let d = `M0 ${HILLS + 14}`;
-    for (let x = 0; x <= width + 20; x += 20) d += `L${x} ${(base - height * (0.5 + 0.5 * Math.sin(x / length + shift)) - height * 0.3 * Math.sin(x / length * 2.3)).toFixed(1)}`;
+    let d = `M${from} ${HILLS + 14}`;
+    for (let x = from; x <= to; x += 20) d += `L${x} ${(base - height * (0.5 + 0.5 * Math.sin(x / length + shift)) - height * 0.3 * Math.sin(x / length * 2.3)).toFixed(1)}`;
     return `${d}V${HILLS + 14}Z`;
   };
   return el('g.hills', null,
-    el('rect.sky', { width, height: HILLS + 12 }),
+    el('rect.sky', { x: from, width: to - from, height: HILLS + 12 }),
     el('path.far', { d: ridge(HILLS - 18, 34, 118, 0.6) }),
     el('path.near', { d: ridge(HILLS - 6, 20, 165, 2.4) }),
     el('path.snow', { d: ridge(HILLS + 4, 9, 230, 4) }));
@@ -129,21 +132,21 @@ function drawNode(node, { selected, focus, onPick }) {
   },
     el('title', null, `${node.id}: ${account.risk.reasons[0].text}`),
     node.date && el('text.date', { y: -node.r - 11 }, node.date),
-    (chosen || centre) && el('circle.halo', { r: node.r + 6 }),
+    (chosen || centre) && el('circle.halo', { r: node.r + HALO }),
     el('circle.body', { r: node.r }),
     el('text.score', { y: node.r > 20 ? 6 : 4.5 }, String(score)),
-    el('text.id', { y: node.r + 15 }, shortId(node.id)),
-    main && !node.dense && el('text.role', { y: node.r + 30 }, node.role));
+    el('text.id', { y: node.r + ID }, shortId(node.id)),
+    main && !node.dense && el('text.role', { y: node.r + ROLE }, node.role));
 }
 
 /** Кошелёк не круглый и без оценки: он из другого файла, и риска у него нет. */
 function drawWallet({ id, x, y, r }, chosen, onPick) {
   return el('g', { class: `node wallet main${chosen ? ' chosen' : ''}`, transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})`, ...pressable(`Кошелёк ${id}`, onPick && (() => onPick({ type: 'wallet', id }))) },
     el('title', null, `Кошелёк ${id}: сошлись сумма и время`),
-    chosen && el('rect.halo', { x: -r - 6, y: -r - 6, width: r * 2 + 12, height: r * 2 + 12, rx: 13 }),
+    chosen && el('rect.halo', { x: -r - HALO, y: -r - HALO, width: (r + HALO) * 2, height: (r + HALO) * 2, rx: 13 }),
     el('rect.body', { x: -r, y: -r, width: r * 2, height: r * 2, rx: 9 }),
     el('path.purse-icon', { d: PURSE, transform: 'scale(1.45)' }),
-    el('text.id', { y: r + 15 }, shortId(id)), el('text.role', { y: r + 30 }, 'кошелёк'));
+    el('text.id', { y: r + ID }, shortId(id)), el('text.role', { y: r + ROLE }, 'кошелёк'));
 }
 
 /** Кружок «ещё столько-то». Если среди спрятанных есть опасные счета, он красный. */

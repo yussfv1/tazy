@@ -12,6 +12,8 @@ import { choice, download, el, fileName, fill } from './dom.js';
 
 const view = { neighbours: false, steps: 1, place: '', left: 0, top: 0, pressed: null }; // place, left и top: что показано и докуда прокрутили
 const wide = matchMedia('(min-width: 1181px)'); // карточка стоит рядом с графом, см. graph.css
+const SMALLEST = 0.75; // настолько уменьшаем граф, чтобы увидеть его целиком. Мельче подписи уже не прочитать, такой граф прокручиваем
+const BARS = 17;       // рамка доски и полоса прокрутки
 let stopRun = null, watcher = null;
 
 export function graphScreen() {
@@ -26,14 +28,15 @@ export function graphScreen() {
   const board = el('div.board', { tabindex: 0, role: 'region', 'aria-label': 'Граф, можно прокручивать' });
   const runButton = el('button.main', { type: 'button' });
   const place = `${focus.type} ${focus.id} ${view.neighbours} ${view.steps}`;
-  let scene, drawn;
+  let scene, drawn, zoom = 1;
 
   const draw = () => {
     stopRun?.();
     scene = layout(picture, Math.max(320, board.clientWidth || 860));
     drawn = drawGraph(scene, { selected: app.selected, focus, onPick: pick });
     fill(board, drawn.svg);
-    const { left, top } = view.place === place ? view : startScroll(picture, scene, focus, board);
+    zoom = shrink(drawn.svg, scene, board);
+    const { left, top } = view.place === place ? view : startScroll(picture, scene, focus, board, zoom);
     Object.assign(board, { scrollLeft: left, scrollTop: top });
     view.place = place;
     board.querySelector(`[aria-label="${CSS.escape(view.pressed ?? '')}"]`)?.focus({ preventScroll: true });
@@ -44,7 +47,7 @@ export function graphScreen() {
     if (stopRun) return stopRun();
     setRun(true);
     board.scrollIntoView({ block: 'nearest' });
-    const follow = ({ x, y }) => Object.assign(board, { scrollLeft: x - board.clientWidth / 2, scrollTop: y - board.clientHeight / 2 }); // граф едет за псом
+    const follow = ({ x, y }) => Object.assign(board, { scrollLeft: x * zoom - board.clientWidth / 2, scrollTop: y * zoom - board.clientHeight / 2 }); // граф едет за псом
     stopRun = runAlong({
       svg: drawn.svg, scene, parts: drawn.parts, route: picture.route, ending: focus.type === 'case' ? item.now.text : '', follow,
       say: text => { say.textContent = text; }, done: () => { stopRun = null; setRun(false); },
@@ -53,7 +56,7 @@ export function graphScreen() {
   setRun(false);
   const savePhoto = async () => {
     stopRun?.();
-    download(photoName(focus), await graphPhoto(drawn.svg, photoTitle(focus)));
+    download(photoName(focus), await graphPhoto(drawn, photoTitle(focus)));
   };
   board.addEventListener('scroll', () => Object.assign(view, { left: board.scrollLeft, top: board.scrollTop }), { passive: true });
 
@@ -95,14 +98,25 @@ function pick({ type, id }) {
   if (!wide.matches) document.querySelector('.graph-page .card-side')?.scrollIntoView({ behavior: 'smooth' });
 }
 
+/** Граф чуть больше доски показываем помельче, зато целиком. Возвращает, во сколько раз уменьшили. */
+function shrink(svg, { width, height }, board) {
+  if (board.scrollWidth <= board.clientWidth && board.scrollHeight <= board.clientHeight) return 1;
+  const zoom = Math.min(1, ...[(board.offsetWidth - BARS) / width, (board.offsetHeight - BARS) / height].filter(share => share >= SMALLEST));
+  if (zoom < 1) Object.assign(svg.style, { width: '100%', minWidth: `${Math.floor(width * zoom)}px`, height: `${Math.floor(height * zoom)}px` });
+  return zoom;
+}
+
 /** Если граф не влез: дело показываем с начала следа, а выбранный счёт ставим в середину. */
-function startScroll(picture, scene, focus, { clientWidth: width, clientHeight: height }) {
-  const spot = id => scene.nodes.find(node => node.id === id) ?? { x: 0, y: 0 };
+function startScroll(picture, scene, focus, { clientWidth: width, clientHeight: height }, zoom) {
+  const spot = id => {
+    const { x, y } = scene.nodes.find(node => node.id === id) ?? { x: 0, y: 0 };
+    return { x: x * zoom, y: y * zoom };
+  };
   if (focus.type === 'account') return { left: spot(focus.id).x - width / 2, top: spot(focus.id).y - height / 2 };
   if (focus.type === 'wallet') return { left: scene.width, top: spot(focus.id).y - height / 2 };
-  if (picture.shape === 'ring') return { left: (scene.width - width) / 2, top: 0 };
+  if (picture.shape === 'ring') return { left: (scene.width * zoom - width) / 2, top: 0 };
   const start = spot(picture.route[0]?.from);
-  return { left: start.x - 70, top: scene.height > height ? start.y - height / 2 : 0 };
+  return { left: start.x - 70, top: scene.height * zoom > height ? start.y - height / 2 : 0 };
 }
 
 /** Граф строим вокруг дела или счёта. Если выбрали то, чего на нём нет, переезжаем туда. */

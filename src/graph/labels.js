@@ -72,7 +72,7 @@ function nodeBoxes({ x, y, r, id, place, role = '', dense, more, date }) {
   const box = (half, top, bottom) => ({ left: x - half, right: x + half, top: y + top, bottom: y + bottom });
   if (more) return [box(r, -r, r)];
   const main = place === 'main';
-  return [box(r + 2, -r - 2, r + 2), box(id.length * 4.1, r + 2, r + 19), date && box(date.length * 3.8, -r - 24, -r - 6), main && !dense && box(role.length * 3.3, r + 19, r + 34)].filter(Boolean);
+  return [box(r + 2, -r - 2, r + 2), box(id.length * 4.1, r + 2, r + 21), date && box(date.length * 3.8, -r - 24, -r - 6), main && !dense && box(role.length * 3.3, r + 21, r + 36)].filter(Boolean);
 }
 
 const overlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));

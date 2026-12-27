@@ -3,6 +3,7 @@ import { adviceFor, adviceForRow } from '../core/explain.js';
 import { distinct, total } from '../core/ledger.js';
 import { ALIBI_LIMIT, VICTIM_LIMIT } from '../core/nose.js';
 import { age, channelName, dayAndClock, money, number, plural, transfers } from '../core/words.js';
+import { openAccountReport } from '../report/open.js';
 import { app, dive, find, go, goBack, isMarked, toggleMark } from './app.js';
 import { badge, levelName } from './score.js';
 import { explainBox } from './explain-box.js';
@@ -113,7 +114,8 @@ function buttons(type, id) {
       marked ? 'Отмечено для проверки' : 'Отметить для проверки'),
     !onGraph && show('Показать на графе'),
     onGraph && !here && type === 'account' && show('Показать его связи'),
-    onGraph && !here && type === 'group' && show('Показать всю группу'));
+    onGraph && !here && type === 'group' && show('Показать всю группу'),
+    type === 'account' && el('button', { type: 'button', onclick: () => openAccountReport(id), title: 'Лист для печати: связи, причины, вопросы владельцу и все переводы' }, 'Отчёт по счёту'));
 }
 
 /** Для перевода показываем его дело, а если дела нет, то счёт отправителя. */

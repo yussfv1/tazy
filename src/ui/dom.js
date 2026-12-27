@@ -48,9 +48,13 @@ export function choice(label, options, current, onPick) {
       option.title, option.count === undefined ? null : el('span.count', null, String(option.count)))));
 }
 
-/** Скачать текст как файл. Всё происходит в браузере, на сервер ничего не уходит. */
-export function download(name, text, type = 'text/csv') {
-  const link = el('a', { href: URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` })), download: name });
+/** Скачать текст или готовую картинку как файл. Всё происходит в браузере, на сервер ничего не уходит. */
+export function download(name, content) {
+  const file = content instanceof Blob ? content : new Blob([content], { type: 'text/csv;charset=utf-8' });
+  const link = el('a', { href: URL.createObjectURL(file), download: name });
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
+
+/** Номер счёта пришёл из чужого файла: в имени скачанного файла оставляем только буквы и цифры. */
+export const fileName = id => String(id).replace(/[^\p{L}\d-]/gu, '_');

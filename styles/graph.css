@@ -29,9 +29,9 @@
 .link.hot .line { stroke: none; }
 .link.calm.chosen .line { stroke: var(--ink); stroke-width: 2.5; }
 .prints { fill: var(--fox); }
-#arrow-calm path { fill: #8aa9b0; }
-#arrow-hot path { fill: var(--fox); }
-#arrow-alarm path { fill: var(--high); }
+.arrow-calm { fill: #8aa9b0; }
+.arrow-hot { fill: var(--fox); }
+.arrow-alarm { fill: var(--high); }
 
 .link-label { font-size: 14px; paint-order: stroke; stroke: #fbfefe; stroke-width: 5px; stroke-linejoin: round; font-variant-numeric: tabular-nums; pointer-events: none; }
 .link-label .sum { font-weight: 700; }
@@ -62,7 +62,8 @@
 .running :is(.link, .node) { transition: opacity .25s; }
 .runner { pointer-events: none; }
 
-.legend { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 12px; color: var(--mute); font-size: 15px; }
+.under-graph { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 22px; margin-top: 12px; font-size: 15px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 22px; color: var(--mute); font-size: 15px; }
 .legend li { display: flex; align-items: center; gap: 8px; }
 .legend i { display: inline-block; }
 .legend .dot { width: 14px; height: 14px; border-radius: 50%; }

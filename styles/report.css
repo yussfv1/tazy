@@ -29,6 +29,18 @@
 .report-note { font-size: 9pt; }
 .report-advice { padding: 1.8mm 3mm; border-radius: 2mm; background: var(--panel); }
 
+.report-score { display: flex; align-items: center; gap: 4mm; font-size: 12pt; }
+.report-score strong { font-weight: 600; }
+.report-ids { color: var(--mute); font-size: 9pt; }
+.sheet section > * + * { margin-top: 2mm; }
+.sheet section :is(ul, ol) { padding-left: 5mm; }
+.sheet section ul { list-style: disc; }
+.sheet section ol { list-style: decimal; }
+.sheet li + li { margin-top: .6mm; }
+
+.report-picture { overflow-x: auto; }
+.report-picture .graph { width: 100%; height: auto; max-height: 104mm; pointer-events: none; }
+
 .report-table { overflow-x: auto; }
 .sheet table { width: 100%; font-size: 9pt; font-variant-numeric: tabular-nums; }
 .sheet :is(th, td) { padding: .8mm 2.5mm .8mm 0; text-align: left; vertical-align: middle; white-space: nowrap; }
@@ -37,10 +49,10 @@
 .sheet .right { padding-right: 5mm; text-align: right; }
 .sheet .report-why td { padding-top: 0; color: var(--mute); white-space: normal; }
 .report-why .report-advice { margin-top: 1.5mm; color: var(--ink); }
-.report-ending { margin-top: 2mm; font-size: 12pt; font-weight: 600; }
+.report-ending { margin-top: 2mm; font-size: 11pt; font-weight: 600; }
 
 /* Строки, причины и короткие дела не разрезаем между страницами. Шапка таблицы повторяется сама. */
-.sheet :is(tbody, tr, li, p, dl, footer), .whole { break-inside: avoid; }
+.sheet :is(tbody, tr, li, p, dl, footer), .whole, .report-picture { break-inside: avoid; }
 .sheet :is(h2, h3, header) { break-after: avoid; }
 
 @page {
@@ -53,8 +65,9 @@
   .report { min-height: 0; padding: 0; background: none; }
   .report-bar { display: none; }
   .sheet { max-width: none; padding: 0; box-shadow: none; }
-  .report-table { overflow: visible; }
+  :is(.report-table, .report-picture) { overflow: visible; }
 }
 @media screen and (max-width: 720px) {
   .sheet { padding: 20px 16px; }
+  .report-picture .graph { width: 620px; max-height: none; }
 }

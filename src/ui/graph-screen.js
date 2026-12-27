@@ -3,10 +3,11 @@ import { findAccount } from '../core/search.js';
 import { accountGraph, caseGraph, groupGraph } from '../graph/picture.js';
 import { layout } from '../graph/layout.js';
 import { drawGraph } from '../graph/draw.js';
+import { graphPhoto } from '../graph/photo.js';
 import { runAlong } from '../dog/run.js';
 import { app, find, go, select } from './app.js';
 import { card, graphTarget } from './card.js';
-import { choice, el, fill } from './dom.js';
+import { choice, download, el, fileName, fill } from './dom.js';
 
 const view = { neighbours: false, steps: 1, place: '', left: 0, top: 0, pressed: null }; // place, left и top: что показано и докуда прокрутили
 const wide = matchMedia('(min-width: 1181px)'); // карточка стоит рядом с графом, см. graph.css
@@ -49,6 +50,10 @@ export function graphScreen() {
     });
   });
   setRun(false);
+  const savePhoto = async () => {
+    stopRun?.();
+    download(photoName(focus), await graphPhoto(drawn.svg, item ? `${item.title}, ${item.when}` : `Счёт ${focus.id}, ${app.result.accounts.get(focus.id).role}`));
+  };
   board.addEventListener('scroll', () => Object.assign(view, { left: board.scrollLeft, top: board.scrollTop }), { passive: true });
 
   // Рисуем, когда известна ширина, и перерисовываем, когда окно растянули
@@ -69,9 +74,12 @@ export function graphScreen() {
       picture.route.length > 0 && runButton),
     say,
     el('div.split.wide', null,
-      el('div.graph-side', null, board, legend(picture)),
+      el('div.graph-side', null, board, el('div.under-graph', null, legend(picture),
+        el('button.link', { type: 'button', onclick: savePhoto, title: 'Этот граф картинкой PNG, для письма или отчёта' }, 'Сохранить картинку'))),
       el('div.card-side', null, card(app.selected ?? focus))));
 }
+
+const photoName = ({ type, id }) => `tazy-${{ case: 'delo-', group: 'gruppa-', account: '' }[type]}${fileName(id)}.png`;
 
 /** Нажали на счёт или на стрелку. На узком экране карточка лежит под графом, поэтому прокручиваем к ней. */
 function pick({ type, id }) {

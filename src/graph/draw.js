@@ -1,9 +1,9 @@
-// Рисует граф: кружки счетов, стрелки переводов и лисий след там, где прошли подозрительные деньги.
+// Рисует граф: кружки счетов, стрелки переводов и след там, где прошли подозрительные деньги.
 import { clock, day, money, plural, transfers } from '../core/words.js';
 import { levelOf } from '../core/score.js';
 import { total } from '../core/ledger.js';
 import { el } from '../ui/dom.js';
-import { curveLength, pointAt } from './curve.js';
+import { curveLength, pointAt, pointsOn } from './curve.js';
 import { LINE } from './labels.js';
 import { HILLS } from './layout.js';
 
@@ -12,19 +12,24 @@ const MAX_ID = 12, TAIL = 6; // длинный номер на графе сок
 
 const shortId = id => (id.length > MAX_ID ? `…${id.slice(-TAIL)}` : id);
 
-/** Нажать можно мышью, а можно клавишами Enter и пробел. */
-const pressable = (label, press) => ({
+/** Нажать можно мышью, а можно клавишами Enter и пробел. В отчёте нажимать нечего. */
+const pressable = (label, press) => press && ({
   tabindex: 0, role: 'button', 'aria-label': label, onclick: press,
   onkeydown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); press(); } },
 });
 
-/** onPick({ type, id }) вызываем, когда человек нажал на счёт или на стрелку. */
-export function drawGraph(scene, { selected, focus, onPick }) {
-  const order = numberHops(scene.links);
+let drawings = 0;
+
+/**
+ * onPick({ type, id }) вызываем, когда человек нажал на счёт или на стрелку.
+ * paper: рисунок для отчёта. Без холмов, обрезан по краям, нажимать нельзя.
+ */
+export function drawGraph(scene, { selected, focus, onPick, paper = false }) {
+  const order = numberHops(scene.links), number = ++drawings; // в отчёте графов несколько, и у каждого свои наконечники стрелок
   const parts = { nodes: new Map(), links: new Map() };
 
   const links = [...scene.links].sort((a, b) => a.hot.length - b.hot.length).map(link => { // подозрительные поверх обычных
-    const node = drawLink(link, { step: order.get(link.key), onPick, selected });
+    const node = drawLink(link, { step: order.get(link.key), number, onPick, selected });
     parts.links.set(link.key, node);
     return node;
   });
@@ -34,14 +39,23 @@ export function drawGraph(scene, { selected, focus, onPick }) {
     return drawn;
   });
 
-  const svg = el('svg.graph', { viewBox: `0 0 ${scene.width} ${scene.height}`, width: scene.width, height: scene.height, role: 'group', 'aria-label': 'Граф переводов' },
-    el('defs', null, arrow('arrow-calm'), arrow('arrow-hot'), arrow('arrow-alarm')),
-    hills(scene.width),
+  const { top, height } = paper ? crop(scene) : { top: 0, height: scene.height };
+  const svg = el('svg.graph', { viewBox: `0 ${top} ${scene.width} ${height}`, width: scene.width, height, role: paper ? 'img' : 'group', 'aria-label': 'Граф переводов' },
+    el('defs', null, ['calm', 'hot', 'alarm'].map(kind => arrow(kind, number))),
+    !paper && hills(scene.width),
     el('g', null, links), el('g', null, nodes));
   return { svg, parts };
 }
 
-const arrow = id => el('marker', { id, viewBox: '0 0 10 10', refX: 6, refY: 5, markerWidth: 10, markerHeight: 10, markerUnits: 'userSpaceOnUse', orient: 'auto-start-reverse' },
+/** Самое верхнее и самое нижнее, что есть на рисунке. */
+function crop({ nodes, links }) {
+  const curves = links.flatMap(link => pointsOn(link.curve).map(point => point.y)), labels = links.map(link => link.label).filter(Boolean);
+  const top = Math.min(...nodes.map(node => node.y - node.r), ...curves, ...labels.map(label => label.top));
+  const bottom = Math.max(...nodes.map(node => node.y + node.r + (node.place === 'main' ? 36 : 20)), ...curves, ...labels.map(label => label.bottom));
+  return { top: Math.floor(top - 8), height: Math.ceil(bottom - top + 16) };
+}
+
+const arrow = (kind, number) => el(`marker.arrow-${kind}`, { id: `arrow-${kind}-${number}`, viewBox: '0 0 10 10', refX: 6, refY: 5, markerWidth: 10, markerHeight: 10, markerUnits: 'userSpaceOnUse', orient: 'auto-start-reverse' },
   el('path', { d: 'M0 0.6L9.4 5L0 9.4L2.4 5Z' }));
 
 /** Снежные холмы сверху: граф стоит на том же поле, что и первый экран. */
@@ -67,12 +81,12 @@ function numberHops(links) {
 const path = ([p0, c0, c1, p1]) => `M${xy(p0)}C${xy(c0)} ${xy(c1)} ${xy(p1)}`;
 const xy = ({ x, y }) => `${x.toFixed(1)} ${y.toFixed(1)}`;
 
-function drawLink(link, { step, onPick, selected }) {
+function drawLink(link, { step, number, onPick, selected }) {
   const hot = link.hot.length > 0, kind = hot ? 'hot' : link.alarm ? 'alarm' : 'calm', d = path(link.curve);
   const chosen = selected?.type === 'row' && link.rows.some(row => row.id === selected.id);
   const [main] = [...(hot ? link.hot : link.rows)].sort((a, b) => b.risk.score - a.risk.score);
-  const pick = () => onPick(link.hot.length > 1 ? { type: 'account', id: link.to } : { type: 'row', id: main.id });
-  const label = main && linkTitle(link, step), marker = `url(#arrow-${kind})`;
+  const pick = onPick && (() => onPick(link.hot.length > 1 ? { type: 'account', id: link.to } : { type: 'row', id: main.id }));
+  const label = main && linkTitle(link, step), marker = `url(#arrow-${kind}-${number})`;
   return el('g', { class: `link ${kind}${chosen ? ' chosen' : ''}`, ...(kind === 'calm' ? { onclick: main && pick } : pressable(label, pick)) },
     label && el('title', null, label),
     el('path.wide', { d }),
@@ -108,7 +122,7 @@ function drawNode(node, { selected, focus, onPick }) {
   return el('g', {
     class: `node ${level.id}${main ? ' main' : ''}${chosen ? ' chosen' : ''}${centre ? ' centre' : ''}`,
     transform: `translate(${node.x.toFixed(1)} ${node.y.toFixed(1)})`,
-    ...pressable(`Счёт ${node.id}, ${node.role}, риск ${score} из 100`, () => onPick({ type: 'account', id: node.id })),
+    ...pressable(`Счёт ${node.id}, ${node.role}, риск ${score} из 100`, onPick && (() => onPick({ type: 'account', id: node.id }))),
   },
     el('title', null, `${node.id}: ${account.risk.reasons[0].text}`),
     (chosen || centre) && el('circle.halo', { r: node.r + 6 }),
@@ -122,6 +136,6 @@ function drawNode(node, { selected, focus, onPick }) {
 function drawMore({ x, y, r, count, high, parent, place, side }, onPick) {
   const whose = place === 'outer' ? 'с ним связаны' : side < 0 ? 'они платили ему' : 'он платил им';
   const text = `У ${parent} есть ещё ${plural(count, 'счёт', 'счёта', 'счетов')}, ${whose}${high ? `. С высоким риском: ${high}` : ''}`;
-  return el('g', { class: `node more${high ? ' alarm' : ''}`, transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})`, ...pressable(text, () => onPick({ type: 'account', id: parent })) },
+  return el('g', { class: `node more${high ? ' alarm' : ''}`, transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})`, ...pressable(text, onPick && (() => onPick({ type: 'account', id: parent }))) },
     el('title', null, text), el('circle.body', { r }), el('text.score', { y: 4.5 }, `+${count}`));
 }

@@ -44,14 +44,14 @@ export function groupGraph(result, group) {
   return { ...picture.finish('columns'), route: group.rows };
 }
 
-/** Счёт и его соседи на один или два шага: откуда деньги пришли и куда ушли дальше. */
-export function accountGraph(result, id, steps = 1) {
+/** Счёт и его соседи на один или два шага: откуда деньги пришли и куда ушли дальше. near: сколько спокойных соседей показать рядом с ним. */
+export function accountGraph(result, id, steps = 1, near = CALM_FIRST) {
   const picture = new Picture(result, result.accounts.get(id).cases);
   picture.add(id, 0, 'main');
   for (const side of [-1, +1]) {
     let border = [id];
     for (let step = 1; step <= steps; step++) {
-      const calm = step === 1 ? CALM_FIRST : calmSecond(border.length);
+      const calm = step === 1 ? near : calmSecond(border.length);
       border = border.flatMap(from => picture.addPartners(from, side * step, side, calm, risky => (risky ? 'main' : 'calm'), step === 1));
     }
   }

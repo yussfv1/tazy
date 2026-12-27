@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { readTransactions } from '../src/core/csv.js';
 import { analyze } from '../src/core/analyze.js';
+import { buildAccountReport } from '../src/report/account.js';
 import { buildReport, ENDING, MAX_ROWS } from '../src/report/content.js';
 import { reasonsCsv } from '../src/report/table.js';
 import { pay, study } from './help.js';
@@ -12,7 +13,9 @@ const { rows } = readTransactions(readFileSync(new URL('../data/transactions.csv
 const result = analyze(rows);
 const now = new Date(2026, 11, 27, 9, 5);
 const report = (marked = [], from = result) => buildReport({ result: from, marked: new Set(marked), file: 'transactions.csv', now });
+const account = (id, from = result) => buildAccountReport({ result: from, id, file: 'transactions.csv', now });
 const plain = text => text.replace(/\u00A0/g, ' ');
+const words = value => JSON.stringify(value, (key, inner) => (key === 'graph' ? undefined : inner)); // без рисунка, только то, что читают
 
 test('ничего не отмечено: в отчёте десять самых опасных дел', () => {
   const { cases, scope } = report();
@@ -114,41 +117,79 @@ test('дел меньше десяти: показаны все', () => {
 });
 
 test('отчёт никого не обвиняет', () => {
-  const all = report([...result.cases.map(({ number }) => `case:${number}`), ...result.groups.map(({ number }) => `group:${number}`), ...[...result.accounts.keys()].map(id => `account:${id}`)]);
-  assert.doesNotMatch(JSON.stringify(all), /виновен|виноват|преступник|заблокир/i);
+  const marks = [...result.cases.map(({ number }) => `case:${number}`), ...result.groups.map(({ number }) => `group:${number}`), ...[...result.accounts.keys()].map(id => `account:${id}`)];
+  for (const all of [report(marks), ...[...result.accounts.keys()].map(id => account(id))]) assert.doesNotMatch(words(all), /виновен|виноват|преступник|заблокир/i);
   assert.equal(ENDING, 'Оценка показывает, куда посмотреть. Она не доказывает вину. Решение принимает человек.');
 });
 
+test('у каждого дела есть рисунок пути денег, кроме дел из одного перевода', () => {
+  const { cases } = report(result.cases.map(({ number }) => `case:${number}`));
+  for (const { graph, rows: shown } of cases) assert.equal(Boolean(graph), shown.length > 1);
+  assert.deepEqual(cases.find(item => item.number === 6).graph.nodes.map(node => node.id), ['ACC0158', 'ACC0148', 'ACC0162', 'ACC0218', 'ACC0012', 'ACC0093']);
+});
+
+test('отчёт по счёту: кто это, что нашёл пёс, что спросить и все переводы по порядку', () => {
+  const sheet = account('ACC0188');
+  assert.equal(plain(sheet.pdfName), 'Отчёт Тазы, счёт ACC0188, 27 декабря 2026');
+  assert.equal(plain(sheet.role), 'участник кольца, счёту больше 5 лет');
+  assert.equal(sheet.score, result.accounts.get('ACC0188').risk.score);
+  assert.deepEqual(sheet.facts.slice(2).map(({ value, name }) => `${value} ${name}`), ['21 перевод', '17 связанных счетов']);
+  assert.match(plain(sheet.reasons[0].text), /^24 ноября, 15:36\. Через этот счёт деньги прошли по кругу/);
+  assert.equal(sheet.reasons[0].ids, 'T000755, T000768');
+  assert.deepEqual(sheet.cases.map(item => plain(item.title)), ['Кольцо: 4 счёта', 'Ночная серия: 5 переводов', 'Ночная серия: 5 переводов']);
+  assert.equal(sheet.transfers.length, 21);
+  assert.deepEqual(sheet.transfers[0].id < sheet.transfers.at(-1).id, true);
+  assert.equal(sheet.questions.length, 3);
+  assert.ok(sheet.graph.nodes.some(node => node.id === 'ACC0188'));
+});
+
+test('отчёт по обычному счёту: ничего не выдумываем и вопросов не задаём', () => {
+  const sheet = account('ACC0008');
+  assert.deepEqual([sheet.score, sheet.questions.length, sheet.cases.length], [0, 0, 0]);
+  assert.equal(sheet.reasons[0].text, 'В подозрительных схемах этот счёт не участвует.');
+});
+
+test('у счёта очень много переводов: в отчёте сто самых рискованных, и об этом сказано', () => {
+  const many = Array.from({ length: MAX_ROWS + 30 }, (_, i) => pay(`2026-11-${String(1 + (i % 28)).padStart(2, '0')} ${String(9 + Math.floor(i / 28)).padStart(2, '0')}:10`, `P${i}`, 'SHOP', 5_000 + i));
+  const sheet = account('SHOP', study(many));
+  assert.equal(sheet.transfers.length, MAX_ROWS);
+  assert.equal(sheet.more, 'Показаны 100 самых рискованных из 130. Остальные есть в таблице.');
+});
+
 const table = reasonsCsv(rows);
+const SCORE = 7, LEVEL = 8, WHY = 9; // номера колонок
 const lines = table.slice(1).trimEnd().split('\r\n');
 
-test('таблица: метка для Excel, четыре колонки и все переводы', () => {
+test('таблица: метка для Excel, все колонки и все переводы', () => {
   assert.equal(table[0], '\uFEFF');
-  assert.equal(lines[0], 'операция;оценка;уровень;причины');
+  assert.equal(lines[0], 'операция;дата и время;откуда;куда;сумма;канал;город;оценка;уровень;причины');
   assert.equal(lines.length, 1001);
   assert.equal(new Set(lines.slice(1).map(line => line.split(';')[0])).size, 1000);
 });
 
 test('таблица: от самых рискованных, оценки те же, что на экране', () => {
-  const scores = lines.slice(1).map(line => Number(line.split(';')[1]));
+  const scores = lines.slice(1).map(line => Number(line.split(';')[SCORE]));
   assert.equal(scores.length, 1000);
   assert.deepEqual(scores, [...scores].sort((a, b) => b - a));
   const byId = new Map(rows.map(row => [row.id, row.risk]));
   for (const line of lines.slice(1)) {
-    const [id, score, level, reasons] = line.split(';');
-    assert.equal(Number(score), byId.get(id).score);
-    assert.equal(level, byId.get(id).level.name);
-    assert.ok(reasons.length > 10, line);
+    const cells = line.split(';'), risk = byId.get(cells[0]);
+    assert.equal(cells.length, 10);
+    assert.equal(Number(cells[SCORE]), risk.score);
+    assert.equal(cells[LEVEL], risk.level.name);
+    assert.ok(cells[WHY].length > 10, line);
   }
 });
 
-test('таблица: причины одной фразой, с обычными пробелами', () => {
+test('таблица: дата, которую понимает Excel, сумма числом и причины одной фразой', () => {
   const line = lines.find(item => item.startsWith('T000743;'));
-  assert.equal(line, 'T000743;85;высокий;Отсюда пошёл след: 5 переводов друг за другом за 81 минуту. Сумма в 24 раза выше обычной для счёта: 476 000 ₸ вместо 19 460 ₸. Первый в файле перевод этому получателю');
+  assert.equal(line, 'T000743;24.11.2026 11:52:47;ACC0158;ACC0148;476000;телефон;Актобе;85;высокий;Отсюда пошёл след: 5 переводов друг за другом за 81 минуту. Сумма в 24 раза выше обычной для счёта: 476 000 ₸ вместо 19 460 ₸. Первый в файле перевод этому получателю');
 });
 
 test('таблица: точка с запятой, кавычки и формула в номере операции не ломают файл', () => {
   const risk = { score: 5, level: { name: 'низкий' }, reasons: [{ text: 'Обычная сумма' }] };
-  const [, first, second] = reasonsCsv([{ id: 'T;"1"', risk }, { id: '=1+1', risk }]).trimEnd().split('\r\n').sort().reverse();
-  assert.deepEqual([first, second].sort(), ['"T;""1""";5;низкий;Обычная сумма', "'=1+1;5;низкий;Обычная сумма"].sort());
+  const row = { time: Date.UTC(2026, 10, 24, 11, 52, 47), from: 'A', to: '+7 701', amount: 1500.5, channel: 'web', city: null, risk };
+  const [, ...both] = reasonsCsv([{ ...row, id: 'T;"1"' }, { ...row, id: '=1+1' }]).trimEnd().split('\r\n');
+  const rest = ";24.11.2026 11:52:47;A;'+7 701;1500,5;сайт;;5;низкий;Обычная сумма";
+  assert.deepEqual(both.sort(), [`"T;""1"""${rest}`, `'=1+1${rest}`].sort());
 });

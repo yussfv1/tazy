@@ -5,10 +5,13 @@ import { existsSync } from 'node:fs';
 
 /** Где на разных системах лежат Chrome и Edge. */
 export function placesOf(system, env) {
-  if (system === 'darwin') return ['/Applications', `${env.HOME}/Applications`].flatMap(folder => ['Google Chrome', 'Microsoft Edge'].map(name => `${folder}/${name}.app/Contents/MacOS/${name}`));
+  if (system === 'darwin')
+    return ['/Applications', `${env.HOME}/Applications`].flatMap(folder => ['Google Chrome', 'Microsoft Edge'].map(
+      name => `${folder}/${name}.app/Contents/MacOS/${name}`));
   if (system === 'win32') {
     return [env.ProgramFiles, env['ProgramFiles(x86)'], env.LOCALAPPDATA].filter(Boolean)
-      .flatMap(folder => ['Google\\Chrome\\Application\\chrome.exe', 'Microsoft\\Edge\\Application\\msedge.exe'].map(path => `${folder}\\${path}`));
+      .flatMap(folder => ['Google\\Chrome\\Application\\chrome.exe', 'Microsoft\\Edge\\Application\\msedge.exe'].map(
+        path => `${folder}\\${path}`));
   }
   return ['google-chrome', 'microsoft-edge', 'chromium', 'chromium-browser'].map(name => `/usr/bin/${name}`);
 }
@@ -22,7 +25,8 @@ export function commandFor(address, system = process.platform, env = process.env
 
 export function openWindow(address) {
   const [program, ...keys] = commandFor(address);
-  const child = spawn(program, keys, { detached: true, stdio: 'ignore' }); // окно живёт само по себе и не закроется вместе с сервером
+  // окно живёт само по себе и не закроется вместе с сервером
+  const child = spawn(program, keys, { detached: true, stdio: 'ignore' });
   child.on('error', () => console.log(`Окно не открылось само. Откройте в браузере: ${address}`));
   child.unref();
 }

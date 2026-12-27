@@ -1,138 +1,135 @@
-// Чтение файла с переводами: разделители, кавычки, проверка колонок и каждой строки.
-// Строка с ошибкой не роняет приложение: её пропускаем и показываем человеку, что в ней не так.
-import { plural } from './words.js';
+// Файл с банковскими переводами: какие в нём колонки и как прочитать номер, дату и сумму.
+// Саму таблицу разбирает table.js.
+import { MINUTE, upperFirst } from './words.js';
+import { readTable } from './table.js';
 
+// names: как ещё называют эту колонку в обычных таблицах. free: файл читаем и без неё, но пёс увидит меньше
 export const COLUMNS = [
-  { key: 'transaction_id', title: 'Номер операции', example: 'T000123' },
-  { key: 'timestamp', title: 'Дата и время', example: '2026-11-14 03:12:45' },
-  { key: 'sender_account', title: 'Счёт отправителя', example: 'ACC0042' },
-  { key: 'receiver_account', title: 'Счёт получателя', example: 'ACC0187' },
-  { key: 'amount', title: 'Сумма в тенге', example: '49900' },
-  { key: 'channel', title: 'Канал: mobile, atm, card, web', example: 'mobile' },
-  { key: 'city', title: 'Город операции', example: 'Актобе' },
-  { key: 'sender_account_age_days', title: 'Возраст счёта отправителя, дней', example: '12' },
+  {
+    key: 'transaction_id', title: 'Номер операции', example: 'T000123', free: true,
+    names: ['операция', 'номер_операции', 'id_операции', 'id'],
+  },
+  {
+    key: 'timestamp', title: 'Дата и время', example: '2026-11-14 03:12:45',
+    names: ['дата_и_время', 'дата', 'дата_операции', 'дата_перевода', 'date', 'datetime', 'date_time'],
+  },
+  {
+    key: 'sender_account', title: 'Счёт отправителя', example: 'ACC0042',
+    names: ['счет_отправителя', 'отправитель', 'откуда', 'плательщик', 'sender', 'from', 'from_account'],
+  },
+  {
+    key: 'receiver_account', title: 'Счёт получателя', example: 'ACC0187',
+    names: ['счет_получателя', 'получатель', 'куда', 'receiver', 'to', 'to_account', 'beneficiary'],
+  },
+  {
+    key: 'amount', title: 'Сумма в тенге', example: '49900',
+    names: ['сумма', 'сумма_в_тенге', 'сумма_операции', 'сумма_перевода', 'amount_kzt'],
+  },
+  {
+    key: 'channel', title: 'Канал: mobile, atm, card, web', example: 'mobile', free: true,
+    names: ['канал', 'способ', 'способ_оплаты', 'способ_перевода', 'payment_type'],
+  },
+  { key: 'city', title: 'Город операции', example: 'Актобе', free: true, names: ['город', 'город_операции'] },
+  {
+    key: 'sender_account_age_days', title: 'Возраст счёта отправителя, дней', example: '12', free: true,
+    names: ['возраст_счета', 'возраст_счета_отправителя', 'дней_счету', 'account_age_days'],
+  },
 ];
+/** Время иногда стоит в своей колонке, рядом с датой. */
+const CLOCK = { key: 'clock', names: ['время', 'время_операции', 'время_перевода', 'time'], free: true };
 
-const DELIMITERS = [',', ';', '\t', '|'];
-const MAX_PROBLEMS = 200;
+// каналы, как их пишут в обычных таблицах. Остальные слова оставляем как есть
+const CHANNELS = new Map(Object.entries({
+  atm: ['банкомат', 'снятие наличных', 'cash withdrawal'], card: ['карта', 'картой', 'оплата картой', 'credit card', 'debit card'],
+  mobile: ['телефон', 'приложение', 'мобильное приложение'], web: ['сайт', 'интернет', 'интернет-банк'],
+}).flatMap(([channel, words]) => words.map(word => [word, channel])));
 
-/** Байты файла в текст. Excel в Казахстане часто сохраняет CSV в кодировке Windows-1251. */
-export function decodeFile(buffer) {
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
-  } catch {
-    return new TextDecoder('windows-1251').decode(buffer);
-  }
+const MAX_AMOUNT = 1e12; // триллион тенге: таких переводов не бывает, это сбой в файле
+
+/** Банковские переводы. absent: каких колонок в файле нет, что это значит, скажет aboutGaps(). */
+export function readTransactions(text) {
+  const table = readTable(text, [...COLUMNS, CLOCK], readRow);
+  return { ...table, absent: table.absent.filter(key => key !== CLOCK.key) };
 }
 
-/** Банковские переводы. */
-export const readTransactions = text => readTable(text, COLUMNS, readRow);
-
-/**
- * Разбирает текст CSV.
- * @param columns какие колонки нужны: { key, names }, где names это другие названия той же колонки
- * @param read превращает значения одной строки в { row } или { problem }
- * @returns {{rows: object[], problems: {line: number, text: string}[], problemCount: number, error: string|null}}
- * error не пустой, если файл прочитать нельзя совсем.
- */
-export function readTable(text, columns, read) {
-  const fail = error => ({ rows: [], problems: [], problemCount: 0, error });
-  const clean = String(text ?? '').replace(/^\uFEFF/, '');
-
-  if (!clean.trim()) return fail('Файл пустой. Нужна таблица с переводами в формате CSV.');
-  if (clean.startsWith('PK') || clean.includes('\u0000')) {
-    return fail('Это не CSV. Если таблица открыта в Excel, сохраните её как «CSV (разделители — запятые)».');
-  }
-
-  const lines = splitLines(clean), { top, delimiter, header } = readTop(lines);
-  if (top < 0) return fail('В файле нет шапки с названиями колонок.');
-  const find = ({ key, names = [] }) => header.findIndex(name => name === key || names.includes(name));
-  const missing = columns.filter(column => find(column) < 0);
-  if (missing.length) {
-    return fail(`В файле не хватает колонок: ${missing.map(column => column.key).join(', ')}.`);
-  }
-
-  const place = Object.fromEntries(columns.map(column => [column.key, find(column)])), [{ key: first }] = columns;
-  const rows = [], problems = [], seen = new Set();
-  let problemCount = 0;
-
-  for (let i = top + 1; i < lines.length; i++) {
-    const { cells, open } = splitLine(lines[i], delimiter);
-    if (!cells.some(cell => cell.trim())) continue; // пустая строка или хвост «;;;;» из Excel
-    const value = key => tidy(cells[place[key]]);
-    const broken = open ? `${value(first)}: кавычка открыта, но не закрыта` : wrongLength(cells, header.length, value(first));
-    const result = broken ? { problem: broken } : read(value, seen, i + 1);
-    if (result.problem) {
-      problemCount++;
-      if (problems.length < MAX_PROBLEMS) problems.push({ line: i + 1, text: result.problem });
-      continue;
-    }
-    seen.add(result.row.id);
-    rows.push(result.row);
-  }
-
-  if (!rows.length) {
-    const why = problemCount ? 'Ни одну строку не получилось прочитать.' : 'В файле только названия колонок, а переводов нет.';
-    return { ...fail(why), problems, problemCount };
-  }
-  rows.sort((a, b) => a.time - b.time || (a.id < b.id ? -1 : 1));
-  return { rows, problems, problemCount, error: null };
-}
-
-/** Названия колонок из шапки: по ним видно, что это за файл. */
-export const columnNames = text => readTop(splitLines(text.replace(/^\uFEFF/, '').slice(0, 4000))).header;
-
-function readTop(lines) {
-  const top = lines.findIndex(line => line.trim() && !/^"?sep=/i.test(line)); // «sep=;» Excel иногда пишет над шапкой
-  if (top < 0) return { top, header: [] };
-  const delimiter = chooseDelimiter(lines[top]);
-  return { top, delimiter, header: withoutTail(splitLine(lines[top], delimiter).cells).map(normalizeName) };
-}
-
-const splitLines = text => text.split(/\r\n|\n|\r/);
-
-/** Если значений меньше или больше, чем колонок, данные сдвинулись. Такую строку молча принимать нельзя. */
-function wrongLength(cells, columns, name) {
-  const count = cells.length < columns ? cells.length : withoutTail(cells).length;
-  if (count === columns || (count < columns && cells.length >= columns)) return null;
-  const guess = count < columns ? 'похоже, она обрезана' : 'похоже, внутри значения лишний разделитель';
-  return `${name}: в строке ${plural(count, 'значение', 'значения', 'значений')} вместо ${columns}, ${guess}`;
-}
-
-function readRow(value, seen) {
-  const id = value('transaction_id'), from = value('sender_account'), to = value('receiver_account');
-  const when = value('timestamp'), sum = value('amount');
+function readRow(value, seen, line) {
+  const own = value('transaction_id'), id = own ?? `№${line}`, name = own ? `${own}: ` : ''; // своего номера нет: берём номер строки
+  const from = value('sender_account'), to = value('receiver_account');
+  const when = moment(value('timestamp'), value(CLOCK.key)), sum = value('amount');
   const time = parseTime(when), amount = parseAmount(sum);
-  const age = Number.parseInt(value('sender_account_age_days'), 10);
+  const channel = (value('channel') ?? '').toLowerCase(), age = value('sender_account_age_days');
 
   if (!id) return { problem: 'нет номера операции' };
+  // номер попадёт в results.csv как есть, а Excel по знаку «=» запустил бы его как формулу
+  if (/^(=|@|[+-]\D)/.test(id)) return { problem: `номер «${id}» похож на формулу Excel` };
   if (seen.has(id)) return { problem: `номер ${id} уже встречался выше` };
-  if (!from || !to) return { problem: `${id}: не указан счёт отправителя или получателя` };
-  if (time === null) return { problem: `${id}: ${aboutTime(when)}` };
-  if (amount === null) return { problem: `${id}: ${aboutAmount(sum)}` };
+  if (!from || !to) return { problem: `${name}не указан счёт отправителя или получателя` };
+  if (time === null) return { problem: `${name}${aboutTime(when)}` };
+  if (amount === null) return { problem: `${name}${aboutAmount(sum)}` };
 
   return {
     row: {
       id, time, from, to, amount,
-      channel: value('channel').toLowerCase(),
-      city: value('city'),
-      age: Number.isFinite(age) && age >= 0 ? age : null,
+      channel: CHANNELS.get(channel) ?? channel,
+      city: value('city') ?? '',
+      age: /^\d+([.,]0+)?$/.test(age) ? Number.parseInt(age, 10) : null, // «365.0» пишет Python
     },
   };
 }
 
-/** «2026-11-14 03:12:45» или «14.11.2026 03:12» в миллисекунды. Время считаем местным, пояс не двигаем. */
+/** «24.11.2026» и «11:52» из двух колонок. К дате без времени Excel иногда дописывает «0:00». */
+function moment(date, clock) {
+  const day = date.replace(/[ T]0?0:00(:00)?$/, '');
+  return clock && !day.includes(':') ? `${day} ${clock}` : date;
+}
+
+const GAPS = { transaction_id: 'номер операции', channel: 'канал', city: 'город', sender_account_age_days: 'возраст счёта' };
+
+/** Чего пёс не увидит, если в файле нет каких-то колонок. Пусто, если всё на месте. */
+export function aboutGaps(absent) {
+  if (!absent.length) return '';
+  const no = key => absent.includes(key);
+  const lost = [
+    no('transaction_id') && 'вместо номеров операций стоят номера строк',
+    (no('city') || no('channel')) && '«Телепорт» проверить нельзя',
+    no('channel') && 'не видно, где деньги сняли в банкомате и где проверяли чужие карты',
+    no('sender_account_age_days') && 'новый счёт не отличить от старого',
+  ].filter(Boolean).join(', ');
+  const names = absent.map(key => GAPS[key]).join(', ');
+  return `В файле нет колонок: ${names}. ${upperFirst(lost)}. Остальное проверено как обычно.`;
+}
+
+const HOME = 5 * 60; // время Казахстана: UTC+5, в минутах
+
+/**
+ * «2026-11-14 03:12:45» или «14.11.2026 03:12» в миллисекунды. Время без пояса уже местное.
+ * Если пояс указан («Z», «+03:00»), переводим на время Казахстана: иначе дневные переводы попали бы в ночные.
+ */
 export function parseTime(text) {
-  const clock = '[ T]+(\\d{1,2}):(\\d{2})(?::(\\d{2})(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:?\\d{2})?$';
+  const clock = '[ T]+(\\d{1,2}):(\\d{2})(?::(\\d{2})(?:\\.(\\d+))?)?(Z|[+-]\\d{2}:?\\d{2})?$';
   const iso = new RegExp(`^(\\d{4})-(\\d{1,2})-(\\d{1,2})${clock}`).exec(text);
   const local = iso ? null : new RegExp(`^(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})${clock}`).exec(text);
   if (!iso && !local) return null;
 
   const [year, month, day] = iso ? [iso[1], iso[2], iso[3]] : [local[3], local[2], local[1]];
   const [hour, minute, second] = (iso ?? local).slice(4, 7).map(part => Number(part ?? 0));
-  const time = Date.UTC(year, month - 1, day, hour, minute, second), check = new Date(time);
-  const real = check.getUTCMonth() === month - 1 && check.getUTCDate() === Number(day) && hour < 24 && minute < 60 && second < 60;
-  return real ? time : null;
+  const thousandths = Math.floor(Number(`0.${(iso ?? local)[7] ?? 0}`) * 1000);
+  const time = Date.UTC(year, month - 1, day, hour, minute, second, thousandths), check = new Date(time);
+  const real = check.getUTCMonth() === month - 1
+    && check.getUTCDate() === Number(day)
+    && hour < 24
+    && minute < 60
+    && second < 60;
+  const shift = shiftHome((iso ?? local)[8]);
+  return real && shift !== null ? time + shift : null;
+}
+
+/** На сколько сдвинуть время с таким поясом, чтобы получилось местное. null: таких поясов не бывает. */
+function shiftHome(zone) {
+  if (!zone) return 0;
+  const [, sign, hours, minutes] = /^([+-])(\d{2}):?(\d{2})$/.exec(zone) ?? ['', '+', 0, 0]; // «Z» это нулевой пояс
+  if (hours > 14 || minutes > 59) return null;
+  return (HOME - Number(`${sign}1`) * (hours * 60 + Number(minutes))) * MINUTE;
 }
 
 export function aboutTime(text) {
@@ -143,63 +140,39 @@ export function aboutTime(text) {
 
 /** «49900», «49 900 ₸», «49.900», «49900,50» в число. Пустое, ноль и минус не принимаем. */
 export function parseAmount(text) {
+  if (!isSpaced(text)) return null;
   const digits = bareNumber(text);
   // Точка или запятая через каждые три цифры разделяет тысячи: тиын бывает не больше двух цифр
   for (const [group, point] of [['.', ','], [',', '.']]) {
     const [whole, rest = '', extra] = digits.split(point), groups = whole.split(group);
-    const thousands = groups.length > 1 && /^[1-9]\d{0,2}$/.test(groups[0]) && groups.slice(1).every(part => /^\d{3}$/.test(part));
-    if (thousands && extra === undefined && /^\d{0,2}$/.test(rest)) return Number(`${groups.join('')}.${rest || 0}`);
+    const thousands = groups.length > 1
+      && /^[1-9]\d{0,2}$/.test(groups[0])
+      && groups.slice(1).every(part => /^\d{3}$/.test(part));
+    if (thousands && extra === undefined && /^\d{0,2}$/.test(rest))
+      return realAmount(`${groups.join('')}.${rest || 0}`);
   }
   const plain = digits.replace(',', '.');
-  if (!/^\d+(\.\d+)?$/.test(plain) || Number(plain) <= 0) return null;
-  return Math.round(Number(plain) * 100) / 100;
+  return /^\d+(\.\d+)?$/.test(plain) ? realAmount(plain) : null;
 }
 
-const bareNumber = text => text.replace(/[\s\u00A0\u202F'’]|₸|тг\.?|тенге|kzt/gi, '');
+function realAmount(text) {
+  const amount = Math.round(Number(text) * 100) / 100;
+  return amount > 0 && amount <= MAX_AMOUNT ? amount : null;
+}
+
+/** Пробел внутри числа отделяет ровно три цифры: «49 900». «100 20» это, скорее всего, два числа в одной клетке. */
+const isSpaced = text => !/\d[\s\u00A0\u202F'’]+\d/.test(text)
+  || /(^|\D)\d{1,3}([\s\u00A0\u202F'’]\d{3})+(?!\d)/.test(text);
+
+/** Без пробелов между тысячами и без валюты. Валюта бывает только с краю: «100₸200» это ошибка, а не 100 200. */
+const bareNumber = text =>
+  text.replace(/[\s\u00A0\u202F'’]/g, '').replace(/^(₸|тг\.?|тенге|kzt)|(₸|тг\.?|тенге|kzt)$/gi, '');
 
 export function aboutAmount(text) {
   if (!text) return 'не указана сумма';
-  if (/^(-.*\d.*|0+([.,]0+)?)$/.test(bareNumber(text))) return `сумма «${text}»: нужна сумма больше нуля`;
+  const digits = bareNumber(text);
+  if (/^\d{12,}/.test(digits.replace(/[.,](?=\d{3})/g, '')))
+    return `сумма «${text}» слишком большая, похоже на ошибку в файле`;
+  if (/^(-.*\d.*|0+([.,]0+\d*)?)$/.test(digits)) return `сумма «${text}»: нужна сумма больше нуля`;
   return `сумма «${text}» не похожа на число`;
-}
-
-const normalizeName = name => tidy(name).toLowerCase().replace(/\s+/g, '_');
-
-/** Значение без пробелов по краям. Кавычку без пары убираем: это опечатка, а «ТЦ "Керуен"» не трогаем. */
-function tidy(cell = '') {
-  const text = cell.trim();
-  return text.split('"').length % 2 ? text : text.replace(/^["\s]+|["\s]+$/g, '');
-}
-
-function withoutTail(cells) {
-  let length = cells.length;
-  while (length && !cells[length - 1].trim()) length--;
-  return cells.slice(0, length);
-}
-
-export function chooseDelimiter(line) {
-  const count = mark => line.split(mark).length;
-  return DELIMITERS.reduce((best, mark) => (count(mark) > count(best) ? mark : best));
-}
-
-/**
- * Режем одну строку на значения. Внутри кавычек разделитель считается обычным знаком.
- * Кавычка работает только в начале значения, а перенос строки её закрывает: одна опечатка портит одну строку, а не весь файл.
- */
-export function splitLine(line, delimiter) {
-  if (!line.includes('"')) return { cells: line.split(delimiter), open: false };
-  const cells = [];
-  let cell = '', quoted = false;
-  for (let i = 0; i < line.length; i++) {
-    const char = line[i];
-    if (quoted) {
-      if (char !== '"') cell += char;
-      else if (line[i + 1] === '"') { cell += '"'; i++; } else quoted = false;
-    } else if (char === '"' && !cell.trim()) quoted = true;
-    else if (char === delimiter) { cells.push(cell); cell = ''; } else cell += char;
-  }
-  cells.push(cell);
-  // Бывает, что в кавычки взяли всю строку целиком
-  if (cells.length === 1 && !quoted && cell.includes(delimiter)) return { cells: cell.split(delimiter), open: false };
-  return { cells, open: quoted };
 }

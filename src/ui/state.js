@@ -1,5 +1,5 @@
 // Состояние приложения: какой файл открыт, что нашёл пёс и на что смотрит человек. Меняет его app.js.
-export const TABS = ['cases', 'accounts', 'rows', 'dog', 'check', 'rules'];
+export const TABS = ['cases', 'danger', 'accounts', 'rows', 'dog', 'check', 'trick', 'rules'];
 
 export const app = {
   tab: 'cases',
@@ -9,6 +9,7 @@ export const app = {
   result: null,        // всё, что нашёл пёс: rows, accounts, cases, summary
   problems: [],        // строки файла, которые не удалось прочитать
   problemCount: 0,
+  absent: [],          // каких колонок в файле нет: пёс читает его и без них, но видит меньше
   error: null,         // почему файл не открылся
   crypto: null,        // второй файл с кошельками: { file, coins, wallets, problemCount } или { file, error }
   busy: false,
@@ -23,7 +24,10 @@ export const app = {
 };
 
 /** Как было до того, как открыли файл. */
-export const EMPTY = { file: null, example: false, handle: null, result: null, problems: [], problemCount: 0, crypto: null, busy: false, focus: null, selected: null, saved: true };
+export const EMPTY = {
+  file: null, example: false, handle: null, result: null, problems: [], problemCount: 0, absent: [], crypto: null, busy: false,
+  focus: null, selected: null, saved: true,
+};
 
 export function find({ type, id }) {
   if (type === 'case') return app.result.cases.find(item => item.number === id);

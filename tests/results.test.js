@@ -32,12 +32,14 @@ test('у каждой операции и у каждого счёта есть 
   for (const { risk } of [...rows, ...accounts.values()]) {
     assert.ok(Number.isInteger(risk.score) && risk.score >= 0 && risk.score <= 100);
     assert.ok(risk.reasons.length >= 1 && risk.reasons.length <= 3);
-    for (const reason of risk.reasons) assert.ok(reason.text.length > 10 && !/undefined|NaN|null/.test(reason.text), reason.text);
+    for (const reason of risk.reasons)
+      assert.ok(reason.text.length > 10 && !/undefined|NaN|null/.test(reason.text), reason.text);
   }
 });
 
 test('уровни стоят на границах 40 и 70', () => {
-  for (const { risk } of rows) assert.equal(risk.level.id, risk.score >= 70 ? 'high' : risk.score >= 40 ? 'medium' : 'low');
+  for (const { risk } of rows)
+    assert.equal(risk.level.id, risk.score >= 70 ? 'high' : risk.score >= 40 ? 'medium' : 'low');
 });
 
 test('главный пример найден: цепочка 24 ноября до банкомата', () => {

@@ -4,15 +4,18 @@ import { layout } from '../graph/layout.js';
 import { drawGraph } from '../graph/draw.js';
 import { graphPhoto } from '../graph/photo.js';
 import { runAlong } from '../dog/run.js';
-import { onOpen, redraw, select, walletsOf } from './app.js';
+import { redraw, select, walletsOf } from './app.js';
+import { onOpen } from './files.js';
 import { app, find } from './state.js';
 import { choice, download, el, fileName, fill, whenShown } from './dom.js';
 import { icon } from './icons.js';
 
-const SMALLEST = { width: 0.75, height: 0.92 }; // настолько уменьшаем граф, чтобы увидеть его целиком. Мельче подписи уже не прочитать
+// настолько уменьшаем граф, чтобы увидеть его целиком. Мельче подписи уже не прочитать
+const SMALLEST = { width: 0.75, height: 0.92 };
 const DESK = { width: 840, height: 330 }; // доска на обычном ноутбуке. Если она больше, граф тоже рисуем крупнее
 const LARGEST = 1.5;
-const view = { neighbours: false, steps: 1, place: '', left: 0, top: 0, pressed: null }; // place, left и top: что показано и докуда прокрутили
+// place, left и top: что показано и докуда прокрутили
+const view = { neighbours: false, steps: 1, place: '', left: 0, top: 0, pressed: null };
 onOpen(() => { Object.assign(view, { neighbours: false, steps: 1 }); });
 let stopRun = null, watcher = null, ready = null;
 
@@ -29,16 +32,27 @@ export function graphPane({ story, title }) {
   const draw = () => {
     stopRun?.();
     fill(board); // у пустой доски высота такая, какая свободна на первом экране
-    const { clientWidth: width, clientHeight: height } = board, half = Math.round(innerHeight / 2), fixed = getComputedStyle(board).flexGrow === '0'; // на телефоне доска одной высоты
+    // на телефоне доска одной высоты
+    const { clientWidth: width, clientHeight: height } = board;
+    const half = Math.round(innerHeight / 2);
+    const fixed = getComputedStyle(board).flexGrow === '0';
     const grow = Math.min(LARGEST, Math.max(1, Math.min(width / DESK.width, height / DESK.height)));
-    const plan = room => layout(picture, Math.max(320, room), { least: Math.max(180, height / grow), most: half / grow });
-    const scaleOf = ({ width: long, height: tall }) => Math.min(grow, Math.max(SMALLEST.width, width / long), Math.max(SMALLEST.height, (fixed ? height : Math.max(height, half)) / tall));
+    const plan = room => layout(picture, Math.max(320, room), {
+      least: Math.max(180, height / grow), most: half / grow,
+    });
+    const scaleOf = ({ width: long, height: tall }) => Math.min(grow,
+      Math.max(SMALLEST.width, width / long),
+      Math.max(SMALLEST.height, (fixed ? height : Math.max(height, half)) / tall));
     scene = plan(width / grow);
     zoom = scaleOf(scene);
-    if (zoom < grow) { scene = plan(width / zoom); zoom = scaleOf(scene); } // граф высокий и стал мельче: по бокам освободилось место, раздвигаем столбцы
+    // граф высокий и стал мельче: по бокам освободилось место, раздвигаем столбцы
+    if (zoom < grow) { scene = plan(width / zoom); zoom = scaleOf(scene); }
     drawn = drawGraph(scene, { selected: app.selected, focus, onPick: pick });
     fill(board, drawn.svg);
-    if (zoom !== 1) Object.assign(drawn.svg.style, { width: `${Math.floor(scene.width * zoom)}px`, height: `${Math.floor(scene.height * zoom)}px` });
+    if (zoom !== 1)
+      Object.assign(drawn.svg.style, {
+        width: `${Math.floor(scene.width * zoom)}px`, height: `${Math.floor(scene.height * zoom)}px`,
+      });
     const { left, top } = view.place === place ? view : startScroll(picture, scene, focus, board, zoom);
     Object.assign(board, { scrollLeft: left, scrollTop: top });
     view.place = place;
@@ -46,12 +60,18 @@ export function graphPane({ story, title }) {
     view.pressed = null;
   };
 
-  const button = el('button', { type: 'button', 'data-tour': 'run', onclick: () => { if (stopRun) stopRun(); else run(); } });
-  const setRun = running => fill(button, icon(running ? 'stop' : 'play'), running ? 'Остановить' : 'Пустить пса по следу');
+  const button = el('button', {
+    type: 'button', 'data-tour': 'run', onclick: () => { if (stopRun) stopRun(); else run(); },
+  });
+  const setRun = running => fill(button, icon(running ? 'stop' : 'play'),
+    running ? 'Остановить' : 'Пустить пса по следу');
   const run = () => new Promise(finish => {
     setRun(true);
     say.style.minHeight = `${say.offsetHeight}px`; // слова пса короче рассказа, и без этого граф подпрыгнул бы
-    const follow = ({ x, y }) => Object.assign(board, { scrollLeft: x * zoom - board.clientWidth / 2, scrollTop: y * zoom - board.clientHeight / 2 }); // граф едет за псом
+    // граф едет за псом
+    const follow = ({ x, y }) => Object.assign(board, {
+      scrollLeft: x * zoom - board.clientWidth / 2, scrollTop: y * zoom - board.clientHeight / 2,
+    });
     stopRun = runAlong({
       svg: drawn.svg, scene, parts: drawn.parts, route: picture.route, ending: item?.now.text ?? '', follow,
       say: text => { say.textContent = text; }, done: () => { stopRun = null; setRun(false); finish(); },
@@ -60,7 +80,9 @@ export function graphPane({ story, title }) {
   setRun(false);
   ready = { photo: async () => { stopRun?.(); download(photoName(focus), await graphPhoto(drawn, title)); } };
 
-  board.addEventListener('scroll', () => Object.assign(view, { left: board.scrollLeft, top: board.scrollTop }), { passive: true });
+  board.addEventListener('scroll', () => Object.assign(view, { left: board.scrollLeft, top: board.scrollTop }), {
+    passive: true,
+  });
   const sizes = () => `${board.clientWidth >> 1} ${board.clientHeight >> 1} ${innerHeight}`;
   const fit = () => {
     if (sizes() === size || !board.clientWidth || stopRun) return; // пёс бежит: граф у него из-под лап не выдёргиваем
@@ -77,8 +99,16 @@ export function graphPane({ story, title }) {
   const change = next => { Object.assign(view, next); redraw(); };
   return el('section.graph-pane', { 'data-tour': 'graph' },
     el('div.graph-bar', null, say, el('div.graph-tools', null,
-      focus.type === 'case' && choice('Что показать', [{ id: false, title: 'Дело' }, { id: true, title: 'С соседями' }], view.neighbours, neighbours => change({ neighbours })),
-      focus.type === 'account' && choice('Сколько шагов', [{ id: 1, title: '1 шаг' }, { id: 2, title: '2 шага' }], view.steps, steps => change({ steps })),
+      focus.type === 'case'
+        && choice('Что показать',
+          [{ id: false, title: 'Дело' }, { id: true, title: 'С соседями' }],
+          view.neighbours,
+          neighbours => change({ neighbours })),
+      focus.type === 'account'
+        && choice('Сколько шагов',
+          [{ id: 1, title: '1 шаг' }, { id: 2, title: '2 шага' }],
+          view.steps,
+          steps => change({ steps })),
       picture.route.length > 0 && button)),
     board, legend(picture));
 }
@@ -119,7 +149,8 @@ const build = focus => ({
 function legend({ nodes, links }) {
   const has = kind => links.some(kind);
   return el('ul.legend', null,
-    el('li', null, el('i.dot.high'), 'высокий риск'), el('li', null, el('i.dot.medium'), 'средний'), el('li', null, el('i.dot.low'), 'низкий'),
+    el('li', null, el('i.dot.high'), 'высокий риск'), el('li', null, el('i.dot.medium'), 'средний'),
+    el('li', null, el('i.dot.low'), 'низкий'),
     has(link => link.usual) && el('li', null, el('i.line.usual'), 'обычный перевод'),
     has(link => link.guess) && el('li', null, el('i.line.guess'), 'похоже, на кошелёк'),
     has(link => link.alarm && !link.hot.length) && el('li', null, el('i.line.alarm'), 'из другого дела'),

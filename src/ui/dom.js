@@ -2,7 +2,10 @@
 // Всё из файла попадает на экран только как текст, поэтому чужая разметка в CSV не сработает.
 
 const SVG = 'http://www.w3.org/2000/svg';
-const SVG_TAGS = new Set(['svg', 'g', 'path', 'circle', 'ellipse', 'rect', 'text', 'tspan', 'line', 'defs', 'marker', 'title', 'linearGradient', 'stop']);
+const SVG_TAGS = new Set([
+  'svg', 'g', 'path', 'circle', 'ellipse', 'rect', 'text', 'tspan', 'line', 'defs', 'marker', 'title',
+  'linearGradient', 'stop',
+]);
 
 /**
  * el('button.main', { onclick: save }, 'Сохранить')
@@ -29,7 +32,10 @@ export function fill(node, ...children) {
   return node;
 }
 
-/** Перерисовать кусок страницы и вернуть фокус на ту же кнопку. Иначе с клавиатуры после каждого нажатия пришлось бы начинать сначала. */
+/**
+ * Перерисовать кусок страницы и вернуть фокус на ту же кнопку. Иначе с клавиатуры после каждого нажатия пришлось
+ * бы начинать сначала.
+ */
 export function keepFocus(box, redraw) {
   const active = box.contains(document.activeElement) && document.activeElement !== box ? document.activeElement : null;
   const name = node => node.getAttribute('aria-label') ?? node.textContent;

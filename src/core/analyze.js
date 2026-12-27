@@ -8,7 +8,7 @@ import { combine, levelOf, topReasons, SUSPICIOUS } from './score.js';
 import { calmReasons } from './calm.js';
 import { NOSE } from './nose.js';
 import { describeCases } from './cases.js';
-import { scoreAccounts } from './roles.js';
+import { scoreAccounts } from './accounts.js';
 import { findGroups } from './groups.js';
 
 /** @param {object[]} rows переводы из readTransactions(), по порядку времени */
@@ -20,7 +20,7 @@ export function analyze(rows) {
 
   const met = new Set();
   for (const row of rows) {
-    const pair = `${row.from}>${row.to}`;
+    const pair = `${row.from}\n${row.to}`;
     row.risk = judge(row, book, report.reasons.get(row.id) ?? [], alibi.get(row.id), met.has(pair));
     row.cases = [];
     met.add(pair);
@@ -57,5 +57,6 @@ function summarize(rows, book, cases) {
     suspicious: rows.filter(row => row.risk.score >= SUSPICIOUS).length,
     riskyAccounts: accounts.filter(account => account.risk.score >= SUSPICIOUS).length,
     cases: cases.length,
+    scale: book.scale, // меньше единицы, если суммы в файле мелкие и границы в тенге пришлось уменьшить
   };
 }

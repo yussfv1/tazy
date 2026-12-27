@@ -95,6 +95,15 @@
 .draft :is(ul, ol) { display: grid; gap: 5px; max-width: 84ch; padding-left: 18px; list-style: disc; }
 .draft ol { list-style: decimal; }
 .draft p { max-width: 84ch; }
+.ask { padding-top: 12px; border-top: 1px solid var(--line); }
+.ask summary { font-weight: 600; }
+.ask > * + * { margin-top: 10px; }
+.ask label { display: block; font-weight: 600; }
+.ask label + textarea { margin-top: 6px; }
+.ask textarea { display: block; width: 100%; max-width: 84ch; min-height: 92px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: inherit; font: inherit; resize: vertical; }
+.ask pre { max-width: 84ch; max-height: 220px; overflow: auto; padding: 10px 12px; border-radius: 10px; background: var(--rail); font: inherit; font-size: 13px; white-space: pre-wrap; }
+.ask .answer { white-space: pre-line; }
+.ask mark { padding: 0 3px; border-radius: 4px; background: var(--high-soft); color: var(--high); font-weight: 600; }
 
 .marked-bar { position: absolute; left: 12px; bottom: 12px; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 280px; padding: 8px 8px 8px 14px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 13.5px; box-shadow: 0 8px 24px rgb(21 24 30 / .24); animation: pop 160ms; }
 .marked-bar button.main { flex: none; border-color: #fff; background: #fff; color: var(--ink); min-height: 34px; padding-inline: 12px; }
@@ -114,9 +123,17 @@
   .strip :is(p, li, dd, dt):not(.big) { font-size: 13.5px; line-height: 1.4; }
   .columns > section { padding-inline: 18px; }
 }
+@media (max-width: 1179px) and (min-width: 760px) {
+  .columns { grid-template-columns: minmax(0, 1.2fr) minmax(0, .9fr) minmax(0, 1.2fr); }
+  .columns > section { padding-inline: 14px; }
+  .columns .actions button { padding-inline: 8px; }
+  .sums div { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 1040px) and (min-width: 760px) {
-  .work { grid-template-columns: 236px minmax(0, 1fr); }
-  .marked-bar { width: 212px; }
+  .work { grid-template-columns: 250px minmax(0, 1fr); }
+  .marked-bar { width: 226px; }
+  .filters .pick-one select { padding: 3px 17px 3px 6px; margin-left: -6px; }
+  .filters .pick-one svg.i { right: 2px; }
   .graph-bar { flex-direction: column; gap: 6px; }
   .say { min-height: 1.5em; }
 }

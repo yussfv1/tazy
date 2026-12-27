@@ -14,7 +14,12 @@ export const saveScores = () => download('results.csv', resultsCsv(app.result.ro
 const COUNT = 10; // столько дел попадёт в отчёт, если ничего не отмечено, см. src/report/content.js
 
 export const saveMenu = ({ graph = true } = {}) => menu([icon('save'), el('span', null, 'Скачать'), icon('down')], [
-  { title: 'Отчёт PDF', note: app.marked.size ? 'то, что вы отметили' : `${COUNT} самых опасных дел`, icon: 'report', onclick: openReport },
+  {
+    title: 'Отчёт PDF',
+    note: app.marked.size ? 'то, что вы отметили' : `${COUNT} самых опасных дел`,
+    icon: 'report',
+    onclick: openReport,
+  },
   { title: 'Таблица для Excel', note: 'переводы, оценки и причины', icon: 'rows', onclick: saveTable },
   { title: 'Оценки results.csv', note: 'номер перевода и оценка', icon: 'file', onclick: saveScores },
   graph && { title: 'Картинка графа', note: 'PNG для письма', icon: 'picture', onclick: savePhoto },

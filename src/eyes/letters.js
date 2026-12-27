@@ -35,8 +35,15 @@ export function drawLetters(letters) {
       });
     }
     const drawn = new Set(found.map(item => item.letter));
-    if ([...letters].some(letter => /[\p{L}\d]/u.test(letter) && !drawn.has(letter))) return null; // чёрточки не рисуются, но мешать буквам не должны
-    return { font, weight, size, height: found.reduce((sum, item) => sum + item.height, 0) / found.length, letters: found };
+    // чёрточки не рисуются, но мешать буквам не должны
+    if ([...letters].some(letter => /[\p{L}\d]/u.test(letter) && !drawn.has(letter))) return null;
+    return {
+      font,
+      weight,
+      size,
+      height: found.reduce((sum, item) => sum + item.height, 0) / found.length,
+      letters: found,
+    };
   };
 
   const all = [];
@@ -48,7 +55,8 @@ export function drawLetters(letters) {
     all: all.filter(Boolean),
     closer({ font, weight, size }) {
       const key = `${weight} ${size} ${font}`;
-      if (!ready.has(key)) ready.set(key, [-0.5, 0, 0.5].map(more => draw(font, weight, size + more, SHIFTS)).filter(Boolean));
+      if (!ready.has(key))
+        ready.set(key, [-0.5, 0, 0.5].map(more => draw(font, weight, size + more, SHIFTS)).filter(Boolean));
       return ready.get(key);
     },
   };

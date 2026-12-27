@@ -32,7 +32,9 @@ const walletBlock = wallet => el('section.report-case', { class: wallet.rows.len
   el('header', null, purse(true), el('div', null, el('h2', null, wallet.title), el('p', null, wallet.when))),
   el('p', null, wallet.story),
   picture(wallet.graph),
-  table(['Риск', 'Дело', 'Операция', 'Ушли из банка', 'Ушло', 'Пришло', 'На кошельке'], wallet.rows.map(row => el('tbody', null, el('tr', null,
+  table(['Риск', 'Дело', 'Операция', 'Ушли из банка', 'Ушло', 'Пришло', 'На кошельке'], wallet.rows.map(row => el('tbody', null, el(
+    'tr',
+    null,
     el('td', null, badge(row.score)),
     el('td', null, row.title),
     el('td', null, row.id),
@@ -50,7 +52,8 @@ const caseBlock = item => el('section.report-case', { class: item.rows.length <=
   item.now && el('p', null, el('strong', null, 'Где деньги: '), item.now),
   item.traces.map(text => el('p', null, text)),
   picture(item.graph),
-  el('h3', null, `Почему оценка ${item.score} `, item.rows.length > 1 && el('span', null, `по самому подозрительному переводу, ${item.why.id}`)),
+  el('h3', null, `Почему оценка ${item.score} `,
+    item.rows.length > 1 && el('span', null, `по самому подозрительному переводу, ${item.why.id}`)),
   el('ul', null, item.why.reasons.map(text => el('li', null, text))),
   transferTable(item.rows),
   item.more && el('p.report-note', null, item.more),
@@ -64,4 +67,5 @@ const accountTable = accounts => table(['Счёт', 'Кто это', 'Получ
       el('td.right', null, account.received),
       el('td.right', null, account.sent),
       el('td', null, badge(account.score))),
-    el('tr.report-why', null, el('td', { colspan: 5 }, account.reasons.join('. '), account.advice && advice(account.advice))))));
+    el('tr.report-why', null,
+      el('td', { colspan: 5 }, account.reasons.join('. '), account.advice && advice(account.advice))))));

@@ -4,7 +4,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { analyze } from '../src/core/analyze.js';
-import { decodeFile, readTransactions } from '../src/core/csv.js';
+import { readTransactions } from '../src/core/csv.js';
+import { decodeFile } from '../src/core/table.js';
 import { MINUTE, plural, times } from '../src/core/words.js';
 import { Duty } from '../src/dog/duty.js';
 import { Town } from '../src/fox/town.js';
@@ -12,12 +13,15 @@ import { Town } from '../src/fox/town.js';
 const TOWNS = Number(process.argv[2] ?? 10);
 
 /**
- * @param truth номера переводов, на которые лаять надо. Если правильных ответов нет, берём дела, которые пёс нашёл бы по всему файлу сразу
- * @returns barks: перевод → тревога в ту самую минуту, extra: сколько раз залаял зря, chains: успел ли до конца цепочек, misses: ошибки прогнозов
+ * @param truth номера переводов, на которые лаять надо. Если правильных ответов нет, берём дела, которые пёс нашёл
+ * бы по всему файлу сразу
+ * @returns barks: перевод → тревога про него (иногда пёс понимает, что тот странный, только позже), extra: сколько раз залаял
+ *   зря, chains: успел ли до конца
+ * цепочек, misses: ошибки прогнозов
  */
 export function liveMonth(rows, truth = null) {
   const duty = new Duty(), barks = new Map();
-  for (const row of rows) for (const alarm of duty.add([row])) barks.set(row.id, alarm);
+  for (const row of rows) for (const alarm of duty.add([row])) barks.set(alarm.row.id, alarm);
 
   const { cases } = analyze(rows), real = truth ?? new Set(cases.flatMap(item => item.rows.map(row => row.id)));
   const trails = cases.filter(item => item.kind === 'chain').map(item => item.rows);
@@ -63,6 +67,9 @@ function show(title, months) {
   const { barks, extra, chains, left, misses } = addMonths(months);
   console.log(`\n=== ${title}`);
   console.log(`Залаял ${times(barks)}, из них зря ${times(extra)}.`);
-  console.log(`Цепочек: ${chains}. Залаял с первого же перевода: ${left.length}. До последнего перевода оставалось от ${left[0]} до ${left.at(-1)} мин.`);
-  console.log(`Предсказал ${times(misses.length)}, когда деньги уйдут дальше. Обычно ошибался на ${middle(misses)} мин, сильнее всего на ${misses.at(-1)} мин.`);
+  console.log(
+    `Цепочек: ${chains}. Залаял с первого же перевода: ${left.length}. До последнего перевода оставалось от ${left[0]} до ${left.at(-1)} мин.`);
+  console.log(
+    `Предсказал ${times(misses.length)}, когда деньги уйдут дальше. Обычно ошибался на ${middle(misses)} мин, сильнее всего на `
+      + `${misses.at(-1)} мин.`);
 }

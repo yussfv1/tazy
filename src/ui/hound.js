@@ -7,5 +7,7 @@ const AIR = 3; // поле вокруг рисунка
 /** pose: stand, sit, sniff, rest, sleep или bark. Высоту задаёт класс в стилях, ширина получится сама. */
 export function hound(pose, style = '') {
   const { w, h } = sizeOf(pose);
-  return drawing(dog(pose), `${-w / 2 - AIR} ${-h - AIR} ${w + AIR * 2} ${h + AIR * 2}`, `svg.dog-art.${pose}`, { class: style });
+  return drawing(dog(pose), `${-w / 2 - AIR} ${-h - AIR} ${w + AIR * 2} ${h + AIR * 2}`, `svg.dog-art.${pose}`, {
+    class: style,
+  });
 }

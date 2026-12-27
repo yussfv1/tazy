@@ -21,10 +21,12 @@ export const levelOf = score => LEVELS.find(level => score >= level.from);
  * Пример: 80 и 12 дают 100 − 20 × 0,88 = 82.
  */
 export function combine(reasons, hasAlibi = false) {
-  const left = reasons.reduce((rest, reason) => rest * (1 - reason.weight / 100), 1);
-  const score = Math.round(100 * (1 - left));
+  const score = Math.round(together(reasons));
   return hasAlibi ? Math.min(score, ALIBI_LIMIT) : score;
 }
+
+/** Общий вес без округления: иначе лесенка на экране разошлась бы с оценкой. */
+const together = reasons => 100 * (1 - reasons.reduce((rest, { weight }) => rest * (1 - weight / 100), 1));
 
 /** Самая весомая причина. */
 export const mainReason = reasons => reasons.reduce((best, reason) => (reason.weight > best.weight ? reason : best));
@@ -39,5 +41,5 @@ export function topReasons(reasons) {
   const rest = sorted.slice(MAX_REASONS - 1), texts = rest.slice(0, MAX_TOGETHER).map(reason => reason.text);
   const small = rest.every(({ weight }) => weight > 0 && weight <= SMALL);
   const text = small ? `Мелкие странности: ${texts.map(lowerFirst).join('; ')}` : texts.join('. ');
-  return [...sorted.slice(0, MAX_REASONS - 1), { ...rest[0], weight: combine(rest), text }];
+  return [...sorted.slice(0, MAX_REASONS - 1), { ...rest[0], weight: together(rest), text }];
 }

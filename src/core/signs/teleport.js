@@ -1,6 +1,7 @@
 // СВОЙ ПРИЗНАК. Телепорт: картой одного счёта заплатили в двух городах так быстро, что доехать туда нельзя.
 // Значит, картой пользуется кто-то ещё. Дело не в самом городе, а в том, что на дорогу не было времени.
-import { HOUR, number, took } from '../words.js';
+import { DAY, HOUR, money, number, plural, took } from '../words.js';
+import { groupBy, total } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
 // Только здесь человек сам стоит с картой в этом городе. Про сайт, телефон и незнакомый канал такого не скажешь
@@ -39,21 +40,69 @@ export default {
   ],
 
   find(book, report) {
-    const { flight, airport, weight, firstWeight } = NOSE.teleport;
+    const { weight, firstWeight, seriesWeight } = NOSE.teleport, seriesTotal = book.scaled(NOSE.teleport.seriesTotal);
     for (const account of book.accounts.values()) {
-      const visits = account.out.filter(row => IN_PERSON.has(row.channel));
-      for (let i = 1; i < visits.length; i++) {
-        const before = visits[i - 1], after = visits[i];
-        const km = distance(before.city, after.city), pause = after.time - before.time;
-        if (km < 100 || pause >= airport + km / flight * HOUR) continue;
-        const spent = took(before.time, after.time);
-        report.open('teleport', [before, after], { km });
-        report.note(after, 'teleport', weight, `${before.city} → ${after.city}: ${number(km)} км за ${spent}, так быстро не доехать`);
-        report.note(before, 'teleport', firstWeight, `Через ${spent} с этого же счёта заплатили в городе ${after.city}`);
+      const visits = account.out.filter(row => IN_PERSON.has(row.channel) && place(row.city));
+      for (const { home, away, edge: [before, after] } of findJumps(visits, account.out)) {
+        report.open('teleport', [home, ...away], {
+          km: distance(before.city, after.city), edge: [before, after], away,
+        });
+        const gap = took(before.time, after.time), other = away[0].city;
+        report.note(home, 'teleport', firstWeight, home === before
+          ? `Через ${gap} с этого же счёта заплатили в городе ${other}`
+          : `За ${gap} до этого с этого же счёта платили в городе ${other}`);
+        for (const row of away) {
+          const [from, to] = home === before ? [home, row] : [row, home];
+          const road = `${from.city} → ${to.city}: ${number(distance(from.city, to.city))} км за ${took(from.time, to.time)}`;
+          report.note(row, 'teleport', weight, `${road}, так быстро не доехать`);
+          if (away.length > 1 && total(away) >= seriesTotal)
+            report.note(row, 'series', seriesWeight,
+              `Не в своём городе прошло ${operations(away.length)} подряд на ${money(total(away))}`);
+        }
       }
     }
   },
 };
+
+const operations = count => plural(count, 'операция', 'операции', 'операций');
+
+/** Человек не мог успеть из одного города в другой даже самолётом. */
+function tooFast(from, to) {
+  const { flight, airport } = NOSE.teleport, km = distance(from.city, to.city);
+  return km >= 100 && to.time - from.time < airport + km / flight * HOUR;
+}
+
+/** Город, где этим счётом платят в другие дни. null, если это непонятно. */
+function usualCity(rows, from, until) {
+  const others = rows.filter(row => row.time < from - DAY || row.time > until + DAY);
+  const cities = [...groupBy(others, row => row.city).values()].sort((a, b) => b.length - a.length);
+  return cities.length && cities[0].length > (cities[1]?.length ?? 0) ? cities[0][0].city : null;
+}
+
+/**
+ * home: оплата, в которой не сомневаемся, away: всё, что прошло там, куда хозяин не мог успеть. Если вор заплатил
+ * в чужом городе три раза, это один прыжок, а не один перевод. edge: две соседние оплаты, между которыми прыжок.
+ */
+function findJumps(visits, all) {
+  const jumps = [];
+  let home = visits[0], away = [];
+  for (const row of [...visits.slice(1), null]) {
+    if (row && tooFast(home, row)) { away.push(row); continue; }
+    if (away.length) jumps.push(turn({ home, away, edge: [home, away[0]] }, visits, all));
+    home = row;
+    away = [];
+  }
+  return jumps;
+}
+
+/** Если прыжок закончился в своём городе, значит, чужими были оплаты до него, а не после. */
+function turn(jump, visits, all) {
+  const [first] = jump.away, usual = usualCity(all, jump.home.time, jump.away.at(-1).time);
+  if (jump.home.city === usual || first.city !== usual) return jump;
+  const strange = visits.filter(row => row !== first && row.city !== usual
+    && (row.time <= first.time ? tooFast(row, first) : tooFast(first, row)));
+  return { home: first, away: strange, edge: [jump.home, first] };
+}
 
 /** Расстояние между городами в километрах. 0, если города нет в списке. */
 export function distance(cityA, cityB) {

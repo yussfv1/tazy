@@ -1,5 +1,7 @@
 // Чем рисуем вступление: плавность движения, кружок, надпись и пёс.
-const LAYERS = [['tail', '--coat'], ['coat', '--coat'], ['light', '--tan'], ['dark', '--coat-dark'], ['collar', '--collar']];
+const LAYERS = [
+  ['tail', '--coat'], ['coat', '--coat'], ['light', '--tan'], ['dark', '--coat-dark'], ['collar', '--collar'],
+];
 
 
 export const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
@@ -19,7 +21,12 @@ export function draw({ pen, color }, item, x, y, size, tail) {
   for (const [layer, tone] of LAYERS) {
     if (!item[layer]) continue;
     pen.save();
-    if (layer === 'tail' && tail) { const [jx, jy] = item.joint; pen.translate(jx, jy); pen.rotate(tail * Math.PI / 180); pen.translate(-jx, -jy); }
+    if (layer === 'tail' && tail) {
+      const [jx, jy] = item.joint;
+      pen.translate(jx, jy);
+      pen.rotate(tail * Math.PI / 180);
+      pen.translate(-jx, -jy);
+    }
     pen.fillStyle = color(tone);
     pen.fill(shape(item[layer]));
     pen.restore();

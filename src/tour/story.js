@@ -5,7 +5,10 @@ import { DAY, HOUR } from '../core/words.js';
 import { pickShow } from '../dog/show.js';
 import { ownFile } from '../ui/own-file.js';
 
-/** @returns {{ dots: {x, y, hot}[], links: {amount, time}[], score: number }} x и y от 0 до 1: день месяца и время суток. hot: какой это шаг цепочки */
+/**
+ * @returns {{ dots: {x, y, hot}[], links: {amount, time}[], score: number }} x и y от 0 до 1: день месяца и время
+ * суток. hot: какой это шаг цепочки
+ */
 export async function readStory() {
   const { rows } = readTransactions(await ownFile('data/transactions.csv')), { item } = pickShow(analyze(rows));
   const start = Math.floor(rows[0].time / DAY), days = Math.floor(rows.at(-1).time / DAY) - start + 1;

@@ -1,0 +1,40 @@
+/* «Обмани пса»: слева схема мошенника, справа дорожка и чем всё кончилось. */
+.trick { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 20px 48px; align-items: start; padding-top: 10px; }
+.page > .trick { max-width: 980px; }
+.trick-plan { display: grid; gap: 16px; }
+.trick-plan label { display: grid; gap: 4px; }
+.trick-plan label span { display: flex; justify-content: space-between; gap: 12px; }
+.trick-plan b { font-variant-numeric: tabular-nums; }
+.trick-pick { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.trick-plan .main { justify-self: start; min-height: 42px; margin-top: 4px; padding-inline: 22px; }
+
+input[type=range] { width: 100%; height: 26px; margin: 0; padding: 0; border: 0; background: none; appearance: none; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--pick); }
+input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--pick); }
+input[type=range]::-webkit-slider-thumb {
+  width: 20px; height: 20px; margin-top: -7px; border: 0; border-radius: 50%; background: var(--ink); appearance: none;
+}
+input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: var(--ink); }
+
+.trick-result { min-height: 300px; }
+.trick-waits { display: grid; gap: 16px; }
+.trick-waits .dog-art { width: auto; height: 128px; justify-self: start; }
+.trick-words { display: grid; gap: 14px; justify-items: start; margin-top: 18px; }
+.trick-words p { max-width: 58ch; }
+
+.race { position: relative; margin: 0 34px; padding-top: 104px; }
+.race-way { display: flex; gap: 3px; }
+.race-way i { flex: 1; height: 8px; border-radius: 4px; background: var(--pick); }
+.race-way .on { background: #7d8796; }
+.race-way .caught { background: var(--high); }
+.racer { position: absolute; bottom: 12px; width: 108px; margin-left: -54px; overflow: visible; }
+
+@media (max-width: 759px) {
+  .trick { grid-template-columns: minmax(0, 1fr); }
+  .trick-plan .main { justify-self: stretch; }
+  .trick-result { min-height: 0; scroll-margin-top: 12px; }
+  .trick-waits { grid-template-columns: auto minmax(0, 1fr); align-items: end; }
+  .trick-waits .dog-art { height: 84px; }
+  .race { margin-inline: 28px; padding-top: 86px; }
+  .racer { width: 84px; margin-left: -42px; }
+}

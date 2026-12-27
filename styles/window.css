@@ -95,15 +95,23 @@
 .dogbox .close { float: right; width: 1.9em; min-height: 0; height: 1.7em; margin: -.15em -.3em 0 .4em; padding: 0; border: 0; background: none; font-size: 1.15em; line-height: 1; }
 .dogbox .close:hover { background: rgb(21 24 30 / .08); }
 
+/* Облачко: то, что пёс сейчас говорит или слышит. Хвостик показывает на его пасть, место считает steppe.js */
+.dogbox[data-bubble] .say { align-self: start; max-height: 58cqb; margin: var(--pad) var(--pad) 13px; padding: .55em .85em .65em; border-radius: 14px; background: #fff; box-shadow: 0 1px 4px rgb(21 24 30 / .2); }
+.dogbox[data-bubble] .say::after { content: ""; position: absolute; top: calc(100% - 1px); left: clamp(16px, calc(var(--mouth) - var(--pad)), calc(100% - 34px)); border: solid transparent; border-width: 13px 12px 0 2px; border-top-color: #fff; }
+.dogbox[data-bubble] .say.alone::after { display: none; }
+.dogbox[data-view=permit] .say { align-self: start; max-height: 62cqb; overflow-y: auto; pointer-events: auto; }
+
 /* Кнопки и поле. Поле всегда внизу, на одном и том же месте. */
 .dogbox .do { display: flex; gap: 8px; padding: 0 var(--pad); }
 .dogbox :is(.do, .ask) button:not(.link), .dogbox .ask input { min-height: var(--tall); height: var(--tall); padding: 0 .78em; font-size: .94em; line-height: 1; }
 .dogbox .do button { flex: 0 1 auto; gap: .3em; white-space: nowrap; }
 .dogbox .do button.marked { background: #fff; }
-.dogbox .ask { display: flex; align-items: center; gap: 10px; padding: calc(var(--pad) * .6) var(--pad) calc(var(--pad) * .8); }
+.dogbox .ask { display: flex; align-items: center; gap: 7px; padding: calc(var(--pad) * .6) var(--pad) calc(var(--pad) * .8); }
 .dogbox .ask input { flex: 1; min-width: 0; width: 0; }
 .dogbox .ask input::placeholder { color: var(--mute); opacity: 1; }
-.dogbox .ask button.link { flex: none; font-size: .87em; }
+.dogbox .ask button.icon { flex: none; width: var(--tall); padding: 0; }
+.dogbox .ask button.icon svg { width: 55%; height: 55%; }
+.dogbox[data-view=listening] .ask button[aria-pressed=true] { border-color: var(--focus); background: var(--focus); color: #fff; }
 
 /* «Показ»: полоска, из которой видно, что это не настоящее время */
 .dogbox .strip { position: relative; display: flex; align-items: center; gap: 10px; padding: 4px var(--pad) 5px; background: #2c313a; color: #fff; font-size: .87em; }

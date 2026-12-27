@@ -2,10 +2,14 @@
 export class Alarms {
   list = [];
 
-  /** news: то, что вернул Duty.add(). Если деньги пошли дальше по знакомому следу, обновляем прежнюю тревогу. */
+  /**
+   * news: то, что вернул Duty.add(). Если деньги пошли дальше по знакомому следу, обновляем прежнюю тревогу.
+   * Телепорт и цепочка с одним общим переводом это две разные тревоги.
+   */
   add(news) {
     for (const alarm of news) {
-      const ids = rowsOf(alarm), known = this.list.findIndex(old => [...rowsOf(old)].some(id => ids.has(id)));
+      const ids = idsOf(alarm), known = this.list.findIndex(old =>
+        isSameKind(old.item.kind, alarm.item.kind) && [...idsOf(old)].some(id => ids.has(id)));
       if (known < 0) this.list.push(alarm); else this.list[known] = alarm;
     }
   }
@@ -21,4 +25,10 @@ export class Alarms {
   next() { this.list.push(this.list.shift()); }
 }
 
-const rowsOf = ({ item, trail }) => new Set([...item.rows, ...trail].map(row => row.id));
+/** Крупный перевод бывает началом цепочки, а цепочка с ветками может оказаться ромбом: это всё один след. */
+const TRAIL = new Set(['amount', 'mixed', 'chain', 'diamond']);
+const isSameKind = (a, b) => a === b || (TRAIL.has(a) && TRAIL.has(b));
+
+/** Все переводы тревоги: и дело, и путь до него. */
+export const rowsOf = ({ item, trail }) => [...new Set([...item.rows, ...trail])];
+const idsOf = alarm => new Set(rowsOf(alarm).map(row => row.id));

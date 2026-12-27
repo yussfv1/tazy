@@ -5,7 +5,10 @@ let last = 0;
 
 /** pay('2026-11-10 12:00', 'A', 'B', 50000) */
 export function pay(when, from, to, amount, { channel = 'mobile', city = 'Актобе', age = 400 } = {}) {
-  return { id: `X${String(++last).padStart(5, '0')}`, time: Date.parse(`${when.replace(' ', 'T')}:00Z`), from, to, amount, channel, city, age };
+  return {
+    id: `X${String(++last).padStart(5, '0')}`, time: Date.parse(`${when.replace(' ', 'T')}:00Z`), from, to, amount,
+    channel, city, age,
+  };
 }
 
 /** Обычная жизнь счёта: несколько небольших переводов в разные дни. */

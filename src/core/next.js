@@ -6,11 +6,22 @@ export function trailTo(row, rows) {
   const { wait, share } = NOSE.chain, trail = [row];
   for (;;) {
     const [first] = trail;
-    const before = rows.findLast(item => item.to === first.from && item.time <= first.time && first.time - item.time <= wait
+    const before = rows.findLast(
+      item => item.to === first.from && item.time <= first.time && first.time - item.time <= wait
       && first.amount <= item.amount && first.amount >= item.amount * share && !trail.includes(item));
     if (!before) return trail;
     trail.unshift(before);
   }
+}
+
+/** То же для найденной цепочки: идём назад только по тем переводам, которые сама цепочка и связала. */
+export function trailIn({ rows, next }, row) {
+  const trail = [row];
+  for (let before = row; before;) {
+    before = rows.find(({ id }) => next[id]?.includes(trail[0].id) && !trail.some(other => other.id === id));
+    if (before) trail.unshift(before);
+  }
+  return trail;
 }
 
 /** Сколько деньги в среднем лежали на счетах этого следа. null, если перевод пока один. */

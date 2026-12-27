@@ -1,5 +1,6 @@
-// Файлы самого приложения: два примера. В сборке одним файлом они лежат прямо на странице, иначе берём их рядом, из папки data.
-import { decodeFile } from '../core/csv.js';
+// Файлы самого приложения: два примера. В сборке одним файлом они лежат прямо на странице, иначе берём их рядом,
+// из папки data.
+import { decodeFile } from '../core/table.js';
 
 export async function ownFile(path) {
   const inside = document.getElementById(path);

@@ -1,15 +1,31 @@
 // Второй файл: сколько и когда пришло на крипто-кошельки. Хватает трёх колонок: кошелёк, сумма, время.
-import { aboutAmount, aboutTime, columnNames, parseAmount, parseTime, readTable } from '../core/csv.js';
+import { aboutAmount, aboutTime, parseAmount, parseTime } from '../core/csv.js';
+import { columnNames, readTable } from '../core/table.js';
 
 export const COIN_COLUMNS = [
-  { key: 'wallet', title: 'Номер кошелька', example: 'WAL0007', names: ['wallet_id', 'wallet_address', 'address', 'кошелёк', 'кошелек'] },
-  { key: 'amount', title: 'Сколько пришло, в тенге', example: '393400', names: ['amount_kzt', 'сумма', 'сумма_в_тенге'] },
-  { key: 'timestamp', title: 'Дата и время', example: '2026-11-24 13:31:08', names: ['time', 'datetime', 'время', 'дата', 'дата_и_время'] },
+  {
+    key: 'wallet',
+    title: 'Номер кошелька',
+    example: 'WAL0007',
+    names: ['wallet_id', 'wallet_address', 'address', 'кошелёк', 'кошелек'],
+  },
+  {
+    key: 'amount', title: 'Сколько пришло, в тенге', example: '393400',
+    names: ['amount_kzt', 'сумма', 'сумма_в_тенге'],
+  },
+  {
+    key: 'timestamp',
+    title: 'Дата и время',
+    example: '2026-11-24 13:31:08',
+    names: ['time', 'datetime', 'время', 'дата', 'дата_и_время'],
+  },
 ];
 
 export function readCoins(text) {
   const table = readTable(text, COIN_COLUMNS, readCoin);
-  return table.error && isBank(text) ? { ...table, error: 'Это банковские переводы, а здесь нужен файл с кошельками.' } : table;
+  return table.error && isBank(text)
+    ? { ...table, error: 'Это банковские переводы, а здесь нужен файл с кошельками.' }
+    : table;
 }
 
 function readCoin(value, seen, line) {

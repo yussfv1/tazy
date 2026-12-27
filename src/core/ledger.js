@@ -1,11 +1,11 @@
 // Книга счетов: кто кому платил, какая сумма для счёта обычная, где магазины, а где люди.
 import { DAY } from './words.js';
-import { CALM } from './nose.js';
+import { CALM, NOSE } from './nose.js';
 
 export function buildLedger(rows) {
   const accounts = new Map();
   const open = id => {
-    if (!accounts.has(id)) accounts.set(id, { id, in: [], out: [], age: null, shop: false, hub: false, sorted: null });
+    if (!accounts.has(id)) accounts.set(id, { id, in: [], out: [], age: null, shop: false, hub: false, once: false, sorted: null });
     return accounts.get(id);
   };
   for (const row of rows) {
@@ -17,12 +17,31 @@ export function buildLedger(rows) {
 
   const span = rows.length ? (rows.at(-1).time - rows[0].time) / DAY : 0;
   for (const account of accounts.values()) {
-    account.shop = looksLikeShop(account, span);
+    account.once = comeOnce(account);
+    account.shop = looksLikeShop(account, span) || looksLikeTrade(account);
     account.hub = looksLikeHub(account);
   }
 
   const personal = rows.filter(row => !accounts.get(row.to).shop).map(row => row.amount).sort((a, b) => a - b);
-  return { rows, accounts, typicalLarge: personal[Math.floor(personal.length * 0.75)] ?? 0, get: id => accounts.get(id) };
+  const scale = scaleOf(personal);
+  return {
+    rows, accounts, scale,
+    typicalLarge: personal[Math.floor(personal.length * 0.75)] ?? 0,
+    scaled: limit => limit * scale, // граница в тенге для этого файла
+    get: id => accounts.get(id),
+  };
+}
+
+/**
+ * На сколько умножить границы в тенге, если суммы в файле заметно меньше обычных: 1, 0,5, 0,2, 0,1 и так далее.
+ * Шаги крупные, поэтому границы остаются круглыми, а на обычном файле не двигаются совсем.
+ */
+function scaleOf(sorted) {
+  if (sorted.length < NOSE.scale.enough) return 1;
+  const ratio = sorted[sorted.length >> 1] / NOSE.scale.usual, power = 10 ** Math.floor(Math.log10(ratio));
+  const away = step => Math.abs(Math.log(ratio / step));
+  return Math.min(1,
+    [1, 2, 5, 10].map(step => step * power).reduce((best, step) => (away(step) < away(best) ? step : best)));
 }
 
 /** Магазин сам не отправляет, а платят ему много разных людей в разные дни. */
@@ -32,6 +51,47 @@ function looksLikeShop(account, span) {
   const payers = new Set(account.in.map(row => row.from)).size;
   const days = new Set(account.in.map(row => Math.floor(row.time / DAY))).size;
   return payers >= enough && days >= Math.max(least, Math.min(most, span * share));
+}
+
+/**
+ * Торговая точка с расходами: поставщик, аренда, зарплаты. Платят ей почти каждый день, покупатели возвращаются, а
+ * выручка сразу не уходит.
+ */
+function looksLikeTrade({ in: income, out, once }) {
+  const { payers: enough, days: least, often, left, calm, back } = CALM.trade;
+  if (income.length < enough || !out.length || once) return false;
+  const payers = new Set(income.map(row => row.from)), came = byDay(income), gone = byDay(out);
+  const life = dayOf(income.at(-1)) - dayOf(income[0]) + 1;
+  if (payers.size < enough || came.size < Math.max(least, life * often)) return false;
+  const quiet = [...came].filter(([day, sum]) => (gone.get(day) ?? 0) < sum * left).length;
+  const returned = new Set(out.map(row => row.to).filter(id => payers.has(id))).size;
+  return quiet >= came.size * calm && returned <= payers.size * back;
+}
+
+const dayOf = row => Math.floor(row.time / DAY);
+/** Платит много людей, и почти никто не вернулся в другой день. К продавцу часть покупателей приходит снова. */
+function comeOnce({ in: income }) {
+  const first = new Map(), loyal = new Set(), { payers, again } = CALM.trade;
+  for (const row of income) {
+    if (!first.has(row.from)) first.set(row.from, dayOf(row));
+    else if (first.get(row.from) !== dayOf(row)) loyal.add(row.from);
+  }
+  return first.size >= payers && loyal.size < first.size * again;
+}
+function byDay(rows) {
+  const days = new Map();
+  for (const row of rows) days.set(dayOf(row), (days.get(dayOf(row)) ?? 0) + row.amount);
+  return days;
+}
+
+/** Кому счёт платит не первый день: работник, поставщик, родственник. least: сколько времени должно пройти. */
+export function regularsOf({ out }, least = DAY) {
+  const first = new Map(), regulars = new Set();
+  for (const { to, time } of out) {
+    if (!first.has(to)) first.set(to, time);
+    else if (time - first.get(to) >= least) regulars.add(to);
+  }
+  return regulars;
 }
 
 /** Касса организации: сотни переводов за день. Там нельзя сказать, что ушли те же самые деньги, которые пришли. */
@@ -55,7 +115,8 @@ export function usualAmount(account, row) {
 
 /**
  * Строки списка со временем в промежутке (after, until]. Список уже отсортирован по времени.
- * Чтобы взять и саму минуту after, передают after - 1: время в файле бывает без секунд, и что было раньше, оно не говорит.
+ * Чтобы взять и саму минуту after, передают after - 1: время в файле бывает без секунд, и что было раньше, оно
+ * не говорит.
  */
 export const between = (list, after, until) => list.slice(...range(list, after, until));
 
@@ -76,7 +137,8 @@ export function lowerBound(list, target, key) {
 
 /**
  * Двигаем по списку окно длиной period и для каждой операции смотрим, что было сразу после неё.
- * visit(start, end, ...counts): в окне строки с номерами от start до end, counts это сколько в нём разных значений у каждого из keys.
+ * visit(start, end, ...counts): в окне строки с номерами от start до end, counts это сколько в нём разных значений
+ * у каждого из keys.
  * Если visit вернул номер, окно сразу переезжает туда. Список проходим один раз, поэтому большой файл не тормозит.
  */
 export function eachWindow(list, period, keys, visit) {
@@ -115,8 +177,19 @@ export function groupBy(list, key) {
   return groups;
 }
 
-/** По этой строчке узнаём тот же самый перевод. Одного номера мало: в новом файле с него могли начать другой день, а сумму исправить. */
-export const printOf = ({ id, time, from, to, amount, channel, city, age }) => [id, time, from, to, amount, channel, city, age].join('|');
+/** Сколько раз в списке встретилось каждое значение: «кому → сколько переводов». */
+export function countBy(list, key) {
+  const counts = new Map();
+  for (const item of list) counts.set(item[key], (counts.get(item[key]) ?? 0) + 1);
+  return counts;
+}
+
+/**
+ * По этой строчке узнаём тот же самый перевод. Одного номера мало: в новом файле с него могли начать другой день,
+ * а сумму исправить.
+ */
+export const printOf = ({ id, time, from, to, amount, channel, city, age }) =>
+  [id, time, from, to, amount, channel, city, age].join('|');
 
 /** Быстрая сумма любого куска списка: sums(list)(from, to). */
 export function sums(list) {
@@ -124,6 +197,9 @@ export function sums(list) {
   list.forEach((row, i) => { upTo[i + 1] = upTo[i] + row.amount; });
   return (from, to) => upTo[to] - upTo[from];
 }
+
+/** Все переводы счёта. Перевод самому себе есть и в приходе, и в расходе, но это одна операция. */
+export const movesOf = account => [...new Set([...account.in, ...account.out])];
 
 export const total = rows => rows.reduce((sum, row) => sum + row.amount, 0);
 export const distinct = (rows, key) => new Set(rows.map(row => row[key])).size;

@@ -1,6 +1,7 @@
-// Открыть файл с переводами. Edge и Chrome дают ручку файла, и пёс потом заметит в нём новые строки. Остальным хватает обычного выбора.
+// Открыть файл с переводами. Edge и Chrome дают ручку файла, и пёс потом заметит в нём новые строки. Остальным
+// хватает обычного выбора.
 import { canWatch, pickFile } from '../dog/watch-file.js';
-import { openFile, openHandle } from './app.js';
+import { openFile, openHandle } from './files.js';
 import { el } from './dom.js';
 
 export async function chooseFile(tab) {
@@ -11,6 +12,10 @@ export async function chooseFile(tab) {
 }
 
 function plainChoice(tab) {
-  const input = el('input', { type: 'file', accept: '.csv,text/csv', onchange: () => input.files[0] && openFile(input.files[0], null, tab) });
+  const input = el('input', {
+    type: 'file',
+    accept: '.csv,text/csv',
+    onchange: () => input.files[0] && openFile(input.files[0], null, tab),
+  });
   input.click();
 }

@@ -14,7 +14,7 @@ import { readCoins } from '../src/crypto/read.js';
 import { simpleRules } from '../src/fox/rivals.js';
 import { checkTowns } from '../tools/check.mjs';
 import { addMonths, liveMonth, middle } from '../tools/duty.mjs';
-import { runExam } from '../tools/exam.mjs';
+import { EXAMS, runExam } from '../tools/exam.mjs';
 
 const file = path => new URL(`../${path}`, import.meta.url);
 const plain = text => String(text).replace(/[\u00A0\u202F]/g, ' ');
@@ -133,11 +133,14 @@ test('docs/pdf.md: проверка на 60 городах и сравнение
 });
 
 const noPython = spawnSync('python3', ['--version']).status !== 0 && 'нет Python 3';
-test('docs/pdf.md: чужой экзамен', { skip: noPython }, () => {
-  checkLine('Чужой экзамен, 40 файлов, знакомые схемы', runExam('first'));
-  const second = runExam('second');
-  checkLine('Чужой экзамен, 40 файлов, новые схемы', second);
-  has('README.md', `на чужих схемах, которых он не знал, ${percent(second.recall)}`);
+test('экзамены чужого автора в docs/pdf.md, tests/exam/README.md и README.md', { skip: noPython }, () => {
+  let last;
+  for (const [i, name] of Object.keys(EXAMS).entries()) {
+    last = runExam(name);
+    for (const path of ['docs/pdf.md', 'tests/exam/README.md'])
+      hasLine(path, `| ${i + 1} | `, ` | ${percent(last.recall)} | ${percent(last.precision)} |`);
+  }
+  has('README.md', `на других файлах того же экзамена он находит ${percent(last.recall)}`);
 });
 
 test('docs/pdf.md: телепорт простые правила не видят совсем', () => {

@@ -1,6 +1,6 @@
 // СВОЙ ПРИЗНАК. Кольцо: деньги прошли через несколько счетов и вернулись туда, откуда вышли.
 // Так накручивают обороты и запутывают след. В списке примеров из условия этого признака нет.
-import { money, plural, share, took } from '../words.js';
+import { money, people, percent, plural, share, took } from '../words.js';
 import { between } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
@@ -8,7 +8,8 @@ export default {
   finds: [
     {
       id: 'ring', name: 'Кольцо', own: true, weight: NOSE.ring.weight,
-      about: `Деньги, от ${money(NOSE.ring.minAmount)}, прошли по кругу через 3–6 счетов и за трое суток почти целиком вернулись к началу.`,
+      about: `Деньги, от ${money(NOSE.ring.minAmount)}, прошли по кругу через 3–6 счетов и за трое суток почти целиком вернулись к началу. `
+        + 'Или четверо и больше вернули деньги отправителю, и каждый оставил себе одну и ту же долю.',
     },
   ],
 
@@ -28,8 +29,40 @@ export default {
         );
       }
     }
+    for (const account of book.accounts.values()) {
+      if (account.shop || account.hub) continue;
+      for (const pairs of sameFees(findReturns(account, minAmount, free))) {
+        const rows = pairs.flatMap(({ sent, back }) => [sent, back]), fee = pairs[0].fee;
+        report.open('ring', rows, { hub: account.id, fee });
+        const text = `${people(pairs.length)} вернули деньги отправителю, и каждый оставил себе ${percent(fee)}`;
+        for (const row of rows) report.note(row, 'ring', weight, text);
+      }
+    }
   },
 };
+
+/** Кто вернул почти всё, что ему прислали: { sent, back, fee: какую долю оставил себе } */
+function findReturns(account, minAmount, free) {
+  const { share: least, back: wait } = NOSE.ring, used = new Set(), known = new Set();
+  return account.out.filter(row => row.amount >= minAmount && free(row)).flatMap(sent => {
+    const back = between(account.in, sent.time, sent.time + wait).find(row => row.from === sent.to && !used.has(row)
+      && row.amount < sent.amount && row.amount >= sent.amount * least && free(row));
+    if (!back || known.has(sent.to)) return [];
+    used.add(back);
+    known.add(sent.to);
+    return [{ sent, back, fee: 1 - back.amount / sent.amount }];
+  });
+}
+
+/** Собираем вместе тех, у кого доля совпала до сотых процента. */
+function sameFees(pairs) {
+  const groups = [];
+  for (const pair of pairs.sort((a, b) => a.fee - b.fee)) {
+    if (groups.length && pair.fee - groups.at(-1)[0].fee <= NOSE.ring.sameFee) groups.at(-1).push(pair);
+    else groups.push([pair]);
+  }
+  return groups.filter(group => group.length >= NOSE.ring.people);
+}
 
 /** Ищем продолжение пути, пока он не вернётся на первый счёт. */
 function closeRing(book, path, free) {

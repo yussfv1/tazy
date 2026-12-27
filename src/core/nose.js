@@ -17,9 +17,14 @@ export const NOSE = {
     pairWeight: 45,
   },
   // Кольцо: деньги прошли по кругу и вернулись к началу. share: сколько осталось после каждого шага, whole: после всех
-  ring: { minAmount: 20_000, period: 3 * DAY, share: 0.9, whole: 0.7, maxSteps: 6, weight: 80 },
-  // Сборщик: много разных людей → один счёт → всё ушло дальше. slow: второй проход для тех, кто собирает не спеша
-  collector: { payers: 5, period: 2 * DAY, slow: 3 * DAY, drain: DAY, share: 0.7, weight: 75, quietWeight: 15 },
+  // Туда и обратно: people человек вернули деньги за back суток, и доля, которую они оставили себе, почти одна и та же
+  ring: {
+    minAmount: 20_000, period: 3 * DAY, share: 0.9, whole: 0.7, maxSteps: 6, weight: 80,
+    people: 4, back: 4 * DAY, sameFee: 0.0005,
+  },
+  // Сборщик: много разных людей → один счёт → всё ушло дальше. slow: второй проход для тех, кто собирает не спеша,
+  // part: какую долю собранного должен уносить один перевод, чтобы это был вывод, а не мелкая трата
+  collector: { payers: 5, period: 2 * DAY, slow: 3 * DAY, drain: DAY, part: 0.1, share: 0.7, weight: 75, quietWeight: 15 },
   // Быстрый сборщик: людей меньше, но деньги проходят через счёт насквозь за считаные часы. minTotal: мелочь так
   // ходит и у обычных людей
   rush: { payers: 2, pause: 3 * HOUR, share: 0.8, minTotal: 200_000, weight: 75 },
@@ -27,7 +32,8 @@ export const NOSE = {
   // заметных сумм файла
   volley: { payers: 4, pause: 15 * MINUTE, large: 3 },
   // Наживка: счёт раздаёт небольшие суммы, а люди возвращают ему в разы больше
-  bait: { people: 3, answer: 1.5 * DAY, period: 3 * DAY, ratio: 4, weight: 78 },
+  // profit: во сколько раз больше взноса вернули, more: во сколько раз следующий взнос крупнее первого
+  bait: { people: 3, answer: 1.5 * DAY, period: 3 * DAY, ratio: 4, profit: [1.02, 2], more: 2, weight: 78 },
   // Пирамида: вкладчикам возвращают больше, чем они принесли, из денег следующих. profit: во сколько раз больше,
   // fresh: сколько часов назад пришли чужие деньги
   pyramid: { people: 3, period: 14 * DAY, profit: [1.02, 3], fresh: 24, share: 0.8, minAmount: 5_000, weight: 78 },
@@ -36,7 +42,12 @@ export const NOSE = {
   pack: { accounts: 3, receivers: 3, pause: 6 * HOUR, near: 30, minTotal: 50_000, weight: 78 },
   // Под копирку: разные люди повторяют одни и те же платежи, и суммы растут. ratio: во сколько раз больше следующая,
   // cards, quick, burst: сколько карт, как быстро идёт второе списание и за сколько времени проверили все карты
-  copy: { people: 3, ratio: 2, pause: 3 * DAY, near: 15, cards: 4, quick: 30 * MINUTE, burst: 6 * HOUR, weight: 78 },
+  // crowd: сколько людей нужно, если шагов только два, bills: сколько одинаковых счетов они оплатили
+  // probe: сначала мелочь, потом сумма в ratio раз больше
+  copy: {
+    people: 3, ratio: 2, pause: 3 * DAY, near: 15, cards: 4, quick: 30 * MINUTE, burst: 6 * HOUR, crowd: 5, bills: 3,
+    probe: { small: 1000, ratio: 100, wait: 6 * HOUR, period: 7 * DAY }, weight: 78,
+  },
   // Дубль: ту же сумму тут же заплатили второй раз, и всегда одному и тому же. count: сколько разных сумм
   double: { count: 3, wait: 6 * HOUR, period: 7 * DAY, minTotal: 50_000, weight: 78 },
   // Дробление: несколько переводов чуть ниже круглой суммы. rounds: какие суммы считаем круглыми

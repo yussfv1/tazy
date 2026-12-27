@@ -1,8 +1,9 @@
 // Риск счёта. Он зависит от роли в деле: тот, кто первым отправил деньги, скорее всего пострадавший,
 // а не мошенник. Поэтому у начала следа риск средний и совет «спросить владельца», а не высокий.
-import { after, clock, gap, lowerFirst, money, people, plural, share, times, took, transfers } from './words.js';
+import { after, clock, gap, lowerFirst, money, people, percent, plural, share, times, took, transfers } from './words.js';
 import { distinct, groupBy, total } from './ledger.js';
 import { QUIET, ROLE_WEIGHT, VICTIM_LIMIT } from './nose.js';
+import { repeated } from './signs/copy.js';
 import { combine, levelOf, mainReason, topReasons } from './score.js';
 
 const ROLES = {
@@ -45,10 +46,11 @@ export function scoreAccounts(book, cases) {
 }
 
 const BY_KIND = {
-  bait({ rows, hub, given }, note) {
+  bait({ rows, hub, till = hub, given }, note) {
     const gone = rows.filter(row => row.from === hub && !given.includes(row));
-    const back = rows.filter(row => row.to === hub);
-    note(hub, 'bait', `Раздал людям небольшие суммы, а они прислали ему ${money(total(back))}`);
+    const back = rows.filter(row => row.to === till), came = money(total(back));
+    note(hub, 'bait', `Раздал людям небольшие суммы, а они ${till === hub ? 'прислали ему' : 'отправили на другой счёт'} ${came}`);
+    if (till !== hub) note(till, 'collector', `Сюда прислали ${came} те, кому перед этим показали лёгкую прибыль`);
     for (const row of back)
       note(row.from, 'lured', `Получил немного, а потом отправил ${money(row.amount)}. Возможно, человека обманули`);
     for (const row of gone)
@@ -77,25 +79,34 @@ const BY_KIND = {
     note(from, 'doubled', `Уже заплаченные суммы ушли отсюда ещё раз: ${transfers(rows.length)}, вместе ${sum}`);
     note(to, 'double', `Получил ${times(rows.length)} те же суммы, что перед этим ушли другим людям, вместе ${sum}`);
   },
-  copy({ rows }, note) {
-    const senders = distinct(rows, 'from');
-    const one = distinct(rows, 'to') === 1;
-    const others = plural(senders - 1, 'человек', 'человека', 'человек');
-    for (const [id, own] of groupBy(rows, row => row.from)) {
-      if (one)
+  copy({ rows, way }, note) {
+    const paid = repeated(rows, way), others = distinct(paid, 'from') - 1;
+    const also = plural(others, 'человек', 'человека', 'человек');
+    for (const [id, own] of groupBy(paid, row => row.from)) {
+      if (way === 'cards')
         note(id, 'tested',
-          `Этой картой заплатили ровно то же, что и картами ещё ${plural(senders - 1, 'человека', 'человек', 'человек')}. Возможно, её данные украли`);
-      else note(id, 'lured',
-        `Отправил ${money(total(own))} по тем же шагам, что и ещё ${others}. Возможно, человека обманули`);
+          `Этой картой заплатили ровно то же, что и картами ещё ${plural(others, 'человека', 'человек', 'человек')}. Возможно, её данные украли`);
+      else if (way === 'probe')
+        note(id, 'lured',
+          `Отправил ${money(own[0].amount)}, а потом ${money(total(own.slice(1)))} на тот же счёт. Так же сделали ещё ${also}. Возможно, доступ к счёту украли`);
+      else note(id, 'lured', `Отправил ${money(total(own))} по тем же шагам, что и ещё ${also}. Возможно, человека обманули`);
     }
-    for (const [id, own] of groupBy(rows, row => row.to)) note(id, 'receiver', one
-      ? 'Здесь проверяли чужие карты. Владелец мог об этом не знать'
-      : `Получил одинаковые платежи от ${plural(distinct(own, 'from'), 'человека', 'человек', 'человек')}, вместе ${money(total(own))}`);
+    for (const row of rows) if (!paid.includes(row)) note(row.to, 'end', gathered(row.from, row));
+    for (const [id, own] of groupBy(paid, row => row.to)) {
+      const from = plural(distinct(own, 'from'), 'человека', 'человек', 'человек'), sum = money(total(own));
+      if (way === 'cards') note(id, 'receiver', 'Здесь проверяли чужие карты. Владелец мог об этом не знать');
+      else if (way === 'probe') note(id, 'end', `Получил от ${from} сначала мелочь, а потом крупные суммы, вместе ${sum}`);
+      else note(id, 'receiver', `Получил одинаковые платежи от ${from}, вместе ${sum}`);
+    }
   },
   chain: noteTrail,
   diamond: noteTrail,
-  ring({ rows }, note) {
-    for (const row of rows)
+  ring({ rows, hub, fee }, note) {
+    if (hub) {
+      note(hub, 'ring', `Отправил деньги, и ${people(rows.length / 2)} вернули их, оставив себе по ${percent(fee)}`);
+      for (const row of rows) if (row.to === hub)
+        note(row.from, 'ring', `Вернул почти всё, что получил, ${money(row.amount)}, и оставил себе ${percent(fee)}, как и остальные`);
+    } else for (const row of rows)
       note(row.from, 'ring', `Через этот счёт деньги прошли по кругу и вернулись: ${money(row.amount)}`);
   },
   collector({ rows, hub }, note) {

@@ -1,6 +1,7 @@
 // Что говорит пёс. Здесь только слова и числа из разбора: про окошко и рисунок этот файл не знает.
 // Фраза это список кусков: { strong } главное, { wide } подробность, её видно только в большом окошке.
-import { clock, money, number, people, plural, share, took, transfers } from '../core/words.js';
+import { clock, money, number, people, percent, plural, share, took, transfers } from '../core/words.js';
+import { repeated } from '../core/signs/copy.js';
 import { distinct, total } from '../core/ledger.js';
 
 export const bills = count => plural(count, 'счёт', 'счёта', 'счетов');
@@ -9,10 +10,12 @@ const span = rows => took(rows[0].time, rows.at(-1).time);
 
 /** Схемы, где деньги уже дошли. В окошке помещается две строки, поэтому рассказ короче, чем в карточке дела. */
 const SHORT = {
-  ring: ({ amount, rows }) => [
+  ring: ({ amount, rows, hub, fee }) => (hub ? [
+    { strong: `${people(rows.length / 2)} вернули ${money(amount)}` }, `, и каждый оставил себе ${percent(fee)}.`,
+  ] : [
     { strong: `${money(amount)} прошли по кругу` }, ` и через ${span(rows)} вернулись`, { wide: ' на тот же счёт' },
     '.',
-  ],
+  ]),
   diamond: ({ amount, rows }) => [
     { strong: `${money(amount)} разделили на части` },
     `, а через ${span(rows)} собрали`,
@@ -25,11 +28,11 @@ const SHORT = {
       out ? `, и ${share(out, amount)} уже ушло дальше.` : ' на один счёт.',
     ];
   },
-  bait: ({ amount, rows, hub, given }) => {
-    const back = rows.filter(row => row.to === hub);
+  bait: ({ amount, rows, hub, till = hub, given }) => {
+    const back = rows.filter(row => row.to === till);
     return [
       `Счёт раздал ${money(total(given))}, а `,
-      { strong: `${people(distinct(back, 'from'))} вернули ${money(amount)}` }, '.',
+      { strong: `${people(distinct(back, 'from'))} отправили ${money(amount)}` }, '.',
       { wide: ' Похоже на обман с «инвестициями».' },
     ];
   },
@@ -45,9 +48,10 @@ const SHORT = {
     { strong: `${money(amount)} заплатили второй раз` },
     ', и всё на один счёт', { wide: '. Те же суммы перед этим ушли другим людям' }, '.',
   ],
-  copy: ({ rows }) => [
-    { strong: `${people(distinct(rows, 'from'))} заплатили под копирку` },
-    ': те же суммы, тем же получателям', { wide: ', и каждый раз всё больше' }, '.',
+  copy: ({ rows, way }) => [
+    { strong: `${people(distinct(repeated(rows, way), 'from'))} заплатили под копирку` },
+    way === 'probe' ? ': сначала мелочь, потом крупная сумма' : ': те же суммы, тем же получателям',
+    { wide: way === 'prepay' ? ', и каждый раз всё больше' : '' }, '.',
   ],
   split: ({ amount, rows }) => {
     const receivers = distinct(rows, 'to');

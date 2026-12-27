@@ -1,7 +1,7 @@
 // Экран «Точность»: программа строит выдуманный город с мошенниками, пёс ищет их, а мы сверяем с правильными ответами.
 import { answersCsv, transfersCsv } from '../core/results.js';
 import { decodeFile } from '../core/csv.js';
-import { money, number, times } from '../core/words.js';
+import { money, number, percent, times } from '../core/words.js';
 import { readAnswers } from '../fox/answers.js';
 import { addUp, checkTown, compare } from '../fox/check.js';
 import { addCoins, checkCoins } from '../fox/coins.js';
@@ -201,5 +201,4 @@ function ownAnswers(refresh) {
         mistakes('Ложные тревоги', show.extra, openRow))]));
 }
 
-const percent = share => `${(share * 100).toFixed(1).replace('.', ',')}%`;
 const fact = (value, name) => el('div', null, el('dt', null, name), el('dd', null, value));

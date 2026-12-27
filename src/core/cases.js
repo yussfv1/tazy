@@ -1,10 +1,10 @@
 // Дела: каждую найденную схему превращаем в понятную карточку с заголовком, историей и советом.
-import { clock, day, duration, gap, money, number, people, plural, share, times, took, transfers } from './words.js';
+import { clock, day, duration, gap, money, number, people, percent, plural, share, times, took, transfers } from './words.js';
 import { distinct, groupBy, highest, total } from './ledger.js';
 import { moneyNow } from './money-now.js';
 import { NOSE } from './nose.js';
 import { sentFirst } from './roles.js';
-import { steps } from './signs/copy.js';
+import { repeated, steps } from './signs/copy.js';
 
 export function describeCases(found, book) {
   const cases = found.map(item => {
@@ -62,7 +62,12 @@ const TEXT = {
     ask: askOwner(rows[0]),
     amount: sentFirst(rows),
   }),
-  ring: (item, rows) => ({
+  ring: ({ hub, fee }, rows) => (hub ? {
+    title: `Туда и обратно: ${people(rows.length / 2)}`,
+    story: `Счёт ${hub} отправил деньги, а ${people(rows.length / 2)} вернули их, и каждый оставил себе ${percent(fee)}. Похоже на плату за то, чтобы прогнать деньги через свой счёт.`,
+    ask: `Узнайте у владельца ${hub}, за что люди оставляли себе ${percent(fee)}`,
+    amount: total(rows.filter(row => row.from === hub)),
+  } : {
     title: `Кольцо: ${plural(rows.length, 'счёт', 'счёта', 'счетов')}`,
     story: `${money(rows[0].amount)} прошли по кругу, и через ${span(rows)} на счёт ${rows[0].from} вернулось ${money(rows.at(-1).amount)}. Обычно так деньги не ходят.`,
     ask: `Узнайте у владельца ${rows[0].from}, зачем деньги ходили по кругу`,
@@ -81,13 +86,13 @@ const TEXT = {
       amount: total(income),
     };
   },
-  bait: ({ hub, given }, rows) => {
-    const back = rows.filter(row => row.to === hub);
+  bait: ({ hub, till = hub, given }, rows) => {
+    const back = rows.filter(row => row.to === till);
     const caught = people(distinct(back, 'from'));
     return {
       title: `Наживка: ${caught}`,
-      story: `Счёт ${hub} раздал ${money(total(given))}, а ${caught} вернули ему ${money(total(back))}. Так заманивают в «инвестиции»: сначала показывают лёгкую прибыль.`,
-      ask: `Спросите тех, кто платил на ${hub}, что им обещали`,
+      story: `Счёт ${hub} раздал ${money(total(given))}, а ${caught} ${till === hub ? 'вернули ему' : `отправили на счёт ${till}`} ${money(total(back))}. Так заманивают в «инвестиции»: сначала показывают лёгкую прибыль.`,
+      ask: `Спросите тех, кто платил на ${till}, что им обещали`,
       amount: total(back),
     };
   },
@@ -111,18 +116,21 @@ const TEXT = {
       amount: total(rows),
     };
   },
-  copy: (item, rows) => {
-    const one = distinct(rows, 'to') === 1, senders = distinct(rows, 'from');
-    return {
-      title: `Под копирку: ${people(senders)}`,
-      story: one
-        ? `С ${plural(senders, 'карты', 'карт', 'карт')} за ${span(rows)} заплатили в одном месте одно и то же: ${steps(rows)}. Так проверяют, работают ли украденные карты.`
-        : `${people(senders)} отправили одни и те же суммы одним и тем же счетам: ${steps(rows)}. Так тянут «предоплату»: каждый раз просят всё больше.`,
-      ask: one
-        ? `Спросите владельца ${rows[0].from}, где сейчас его карта`
-        : `Спросите владельца ${rows[0].from}, за что он платил и что ему обещали`,
-      amount: total(rows),
-    };
+  copy: ({ way }, rows) => {
+    const paid = repeated(rows, way), senders = distinct(paid, 'from'), who = people(senders), [{ from, to }] = rows;
+    const story = {
+      cards: () => `С ${plural(senders, 'карты', 'карт', 'карт')} за ${span(rows)} заплатили в одном месте одно и то же: ${steps(rows)}. Так проверяют, работают ли украденные карты.`,
+      prepay: () => `${who} отправили одни и те же суммы одним и тем же счетам: ${steps(rows)}. Так тянут «предоплату»: каждый раз просят всё больше.`,
+      bills: () => `${who} оплатили один и тот же список счетов: ${steps(rows)}. Похоже, платежи за них составил кто-то один.`,
+      probe: () => `${who} отправили на счёт ${to} сначала мелочь, а потом крупные суммы, всего ${money(total(paid))}. Так проверяют доступ к чужому счёту, прежде чем забрать всё.`,
+    }[way]();
+    const ask = {
+      cards: `Спросите владельца ${from}, где сейчас его карта`,
+      prepay: `Спросите владельца ${from}, за что он платил и что ему обещали`,
+      bills: `Спросите владельца ${from}, откуда у него эти счета на оплату`,
+      probe: `Спросите владельца ${from}, сам ли он отправил деньги на счёт ${to}`,
+    }[way];
+    return { title: `Под копирку: ${who}`, story, ask, amount: total(paid) };
   },
   double: (item, rows) => {
     const [{ from, to }] = rows;

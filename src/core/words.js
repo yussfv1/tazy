@@ -59,6 +59,9 @@ export const after = ms => (ms < MINUTE / 2 ? 'меньше чем через м
 /** Какая часть денег ушла: «96%» или «всё» */
 export const share = (part, whole) => (part >= whole ? 'всё' : `${Math.round(part / whole * 100)}%`);
 
+/** Доля с десятыми: 0.013 → «1,3%» */
+export const percent = share => `${(share * 100).toFixed(1).replace('.', ',')}%`;
+
 export const clock = time => { const d = new Date(time); return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`; };
 export const day = time => { const d = new Date(time); return `${d.getUTCDate()}${NBSP}${MONTHS[d.getUTCMonth()]}`; };
 export const dayAndClock = time => `${day(time)}, ${clock(time)}`;

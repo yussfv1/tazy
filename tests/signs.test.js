@@ -280,3 +280,41 @@ test('крупная сумма по частям: подряд и одному 
   const slow = parts.map((row, i) => ({ ...row, time: row.time + i * 20 * 60 * 60 * 1000 }));
   assert.deepEqual(study([...life, ...slow]).kinds, [], 'в разные дни это просто переводы');
 });
+
+test('под копирку: сначала мелочь для пробы, потом крупная сумма на тот же счёт', () => {
+  const probes = [1, 2, 3].flatMap(i => [
+    pay(`2026-11-1${i} 03:00`, `V${i}`, 'X', 150), pay(`2026-11-1${i} 03:40`, `V${i}`, 'X', 400_000 + i * 1000)]);
+  const { cases, accounts } = study([...probes, pay('2026-11-13 04:30', 'X', 'Z', 1_190_000)]);
+  assert.deepEqual(cases.map(item => item.kind), ['copy']);
+  assert.equal(cases[0].amount, 1_206_450);
+  assert.equal(cases[0].rows.length, 7, 'и то, что ушло дальше');
+  assert.ok(accounts.get('X').risk.score >= 70 && accounts.get('V1').victim);
+  assert.deepEqual(study(probes.slice(0, 2)).kinds, [], 'один человек проверил перевод на сто тенге: обычное дело');
+});
+
+test('под копирку: трое оплатили один и тот же список счетов', () => {
+  const bills = sums => ['A', 'B', 'C'].flatMap((from, i) => sums.map((sum, j) =>
+    pay(`2026-11-1${i} 1${j}:30`, from, `R${j}`, sum)));
+  assert.deepEqual(study(bills([48_213, 121_007, 35_440])).kinds, ['copy']);
+  assert.deepEqual(study(bills([5000, 5000, 5000])).kinds, [], 'поровну скидываются и друзья');
+});
+
+test('наживка: взнос берут на один счёт, а прибыль присылают с другого', () => {
+  const tasks = ['A', 'B', 'C'].flatMap((who, i) => [
+    pay(`2026-11-1${i} 11:00`, who, 'КАССА', 10_000 + i * 1000), pay(`2026-11-1${i} 11:40`, 'РОБОТ', who, 12_500),
+    pay(`2026-11-1${i} 15:00`, who, 'КАССА', 180_000)]);
+  const { cases, accounts } = study(tasks);
+  assert.deepEqual(cases.map(item => item.kind), ['bait']);
+  assert.ok(['КАССА', 'РОБОТ'].every(id => accounts.get(id).risk.score >= 70));
+  assert.ok(['A', 'B', 'C'].every(id => accounts.get(id).victim));
+});
+
+test('кольцо туда и обратно: четверо вернули деньги, и каждый оставил себе одну и ту же долю', () => {
+  const loops = keep => [1, 2, 3, 4].flatMap(i => [
+    pay(`2026-11-0${i} 10:00`, 'H', `P${i}`, 100_000 * i),
+    pay(`2026-11-0${i + 2} 11:0${i}`, `P${i}`, 'H', Math.round(100_000 * i * (1 - keep(i))))]);
+  const { cases } = study(loops(() => 0.013));
+  assert.deepEqual(cases.map(item => item.kind), ['ring']);
+  assert.match(cases[0].story, /каждый оставил себе 1,3%/);
+  assert.deepEqual(study(loops(i => i / 100)).kinds, [], 'вернули по-разному: просто долги');
+});

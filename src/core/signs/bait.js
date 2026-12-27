@@ -1,7 +1,7 @@
 // СВОЙ ПРИЗНАК. Наживка: счёт раздаёт людям небольшие суммы, а они вскоре присылают ему в разы больше.
 // Так работают «инвестиции»: сначала человеку показывают лёгкую прибыль, потом он отдаёт всё, что накопил.
 import { money, people, share } from '../words.js';
-import { between, distinct, fitting, total } from '../ledger.js';
+import { between, distinct, eachWindow, fitting, total } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
 export default {
@@ -17,13 +17,11 @@ export default {
     for (const account of book.accounts.values()) {
       if (account.shop || account.hub || account.out.length < NOSE.bait.people) continue;
       const bites = findBites(account, free);
-      for (let start = 0, end; start < bites.length; start = end) {
-        end = start + 1;
-        while (end < bites.length && bites[end].given.time - bites[start].given.time <= NOSE.bait.period) end++;
-        const caught = bites.slice(start, end);
-        if (new Set(caught.map(({ given }) => given.to)).size >= NOSE.bait.people)
-          openCase(account, caught, free, report);
-      }
+      eachWindow(bites, NOSE.bait.period, ['to'], (start, end, caught) => {
+        if (caught < NOSE.bait.people) return;
+        openCase(account, bites.slice(start, end), free, report);
+        return end;
+      });
     }
   },
 };
@@ -36,7 +34,7 @@ function findBites(account, free) {
       .find(row => row.from === given.to && row.amount >= given.amount * ratio && !used.has(row.id) && free(row));
     if (!back) continue;
     used.add(back.id);
-    bites.push({ given, back });
+    bites.push({ given, back, time: given.time, to: given.to });
   }
   return bites;
 }
@@ -47,7 +45,7 @@ function openCase(account, caught, free, report) {
   const later = between(account.out, last - 1, last + NOSE.collector.drain).filter(row =>
     !rows.includes(row) && row.amount >= total(back) * 0.2 && free(row));
   const gone = fitting(later, total(back) * 1.05);
-  report.open('bait', [...rows, ...gone], { hub: account.id });
+  report.open('bait', [...rows, ...gone], { hub: account.id, given });
   const text = `Счёт раздал ${money(total(given))}, а ${people(distinct(back, 'from'))} вернули ему ${money(total(back))}`;
   for (const row of rows) report.note(row, 'bait', NOSE.bait.weight, text);
   for (const row of gone)

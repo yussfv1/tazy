@@ -35,11 +35,15 @@ function nightSeries(rows, report, minTotal) {
   eachWindow(rows, period, ['to'], (start, end, receivers) => {
     // серия могла начаться ночью, а закончиться утром
     if (receivers < count || nights(start, end) * 2 < end - start) return;
-    // Серия длиннее часа: добираем хвост, пока паузы между переводами короткие
-    while (end < rows.length && rows[end].time - rows[end - 1].time <= pause) end++;
+    // Серия длиннее часа: добираем хвост, пока паузы короткие и ночь кончилась не больше часа назад
+    let dark = rows.slice(start, end).findLast(row => isNight(row.time)).time;
+    while (end < rows.length && rows[end].time - rows[end - 1].time <= pause && rows[end].time - dark <= period) {
+      if (isNight(rows[end].time)) dark = rows[end].time;
+      end++;
+    }
     const batch = rows.slice(start, end), large = total(batch) >= minTotal;
     if (large) report.open('night', batch);
-    const text = `Ночью за ${took(batch[0].time, batch.at(-1).time)} со счёта ушло ${transfers(batch.length)} разным людям`;
+    const text = `${isNight(batch.at(-1).time) ? 'Ночью' : 'Ночью и под утро'} за ${took(batch[0].time, batch.at(-1).time)} со счёта ушло ${transfers(batch.length)} разным людям`;
     for (const row of batch) report.note(row, 'night', large ? weight : NOSE.burst.weight, text);
     return end;
   });

@@ -16,8 +16,8 @@ export const NOSE = {
     minAmount: 20_000, wait: 12 * HOUR, share: 0.8, part: 0.1, minSteps: 3, weight: 80, pairWait: 3 * HOUR,
     pairWeight: 45,
   },
-  // Кольцо: деньги прошли по кругу и вернулись к началу
-  ring: { minAmount: 20_000, period: 3 * DAY, share: 0.9, maxSteps: 6, weight: 80 },
+  // Кольцо: деньги прошли по кругу и вернулись к началу. share: сколько осталось после каждого шага, whole: после всех
+  ring: { minAmount: 20_000, period: 3 * DAY, share: 0.9, whole: 0.7, maxSteps: 6, weight: 80 },
   // Сборщик: много разных людей → один счёт → всё ушло дальше. slow: второй проход для тех, кто собирает не спеша
   collector: { payers: 5, period: 2 * DAY, slow: 3 * DAY, drain: DAY, share: 0.7, weight: 75, quietWeight: 15 },
   // Быстрый сборщик: людей меньше, но деньги проходят через счёт насквозь за считаные часы. minTotal: мелочь так
@@ -33,7 +33,7 @@ export const NOSE = {
   pyramid: { people: 3, period: 14 * DAY, profit: [1.02, 3], fresh: 24, share: 0.8, minAmount: 5_000, weight: 78 },
   // Стая: несколько счетов почти одновременно платят одним и тем же людям. near: на сколько соседних переводов
   // смотрим у одного получателя
-  pack: { accounts: 3, receivers: 3, period: 6 * HOUR, near: 30, minTotal: 50_000, weight: 78 },
+  pack: { accounts: 3, receivers: 3, pause: 6 * HOUR, near: 30, minTotal: 50_000, weight: 78 },
   // Под копирку: разные люди повторяют одни и те же платежи, и суммы растут. ratio: во сколько раз больше следующая,
   // cards, quick, burst: сколько карт, как быстро идёт второе списание и за сколько времени проверили все карты
   copy: { people: 3, ratio: 2, pause: 3 * DAY, near: 15, cards: 4, quick: 30 * MINUTE, burst: 6 * HOUR, weight: 78 },
@@ -87,8 +87,10 @@ export const CALM = {
   shop: { payers: 8, days: [3, 7], share: 0.2 },
   // Касса организации: столько отправок за день, что деньги уже не различить
   hub: { transfers: 150 },
+  // Подарок: скидываются почти поровну. spread: во сколько раз самый большой взнос больше самого маленького
   // Зарплата: давний счёт днём платит многим сразу, и деньги пришли на него заранее
   // extra: столько выплат одному человеку за раз уже не зарплата
+  gift: { spread: 3 },
   salary: { workers: 8, period: 2 * HOUR, age: 180, from: 8, to: 20, fresh: 0.2, extra: 3 },
 };
 

@@ -36,8 +36,8 @@ function salary({ in: income, out }, book, alibi) {
 }
 
 /**
- * Настоящую зарплату люди тратят каждый по-своему. Если трое и больше сразу передали её одному и тому же человеку,
- * это не зарплата.
+ * Настоящую зарплату люди тратят каждый по-своему. Если трое передали её одному и тому же человеку или хотя бы половина
+ * сразу отправила всё дальше, это не зарплата.
  */
 function handedOver(rows, book) {
   const { wait, share } = NOSE.chain;
@@ -47,8 +47,8 @@ function handedOver(rows, book) {
 }
 
 /**
- * На подарок люди скидываются из своих денег. Если трём и больше эти деньги только что прислал один и тот же
- * человек, это не подарок.
+ * На подарок люди скидываются из своих денег. Если трём из них эти деньги только что прислал один и тот же человек или
+ * хотя бы половина их только что от кого-то получила, это не подарок.
  */
 function givenBefore(rows, book) {
   const { wait, share } = NOSE.chain;
@@ -58,14 +58,14 @@ function givenBefore(rows, book) {
 }
 
 /**
- * Отвечает, есть ли между двумя строками деньги, которые у трёх и больше людей прошли через одни и те же руки.
- * Считает один раз на весь счёт.
+ * Отвечает, чужие ли деньги между двумя строками: у трёх человек они прошли через одни и те же руки или прошли насквозь
+ * хотя бы у половины. Считает один раз на весь счёт.
  */
 function sameHands(rows, personOf) {
-  const hands = rows.map(row => ({ person: personOf(row) })), times = countBy(hands, 'person'), until = [0];
-  for (const { person } of hands)
-    until.push(until.at(-1) + (person !== undefined && times.get(person) >= NOSE.chain.minSteps ? 1 : 0));
-  return (start, end) => until[end] > until[start];
+  const hands = rows.map(row => ({ person: personOf(row) })), times = countBy(hands, 'person');
+  const count = test => sums(hands.map(({ person }) => ({ amount: Number(person !== undefined && test(person)) })));
+  const passed = count(() => true), shared = count(person => times.get(person) >= NOSE.chain.minSteps);
+  return (start, end) => shared(start, end) > 0 || passed(start, end) * 2 >= end - start;
 }
 
 /** Подарок: много людей прислали одинаковые суммы, и деньги остались у получателя или ушли в магазин. */
@@ -75,15 +75,25 @@ function gift(account, book, alibi) {
   if (income.length < payers) return;
   // покупка в магазине это и есть подарок
   const passed = account.out.filter(row => !book.get(row.to).shop), spent = sums(passed);
-  const isPassed = givenBefore(income, book);
+  const isPassed = givenBefore(income, book), other = otherAmount(income);
   let told = 0; // до этого места переводы уже объяснили
   eachWindow(income, period, ['from', 'amount'], (start, end, friends, amounts) => {
     // картой платят в магазине, а не другу
     if (friends < payers || amounts > 2 || income[start].channel === 'card') return;
-    const last = income[end - 1].time;
-    if (spent(...range(passed, last, last + drain)) >= came(start, end) * share) return;
+    // кто-то мог внести за двоих, но миллион рядом с сотней это не общий сбор
+    const pair = [income[start], income[other[start]] ?? income[start]].map(row => row.amount);
+    if (amounts > 1 && Math.max(...pair) > Math.min(...pair) * CALM.gift.spread) return;
+    if (spent(...range(passed, income[start].time - 1, income[end - 1].time + drain)) >= came(start, end) * share) return;
     if (isPassed(start, end)) return;
-    const text = `Похоже на общий сбор: ${people(friends)} прислали одинаковые суммы, и другим людям эти деньги не ушли`;
+    const text = `Похоже на общий сбор: ${people(friends)} прислали `
+      + `${amounts > 1 ? 'похожие' : 'одинаковые'} суммы, и другим людям эти деньги не ушли`;
     for (told = Math.max(told, start); told < end; told++) alibi.set(income[told].id, { kind: 'gift', text });
   });
+}
+
+/** Для каждой строки номер следующей, где сумма другая. */
+function otherAmount(rows) {
+  const next = new Array(rows.length).fill(rows.length);
+  for (let i = rows.length - 2; i >= 0; i--) next[i] = rows[i].amount === rows[i + 1].amount ? next[i + 1] : i + 1;
+  return next;
 }

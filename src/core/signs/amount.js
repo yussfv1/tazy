@@ -51,7 +51,7 @@ export default {
 /** Вслед за крупным переводом на тот же счёт часто уходит ещё: вор или обманутый человек отправляет всё, что есть. */
 function openCase(row, book, report, alibi, text) {
   const { beside, weight } = NOSE.amount;
-  const others = between(book.get(row.from).out, row.time - beside, row.time + beside)
+  const others = between(book.get(row.from).out, row.time - beside - 1, row.time + beside)
     .filter(other => other !== row && other.to === row.to && !report.isTaken(other) && !alibi.has(other.id));
   report.open('amount', [row, ...others]);
   for (const other of others) report.note(other, 'amount', weight, `Рядом с крупным переводом на тот же счёт. ${text}`);

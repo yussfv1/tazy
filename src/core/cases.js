@@ -81,9 +81,8 @@ const TEXT = {
       amount: total(income),
     };
   },
-  bait: ({ hub }, rows) => {
+  bait: ({ hub, given }, rows) => {
     const back = rows.filter(row => row.to === hub);
-    const given = rows.filter(row => row.from === hub && back.some(({ from }) => from === row.to));
     const caught = people(distinct(back, 'from'));
     return {
       title: `Наживка: ${caught}`,

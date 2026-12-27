@@ -40,7 +40,8 @@ function gather(account, period, free, onward, report) {
 /** Деньги от двух и больше людей прошли через счёт насквозь: пришли и тут же ушли, возможно, несколько раз подряд. */
 function rush(account, free, onward, minTotal, report) {
   const { payers, pause, share: least } = NOSE.rush;
-  const moves = [...account.in.filter(free), ...account.out.filter(onward)].sort((a, b) => a.time - b.time);
+  const moves = [...account.in.filter(free), ...account.out.filter(onward)]
+    .sort((a, b) => a.time - b.time || (b.to === account.id) - (a.to === account.id));
   for (let start = 0, end; start < moves.length; start = end) {
     end = start + 1;
     while (end < moves.length && moves[end].time - moves[end - 1].time <= pause) end++;
@@ -50,9 +51,15 @@ function rush(account, free, onward, minTotal, report) {
     const income = run.filter(row => row.to === account.id);
     const out = run.filter(row => row.from === account.id);
     const came = total(income), gone = total(out);
-    if (distinct(income, 'from') < payers || came < minTotal || gone < came * least || gone > came) continue;
+    if (distinct(income, 'from') < payers || came < minTotal || gone < came * least || !isCovered(run, account.id)) continue;
     openCase(income, out, report);
   }
+}
+
+/** Уйти может только то, что уже пришло. Иначе это другие деньги. */
+function isCovered(rows, id) {
+  let left = 0;
+  return rows.every(row => { left += row.to === id ? row.amount : -row.amount; return left >= 0; });
 }
 
 /** Залп: несколько человек друг за другом прислали крупные суммы, будто по команде. Деньги могли ещё не уйти. */

@@ -44,15 +44,14 @@ export function scoreAccounts(book, cases) {
 }
 
 const BY_KIND = {
-  bait({ rows, hub }, note) {
-    const given = rows.filter(row => row.from === hub);
+  bait({ rows, hub, given }, note) {
+    const gone = rows.filter(row => row.from === hub && !given.includes(row));
     const back = rows.filter(row => row.to === hub);
-    const caught = new Set(back.map(row => row.from));
     note(hub, 'bait', `Раздал людям небольшие суммы, а они прислали ему ${money(total(back))}`);
     for (const row of back)
       note(row.from, 'lured', `Получил немного, а потом отправил ${money(row.amount)}. Возможно, человека обманули`);
-    for (const row of given)
-      if (!caught.has(row.to)) note(row.to, 'end', `Сюда ушли деньги, которые собрал ${hub}: ${money(row.amount)}`);
+    for (const row of gone)
+      if (!back.some(({ from }) => from === row.to)) note(row.to, 'end', `Сюда ушли деньги, которые собрал ${hub}: ${money(row.amount)}`);
   },
   pyramid({ rows, hub }, note) {
     const income = rows.filter(row => row.to === hub), back = rows.filter(row => row.from === hub);

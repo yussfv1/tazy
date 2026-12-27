@@ -1,6 +1,6 @@
 // СВОЙ ПРИЗНАК. Кольцо: деньги прошли через несколько счетов и вернулись туда, откуда вышли.
 // Так накручивают обороты и запутывают след. В списке примеров из условия этого признака нет.
-import { money, plural, took } from '../words.js';
+import { money, plural, share, took } from '../words.js';
 import { between } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
@@ -24,7 +24,7 @@ export default {
       for (const row of ring) {
         report.note(
           row, 'ring', weight,
-          `Деньги прошли круг через ${plural(ring.length, 'счёт', 'счёта', 'счетов')} и за ${time} вернулись к началу`,
+          `Деньги прошли круг через ${plural(ring.length, 'счёт', 'счёта', 'счетов')} и за ${time} вернулись к началу: ${share(ring.at(-1).amount, first.amount)}`,
         );
       }
     }
@@ -33,14 +33,14 @@ export default {
 
 /** Ищем продолжение пути, пока он не вернётся на первый счёт. */
 function closeRing(book, path, free) {
-  const { period, share, maxSteps } = NOSE.ring;
+  const { period, share: least, whole, maxSteps } = NOSE.ring;
   const first = path[0], last = path.at(-1);
-  if (last.to === first.from) return path.length >= 3 ? path : null;
+  if (last.to === first.from) return path.length >= 3 && last.amount >= first.amount * whole ? path : null;
   if (path.length >= maxSteps || book.get(last.to).hub) return null;
 
   const visited = new Set(path.slice(1).map(row => row.from));
   for (const next of between(book.get(last.to).out, last.time - 1, first.time + period)) {
-    if (next.amount > last.amount || next.amount < last.amount * share || visited.has(next.to) || !free(next)) continue;
+    if (next.amount > last.amount || next.amount < last.amount * least || visited.has(next.to) || !free(next)) continue;
     const ring = closeRing(book, [...path, next], free);
     if (ring) return ring;
   }

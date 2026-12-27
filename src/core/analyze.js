@@ -20,7 +20,7 @@ export function analyze(rows) {
 
   const met = new Set();
   for (const row of rows) {
-    const pair = `${row.from}>${row.to}`;
+    const pair = `${row.from}\n${row.to}`;
     row.risk = judge(row, book, report.reasons.get(row.id) ?? [], alibi.get(row.id), met.has(pair));
     row.cases = [];
     met.add(pair);

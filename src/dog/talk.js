@@ -25,9 +25,8 @@ const SHORT = {
       out ? `, и ${share(out, amount)} уже ушло дальше.` : ' на один счёт.',
     ];
   },
-  bait: ({ amount, rows, hub }) => {
+  bait: ({ amount, rows, hub, given }) => {
     const back = rows.filter(row => row.to === hub);
-    const given = rows.filter(row => row.from === hub && back.some(({ from }) => from === row.to));
     return [
       `Счёт раздал ${money(total(given))}, а `,
       { strong: `${people(distinct(back, 'from'))} вернули ${money(amount)}` }, '.',

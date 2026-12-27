@@ -1,7 +1,7 @@
 // Мелкие странности. Одна такая ничего не значит, поэтому веса маленькие:
 // они только добавляют уверенности, когда рядом есть признак посильнее.
 import { money, plural, times } from '../words.js';
-import { groupBy, total } from '../ledger.js';
+import { between, groupBy, total } from '../ledger.js';
 import { CALM, NOSE } from '../nose.js';
 
 export default {
@@ -18,7 +18,7 @@ export default {
     extraWages(book, report, alibi);
     const met = new Set();
     for (const row of book.rows) {
-      const pair = `${row.from}>${row.to}`, isFirst = !met.has(pair);
+      const pair = `${row.from}\n${row.to}`, isFirst = !met.has(pair);
       met.add(pair);
       if (alibi.has(row.id)) continue;
       const big = row.amount >= bigAmount;
@@ -41,12 +41,22 @@ function extraWages(book, report, alibi) {
   const { period, extra } = CALM.salary;
   for (const { out } of book.accounts.values()) {
     const wages = out.filter(row => alibi.get(row.id)?.kind === 'salary');
-    if (!wages.length) continue;
-    const isNear = row => row.time >= wages[0].time - period && row.time <= wages.at(-1).time + period;
-    for (const rows of groupBy(out.filter(row => !alibi.has(row.id) && isNear(row)), row => row.to).values()) {
-      if (rows.length < extra) continue;
-      const text = `Вместе с зарплатой этому человеку заплатили ${times(rows.length)}, всего ${money(total(rows))}`;
-      for (const row of rows) report.note(row, 'wages', NOSE.small.extraWages, text);
+    for (const [first, last] of paydays(wages, period)) {
+      const near = between(out, first - period - 1, last + period).filter(row => !alibi.has(row.id));
+      for (const rows of groupBy(near, row => row.to).values()) {
+        if (rows.length < extra) continue;
+        const text = `Вместе с зарплатой этому человеку заплатили ${times(rows.length)}, всего ${money(total(rows))}`;
+        for (const row of rows) report.note(row, 'wages', NOSE.small.extraWages, text);
+      }
     }
   }
+}
+
+/** Когда платили зарплату: начало и конец каждой выплаты. */
+function paydays(wages, period) {
+  const days = [];
+  for (const { time } of wages) {
+    if (days.length && time - days.at(-1)[1] <= period) days.at(-1)[1] = time; else days.push([time, time]);
+  }
+  return days;
 }

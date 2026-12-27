@@ -28,7 +28,7 @@ export function buildAccountReport({ result, id, file, crypto = null, now = new 
       fact(partners.size, 'связанный счёт', 'связанных счёта', 'связанных счетов'),
     ],
     graph: accountGraph(result, id, { near: NEAR, wallets }),
-    traces: describeTrace(wallets, boughtBy),
+    traces: describeTrace(wallets, links => ({ bought: boughtBy(links) })),
     who, unknown, questions,
     reasons: withIds(facts), calm: withIds(calm),
     cases: account.cases.map(item => ({ ...inShort(item), link: item.now.text && `Где деньги: ${item.now.text}` })),

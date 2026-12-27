@@ -28,6 +28,7 @@
 .coach .dog-art { position: absolute; right: 22px; bottom: calc(100% - 4px); height: 72px; }
 .coach .dog-art.stand { height: 68px; }
 .coach[data-look=left] .dog-art { transform: scaleX(-1); }
+.coach[data-look=none] .dog-art { display: none; }
 .coach header { display: flex; justify-content: space-between; color: var(--mute); font-size: 13px; }
 .coach header button { color: var(--mute); }
 .coach h2 { margin-top: 6px; font-size: 22px; }

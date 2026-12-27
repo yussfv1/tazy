@@ -91,3 +91,11 @@ svg.i { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor;
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* Вопрос поверх экрана */
+.question { width: min(460px, calc(100vw - 24px)); margin: auto; padding: 22px 24px 20px; border: 0; border-radius: 16px; background: var(--bg); color: var(--ink); box-shadow: 0 20px 50px rgb(15 18 24 / .35); }
+.question::backdrop { background: rgb(15 18 24 / .5); }
+.question h2 { font-size: 21px; }
+.question p { margin-top: 8px; font-size: 16px; }
+.question footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+@media (max-width: 480px) { .question footer button { flex: 1 1 100%; min-height: 44px; } }

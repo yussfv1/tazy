@@ -43,10 +43,11 @@ export function buildReport({ result, marked, file, crypto = null, now = new Dat
     facts: [
       fact(summary.count, 'перевод', 'перевода', 'переводов'),
       fact(summary.accounts, 'счёт', 'счёта', 'счетов'),
-      { value: money(summary.amount), name: 'общая сумма' },
+      { value: money(summary.amount), name: 'всего в файле' },
       fact(summary.cases, 'дело', 'дела', 'дел'),
       fact(summary.suspicious, 'подозрительный перевод', 'подозрительных перевода', 'подозрительных переводов'),
-    ],
+      cases.length > 0 && { value: money(total(cases)), name: 'в отмеченных делах' }, // деньги цепочки считаем один раз, а не на каждом шаге
+    ].filter(Boolean),
     scope: nothing ? aboutTop(result.cases.length) : aboutMarked(groups, wallets, cases, rows, accounts),
     groups: groups.map(describeGroup),
     wallets: wallets.map(wallet => describeWallet(result, wallet)),
@@ -97,7 +98,7 @@ const describeGroup = group => ({
 });
 
 /** Куда деньги ушли из банка, готовыми предложениями. */
-export const describeTrace = (found, bought) => found.map(({ wallet, links }) => trace(links, bought?.(links)).join(wallet.id));
+export const describeTrace = (found, about) => found.map(({ wallet, links }) => trace(links, about(links)).join(wallet.id));
 
 function describeWallet(result, wallet) {
   const { title, when, story, luck, ask } = aboutWallet(wallet);
@@ -120,7 +121,7 @@ function describeCase(result, item, wallets) {
   return {
     ...inShort(item),
     number: item.number, level: levelOf(item.score), story: item.story, now: item.now.text, ask: sentence(item.ask),
-    traces: describeTrace(wallets),
+    traces: describeTrace(wallets, () => ({ stays: item.now.left > 0 })),
     graph: item.rows.length > 1 && hidden <= 0 ? caseGraph(result, item, false, wallets) : null, // одну стрелку рисовать незачем
     why: { id: top.id, reasons: texts(top.risk) },
     rows: item.rows.slice(0, MAX_ROWS).map(row => describeRow(row, same ? [] : [main(row)])),

@@ -1,5 +1,4 @@
 // Что показать в окошке: для каждого состояния слова, кнопки и картинка. Как это нарисовать, решает window.js.
-import { levelOf } from '../core/score.js';
 import { total } from '../core/ledger.js';
 import { clock, dayAndClock, money, plural, transfers } from '../core/words.js';
 import { accountText, alarmText, bills } from './talk.js';
@@ -11,13 +10,13 @@ const ALONE = { mood: 'calm', sun: true, spot: 0.48, size: 1.7, tags: false }; /
 const SLEEPS = { ...ALONE, pose: 'lie', sleep: true }, GUARDS = { ...ALONE, pose: 'rest' };
 
 export const VIEWS = {
-  /** Файл не меняется, и пёс дремлет. Если он следит за новыми строками, то голова поднята. */
+  /** За файлом пёс не следит и дремлет, но на вопросы отвечает. Если следит за новыми строками, голова поднята. */
   doze: (view, { file, result, watching }) => {
     if (!result) return { title: 'Сторожить нечего', text: ['Откройте файл в приложении.'], picture: SLEEPS };
     const { count, cases, to } = result.summary;
     return watching
       ? { title: `Слежу за ${file}`, text: [`${transfers(count)}, последний ${dayAndClock(to)}.`], picture: GUARDS }
-      : { title: `Сторожу ${file}`, text: [`${transfers(count)}, ${plural(cases, 'дело', 'дела', 'дел')}.`], picture: SLEEPS };
+      : { title: 'Спросите про любой счёт', text: [`${transfers(count)}, ${plural(cases, 'дело', 'дела', 'дел')}. За новыми пока не слежу.`], picture: SLEEPS };
   },
 
   /** Короткое сообщение: например, что показанное окно закрыли. */

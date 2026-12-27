@@ -21,6 +21,12 @@ export const redraw = () => { if (app.tab !== 'dog') draw(); };
 /** Открыли другой файл или всё забыли. */
 export const onOpen = callback => { openers.push(callback); };
 
+let permit = async () => true;
+/** callback решает, можно ли стереть отметки, которые ещё не попали в отчёт. */
+export const onLosingMarks = callback => { permit = callback; };
+/** Отметки живут, пока открыт этот файл. Перед другим файлом спрашиваем, а с примером терять нечего. */
+export const mayReplace = async () => !app.marked.size || app.saved || app.example || permit();
+
 const place = () => ({ tab: app.tab, list: app.list, focus: app.focus, selected: app.selected, inside: app.inside });
 
 /** Открыть экран и, если нужно, поменять выбор. */
@@ -45,6 +51,14 @@ function first(tab) {
   if (tab === 'cases') return app.result.cases.length ? { type: 'case', id: app.result.cases[0].number } : null;
   const [top] = [...app.result.accounts.values()].sort((a, b) => b.risk.score - a.risk.score);
   return top ? { type: 'account', id: top.id } : null;
+}
+
+/** Список слева сузили, и открытого дела в нём больше нет. Справа ставим первое из найденных, а сам список не трогаем: в нём ещё печатают. */
+export function follow(type, id) {
+  Object.assign(app, { focus: { type, id }, selected: null, path: [] });
+  app.last[app.tab] = app.focus;
+  history.replaceState({ ...place(), path: [] }, '', `#${app.tab}`);
+  draw('detail');
 }
 
 /** Выбрать строку в списке. */
@@ -94,6 +108,7 @@ export async function openText(text, name, { handle = null, tab = 'cases', examp
   if (looksLikeCoins(text)) {
     return app.result ? openCoins(text, name) : showError('Это файл с кошельками. Сначала откройте банковские переводы, а его добавьте вторым.', name);
   }
+  if (!example && !(await mayReplace())) return;
   app.busy = true;
   draw();
   await new Promise(done => setTimeout(done, 30)); // даём экрану показать «Читаю», потом считаем

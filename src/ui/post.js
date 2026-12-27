@@ -23,7 +23,7 @@ let changed = () => {};
 /** Зовём, когда у пса что-то поменялось: экран «Дежурство» и меню обновят подписи. */
 export const onPost = callback => { changed = callback; };
 
-const real = { alarms: new Alarms(), duty: null };
+const real = { alarms: new Alarms(), duty: null, chosen: false }; // chosen: человек сам включал или выключал слежку за файлом
 let demo = null; // показ идёт отдельно, чтобы его тревоги не смешались с настоящими
 let above = null, stopWatching = () => {}, eyes = null;
 
@@ -133,12 +133,14 @@ export async function stand(on) {
   });
   post.above = true;
   if (post.watching) guard();
+  else if (app.handle && !real.chosen) await watch(true); // за этим его и поставили. Выключить можно справа
   tell();
 }
 
 /** Следить за новыми строками открытого файла. Если он открыт без доступа к диску, просим выбрать его ещё раз. */
 export async function watch(on) {
   post.trouble = '';
+  real.chosen = true;
   if (on && !app.handle) {
     const handle = await pickFile().catch(() => null);
     if (handle) await openHandle(handle, 'dog');
@@ -277,7 +279,7 @@ async function dropFile(event) {
 onOpen(() => {
   look(false);
   stopGuard();
-  Object.assign(real, { alarms: new Alarms(), duty: null });
+  Object.assign(real, { alarms: new Alarms(), duty: null, chosen: false });
   post.trouble = '';
   stopShow();
   tell();

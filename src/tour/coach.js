@@ -10,7 +10,8 @@ const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 /**
  * steps: [{ title, text, task, target, press, before(), act(), done(), quiet(), pose, extra }]
  * target: что подсветить (селектор), task: что человеку сделать самому, press: куда нажать, если это не всё подсвеченное место,
- * done(): сделал ли он это, act(): сделать за него, quiet(): на экране идёт то, что не надо закрывать карточкой.
+ * done(): сделал ли он это, act(): сделать за него, quiet(): на экране идёт то, что не надо закрывать карточкой,
+ * around: что ещё не закрывать карточкой (селектор). alone: без пса на карточке, он уже есть на экране.
  */
 export function coach(steps, { onEnd }) {
   let index = -1, over = false, seen = '', settled = 0;
@@ -26,7 +27,7 @@ export function coach(steps, { onEnd }) {
     const step = steps[index], last = index === steps.length - 1;
     step.before?.();
     fill(card,
-      hound(step.pose ?? 'sit'),
+      !step.alone && hound(step.pose ?? 'sit'),
       el('header', null, el('span', null, last ? 'Готово' : `${index + 1} из ${steps.length - 1}`), !last && el('button.link', { type: 'button', onclick: () => end(false) }, 'Пропустить')),
       el('h2', { id: 'coach-title' }, step.title),
       el('div', { id: 'coach-text' }, step.text && el('p', null, step.text), step.extra?.(), step.task && el('p.task', null, icon('tap'), step.task)),
@@ -57,12 +58,13 @@ export function coach(steps, { onEnd }) {
     box.classList.toggle('moving', now < settled); // к новому месту едем плавно, а за прокруткой идём сразу
     ring.hidden = !press;
     if (press) Object.assign(ring.style, { left: `${press.left - AIR}px`, top: `${press.top - AIR}px`, width: `${press.width + AIR * 2}px`, height: `${press.height + AIR * 2}px` });
-    place(rect && { left: Math.max(0, rect.left - AIR), top: Math.max(0, rect.top - AIR), right: Math.min(W, rect.right + AIR), bottom: Math.min(H, rect.bottom + AIR) }, W, H);
+    const frameOf = rect => rect && { left: Math.max(0, rect.left - AIR), top: Math.max(0, rect.top - AIR), right: Math.min(W, rect.right + AIR), bottom: Math.min(H, rect.bottom + AIR) };
+    place(frameOf(rect), frameOf(document.querySelector(step.around)?.getBoundingClientRect() ?? rect), W, H);
   }
 
-  /** Карточка встаёт с той стороны, где есть место. Пёс на ней смотрит на подсвеченное. */
-  function place(spot, W, H) {
-    const w = card.offsetWidth, h = card.offsetHeight, head = 74; // сверху на карточке сидит пёс
+  /** Подсвечиваем spot, а карточку ставим рядом с around: с той стороны, где есть место. Пёс на ней смотрит на подсвеченное. */
+  function place(spot, around, W, H) {
+    const w = card.offsetWidth, h = card.offsetHeight, head = steps[index].alone ? EDGE : 74; // сверху на карточке сидит пёс
     if (!spot) {
       Object.assign(hole.style, { left: `${W / 2}px`, top: `${H / 2}px`, width: 0, height: 0 });
       return Object.assign(card.style, { left: `${(W - w) / 2}px`, top: `${Math.max(head, (H - h) / 2)}px` });
@@ -70,13 +72,13 @@ export function coach(steps, { onEnd }) {
     Object.assign(hole.style, { left: `${spot.left}px`, top: `${spot.top}px`, width: `${spot.right - spot.left}px`, height: `${spot.bottom - spot.top}px` });
     const x = clamp((spot.left + spot.right - w) / 2, EDGE, W - w - EDGE), y = clamp((spot.top + spot.bottom - h) / 2, head, H - h - EDGE);
     const sides = [
-      { room: W - spot.right - w - GAP, left: spot.right + GAP, top: y, look: 'left' },
-      { room: spot.left - w - GAP, left: spot.left - w - GAP, top: y, look: 'right' },
-      { room: H - spot.bottom - h - GAP - head, left: x, top: spot.bottom + GAP + head - 10, look: 'left' },
-      { room: spot.top - h - GAP - head, left: x, top: spot.top - h - GAP, look: 'left' },
+      { room: W - around.right - w - GAP, left: around.right + GAP, top: y, look: 'left' },
+      { room: around.left - w - GAP, left: around.left - w - GAP, top: y, look: 'right' },
+      { room: H - around.bottom - h - GAP - head, left: x, top: around.bottom + GAP + head - 10, look: 'left' },
+      { room: around.top - h - GAP - head, left: x, top: around.top - h - GAP, look: 'left' },
     ];
-    const best = sides.find(({ room }) => room >= EDGE) ?? { left: W - w - EDGE, top: H - h - EDGE, look: 'left' };
-    card.dataset.look = best.look;
+    const free = sides.find(({ room }) => room >= EDGE), best = free ?? { left: W - w - EDGE, top: H - h - EDGE };
+    card.dataset.look = best.look ?? 'none'; // места рядом нет, карточка легла поверх: пёс закрыл бы ещё больше
     Object.assign(card.style, { left: `${best.left}px`, top: `${best.top}px` });
   }
 

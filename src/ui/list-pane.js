@@ -1,38 +1,52 @@
 // Список слева: дела, группы, кошельки или счета, от самых опасных к спокойным. Поиск, порядок и отметки.
 import { levelOf } from '../core/score.js';
 import { nameOf } from '../core/signs/index.js';
-import { search } from '../core/search.js';
+import { findAccount, search } from '../core/search.js';
 import { money, number, plural } from '../core/words.js';
-import { choose, go, onOpen } from './app.js';
+import { choose, follow, go, onOpen, open, walletsOf } from './app.js';
 import { app } from './state.js';
 import { coinsBox } from './coins-box.js';
-import { choice, el, fill, whenShown } from './dom.js';
+import { choice, el, fill, narrow, whenShown } from './dom.js';
 import { icon } from './icons.js';
 import { LISTS } from './lists.js';
 import { isMarked } from './marks.js';
 import { purse } from './purse.js';
 import { badge } from './score.js';
 
-const PART = 60;
+const PART = 60, PAUSE = 300; // сколько строк рисуем сразу и сколько ждём, пока человек допечатает, мс
 const START = { query: '', order: 'risk', kind: 'all', level: 'all', shown: PART, scroll: 0 };
 const views = { cases: { ...START }, accounts: { ...START } }; // выбор человека живёт, пока открыт файл
 onOpen(() => { for (const view of Object.values(views)) Object.assign(view, START); });
 
 export function listPane() {
   const type = app.tab === 'accounts' ? 'account' : app.list, current = LISTS[type], view = views[app.tab];
-  const list = el('ul.list', { 'data-tour': 'list', onkeydown: walk }), filters = el('div.filters'), empty = el('div.empty');
+  const list = el('ul.list', { 'data-tour': 'list', onkeydown: walk }), filters = el('div.filters'), empty = el('div.empty'), exact = el('div.exact');
   const pane = el('section.list-pane', { 'aria-label': current.title });
   const scroller = el('div.scroller', { onscroll: () => { view.scroll = scroller.scrollTop; if (scroller.scrollHeight - scroller.scrollTop < scroller.clientHeight * 2) more(); } }, list, empty, type === 'wallet' && coinsBox());
 
-  let found = [];
+  let found = [], timer = 0;
   const show = () => {
     found = matching(current, type, view);
     fill(list, found.slice(0, view.shown).map(item => entry(current, type, item, view)));
     fill(empty, !found.length && type !== 'wallet' && el('p.hint', null, view.level === 'marked' ? 'Здесь ничего не отмечено.' : view.query ? 'Ничего не нашлось.' : 'Пёс ничего подозрительного не нашёл.'));
+    fill(exact, exactly(type, view.query));
     fill(filters, type === 'case' && [orderFilter(view, change), kindFilter(view, change)], type === 'account' && levelFilter(view, change));
   };
   const more = () => { if (view.shown < found.length) { list.append(...found.slice(view.shown, view.shown += PART).map(item => entry(current, type, item, view))); } };
-  const change = next => { Object.assign(view, { shown: PART }, next); show(); scroller.scrollTop = 0; };
+  const change = next => {
+    Object.assign(view, { shown: PART }, next);
+    show();
+    scroller.scrollTop = 0;
+    clearTimeout(timer);
+    timer = setTimeout(openFirst, 'query' in next ? PAUSE : 0, 'order' in next);
+  };
+  /** Чтобы справа не осталось дело, которого в списке уже нет. always: поменяли порядок, начинаем с первого. */
+  const openFirst = always => {
+    const [first] = found;
+    if (!first || narrow() || !pane.isConnected || (!always && found.some(item => current.id(item) === app.focus?.id))) return;
+    follow(type, current.id(first));
+    show();
+  };
 
   const place = matching(current, type, view).findIndex(item => current.id(item) === app.focus?.id);
   if (place >= view.shown) view.shown = place + 20; // открыли издалека: доводим список до этой строки
@@ -44,9 +58,16 @@ export function listPane() {
   return fill(pane,
     el('header', null,
       type === 'account' ? el('h1', null, 'Счета') : kinds(),
-      el('label.search', null, icon('search'), el('input', { type: 'search', placeholder: 'Счёт, дата или сумма', 'aria-label': 'Поиск', value: view.query, oninput: event => change({ query: event.target.value }) })),
-      filters),
+      el('label.search', null, icon('search'), el('input', { type: 'search', placeholder: 'Счёт, дата или сумма', 'aria-label': 'Поиск', value: view.query, onkeydown: event => { if (event.key === 'Enter') (exact.firstChild ?? list.querySelector('button'))?.click(); }, oninput: event => change({ query: event.target.value }) })),
+      filters, exact),
     scroller);
+}
+
+/** Набрали номер целиком: открываем сам счёт или перевод, а не ищем его среди дел. */
+function exactly(type, query) {
+  const account = type !== 'account' && findAccount(app.result.accounts, query), row = app.result.rows.find(({ id }) => id.toLowerCase() === query.trim().toLowerCase());
+  const target = account ? { type: 'account', id: account, risk: app.result.accounts.get(account).risk, name: 'Счёт' } : row && { type: 'row', id: row.id, risk: row.risk, name: 'Перевод' };
+  return target && el('button', { type: 'button', onclick: () => open(target.type, target.id) }, badge(target.risk.score), el('b', null, `${target.name} ${target.id}`), el('span', null, 'открыть'));
 }
 
 /** Переключатель над списком. Первая строка нового списка сразу открыта. */
@@ -64,13 +85,17 @@ function matching(current, type, view) {
   if (!current.score) return search(items, view.query, current.parts); // кошельки уже стоят от уверенных к сомнительным
   const fits = item => (type !== 'case' || view.kind === 'all' || item.kind === view.kind)
     && (view.level === 'all' || (view.level === 'marked' ? isMarked(type, current.id(item)) : type !== 'account' || levelOf(current.score(item)).id === view.level));
-  const ORDERS = { risk: () => 0, money: (a, b) => b.now.left - a.now.left, fresh: (a, b) => b.start - a.start };
+  const left = new Map(type === 'case' && view.order === 'money' ? items.map(item => [item, leftOf(item)]) : []);
+  const ORDERS = { risk: () => 0, money: (a, b) => left.get(b) - left.get(a), fresh: (a, b) => b.start - a.start };
   const byRisk = (a, b) => current.score(b) - current.score(a), order = type === 'case' ? ORDERS[view.order] : ORDERS.risk;
   return search(items.filter(fits), view.query, current.parts).sort((a, b) => order(a, b) || byRisk(a, b));
 }
 
+/** Сколько денег ещё можно застать на счёте. Если за них уже отдали криптовалюту, то спешить поздно. */
+const leftOf = item => (walletsOf(item.rows).length ? 0 : item.now.left);
+
 function entry(current, type, item, view) {
-  const id = current.id(item), [title, note, right] = current.line(item), left = type === 'case' && view.order === 'money' && item.now.left;
+  const id = current.id(item), [title, note, right] = current.line(item), left = type === 'case' && view.order === 'money' && leftOf(item);
   const active = app.focus?.type === type && app.focus.id === id;
   return el('li', null, el('button', { type: 'button', 'data-id': id, class: current.score ? levelOf(current.score(item)).id : 'low', 'aria-current': active ? 'true' : null, onclick: () => choose(type, id) },
     current.score ? badge(current.score(item)) : purse(),
@@ -89,7 +114,7 @@ function walk(event) {
   next.click();
 }
 
-const orderFilter = (view, change) => pickOne('Порядок', view.order, [['risk', 'Сначала опасные'], ['money', 'Деньги ещё на счёте'], ['fresh', 'Сначала новые']], order => change({ order }));
+const orderFilter = (view, change) => pickOne('Порядок', view.order, [['risk', 'Сначала опасные'], ['money', 'Деньги на счёте'], ['fresh', 'Сначала новые']], order => change({ order }));
 
 function kindFilter(view, change) {
   const count = {};

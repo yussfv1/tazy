@@ -8,7 +8,7 @@ import { day } from '../core/words.js';
 
 const MAX_RISKY = 14;  // рискованных соседей показываем почти всех
 const CALM_NEAR = 2;   // спокойных понемногу: рядом со счётом дела
-const CALM_FIRST = 7;  // и вокруг выбранного счёта
+const FIRST = 8;       // столько соседей хватит с каждой стороны от выбранного счёта, иначе подписи станут мелкими
 /** На втором шаге спокойных тем меньше, чем больше счетов на первом: иначе граф не влезет на экран. */
 const calmSecond = parents => (parents <= 4 ? 2 : parents <= 8 ? 1 : 0);
 
@@ -31,8 +31,8 @@ export function caseGraph(result, item, neighbours = false, wallets = []) {
   for (const [id, layer] of layers) {
     const alone = item.kind === 'ring' || steps.filter(step => step === layer).length === 1;
     if (alone) {
-      picture.addPartners(id, layer, -1, CALM_NEAR, () => 'above');
-      picture.addPartners(id, layer, +1, CALM_NEAR, () => 'below');
+      picture.addPartners(id, layer, -1, () => CALM_NEAR, () => 'above');
+      picture.addPartners(id, layer, +1, () => CALM_NEAR, () => 'below');
     } else if (layer === Math.min(...steps)) picture.addCount(id, layer, -1);
     else if (layer === Math.max(...steps)) picture.addCount(id, layer, +1);
   }
@@ -71,15 +71,15 @@ export function walletGraph(result, { id, links, cases }) {
 
 /**
  * Счёт и его соседи на один или два шага: откуда деньги пришли и куда ушли дальше.
- * near: сколько спокойных соседей показать рядом с ним, wallets: кошельки, на которые привели его деньги
+ * near: сколько соседей показать с каждой стороны от него. Рискованных показываем и сверх этого, wallets: кошельки, на которые привели его деньги
  */
-export function accountGraph(result, id, { steps = 1, near = CALM_FIRST, wallets = [] } = {}) {
+export function accountGraph(result, id, { steps = 1, near = FIRST, wallets = [] } = {}) {
   const picture = new Picture(result, result.accounts.get(id).cases);
   picture.add(id, 0, 'main');
   for (const side of [-1, +1]) {
     let border = [id];
     for (let step = 1; step <= steps; step++) {
-      const calm = step === 1 ? near : calmSecond(border.length);
+      const calm = risky => (step === 1 ? Math.max(CALM_NEAR, near - risky) : calmSecond(border.length));
       border = border.flatMap(from => picture.addPartners(from, side * step, side, calm, risky => (risky ? 'main' : 'calm'), step === 1));
     }
   }
@@ -113,13 +113,14 @@ class Picture {
 
   /**
    * Добавить тех, кто платил счёту (side −1), или тех, кому платил он (+1). Лишних прячем в кружок «ещё».
+   * calmFor: сколько показать спокойных, если рискованных вот столько.
    * balance: если люди платили друг другу, ставим соседа на ту сторону, куда ушло больше.
    */
-  addPartners(id, layer, side, calmLimit, placeOf, balance = false) {
+  addPartners(id, layer, side, calmFor, placeOf, balance = false) {
     const all = this.partners(id, side)
       .filter(partner => !this.nodes.has(partner.id) && (!balance || partner.risky || partner.amount >= partner.back));
     const risky = all.filter(partner => partner.risky || partner.high).slice(0, MAX_RISKY);
-    const calm = all.filter(partner => !risky.includes(partner));
+    const calm = all.filter(partner => !risky.includes(partner)), calmLimit = calmFor(risky.length);
     const extra = calm.length - calmLimit === 1 ? 1 : 0; // прятать одного незачем
     const shown = [...risky, ...calm.slice(0, calmLimit + extra)];
     shown.forEach(partner => this.add(partner.id, layer, placeOf(partner.risky), id, side));

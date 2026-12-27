@@ -31,7 +31,7 @@ const STRIPS = {
   case: item => {
     const group = app.result.groups.find(({ cases }) => cases.includes(item)), { top } = item;
     return [
-      [`Почему ${item.score}`, 'why', reasons(top.risk), el('p.hint', null, item.rows.length > 1 && ['по переводу ', el('span.keep', null, onGraph('row', top.id), ','), ' '], how())],
+      [`Почему ${item.score}`, 'why', reasons(top.risk), el('p.hint', null, item.rows.length > 1 && ['Это оценка самого опасного перевода, ', el('span.keep', null, onGraph('row', top.id), '.'), ' '], how())],
       moneyNow(item),
       ['Что сделать', 'todo', el('p', null, withLinks(sentence(item.ask), item.accounts)), actions('case', item.number),
         group && el('p.hint', null, 'Связано с другими: ', goTo('group', group.number, group.title))],
@@ -47,7 +47,7 @@ const STRIPS = {
     const partners = new Set([...account.in.map(row => row.from), ...account.out.map(row => row.to)]);
     return [
       [`Почему ${risk.score}`, 'why', reasons(risk), account.notes.length > 0 && risk.score === VICTIM_LIMIT && el('p.hint', null, `Выше ${VICTIM_LIMIT} не ставим: ${account.victim ? 'этот человек мог сам пострадать' : 'он только получил деньги'}.`), el('p.hint', null, how())],
-      ['Деньги', 'money', el('dl.sums', null, sum('Получил', account.in), sum('Отправил', account.out), el('div', null, el('dt', null, 'Связан'), el('dd', null, 'с ', plural(partners.size, 'счётом', 'счетами', 'счетами')))), purses(account.in, boughtBy)],
+      ['Деньги', 'money', el('dl.sums', null, sum('Получил', account.in), sum('Отправил', account.out), el('div', null, el('dt', null, 'Связи'), el('dd', null, plural(partners.size, 'счёт', 'счёта', 'счетов')))), purses(account.in, links => ({ bought: boughtBy(links) }))],
       ['Что сделать', 'todo', el('p', null, advice ? withLinks(sentence(advice), [], String) : 'Ничего: счёт выглядит обычно.'), actions('account', account.id,
         !here && el('button', { type: 'button', onclick: () => open('account', account.id) }, 'Его связи'),
         el('button', { type: 'button', onclick: () => openAccountReport(account.id) }, 'Отчёт по счёту'))],
@@ -73,17 +73,16 @@ const STRIPS = {
   },
 };
 
-/** Где деньги сейчас. У кольца и телепорта этот вопрос звучит иначе. */
+/** Где деньги сейчас. У телепорта вместо этого два города. */
 function moneyNow(item) {
-  const { now, rows, kind, accounts } = item, last = rows.at(-1);
-  if (now.note) return ['Где деньги', 'money', now.sum && el('p.big', null, money(now.sum)), el('p', null, withLinks(`${now.note}.`, accounts)), purses(rows)];
+  const { now, rows, kind, accounts } = item, last = rows.at(-1), wallets = purses(rows, () => ({ stays: now.left > 0 }));
+  if (now.note) return ['Где деньги', 'money', now.sum && el('p.big', null, money(now.sum)), el('p', null, withLinks(`${now.note}.`, accounts)), wallets];
   if (kind === 'teleport') return ['Два города', 'money', el('p.big', null, `${number(item.km)} км`), el('p', null, `${rows[0].city} и через ${took(rows[0].time, last.time)} ${last.city}.`)];
-  if (kind === 'ring') return ['Где деньги', 'money', el('p.big', null, money(last.amount)), el('p', null, withLinks(`вернулись на счёт ${last.to}.`, [last.to])), purses(rows)];
-  return ['Где деньги', 'money', el('p', null, 'По файлу не видно.'), purses(rows)];
+  return ['Где деньги', 'money', el('p', null, 'По файлу не видно.'), wallets];
 }
 
 const reasons = risk => el('ul.reasons', null, risk.reasons.map(({ text }) => el('li', null, text)));
-const how = () => el('button.link', { type: 'button', onclick: () => go('rules', { path: [...app.path, { tab: app.tab, list: app.list, focus: app.focus, selected: app.selected, inside: true }] }) }, 'как посчитано');
+const how = () => el('button.link', { type: 'button', onclick: () => go('rules', { path: [...app.path, { tab: app.tab, list: app.list, focus: app.focus, selected: app.selected, inside: true }] }) }, 'Как посчитано');
 const more = list => list.length > MOST && el('p.hint', null, `и ещё ${list.length - MOST}`);
 const sum = (name, rows) => el('div', null, el('dt', null, name), el('dd', null, rows.length ? [el('b', null, money(total(rows))), ` ${transfers(rows.length)}`] : 'ничего'));
 const sentence = text => (/[.!?»]$/.test(text) ? text : `${text}.`);
@@ -94,8 +93,8 @@ function actions(type, id, ...others) {
     marked && icon('tick'), marked ? 'Отмечено' : 'Отметить для проверки'), others);
 }
 
-/** На какой кошелёк привели эти переводы. bought: о каких деньгах речь */
-const purses = (rows, bought) => walletsOf(rows).slice(0, 2).map(({ wallet, links }) => {
-  const [start, end] = trace(links, bought?.(links));
+/** На какой кошелёк привели эти переводы. about: что про них сказать, см. trace */
+const purses = (rows, about = () => ({})) => walletsOf(rows).slice(0, 2).map(({ wallet, links }) => {
+  const [start, end] = trace(links, about(links));
   return el('p.to-wallet', null, start, goTo('wallet', wallet.id), end);
 });

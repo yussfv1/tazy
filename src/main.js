@@ -1,5 +1,6 @@
 // Начало приложения: панель слева, переключение экранов, перетаскивание файла.
-import { onChange, openFile, openFromAddress, openHandle, redraw } from './ui/app.js';
+import { onChange, onLosingMarks, openFile, openFromAddress, openHandle, redraw } from './ui/app.js';
+import { ask } from './ui/ask.js';
 import { app } from './ui/state.js';
 import { onPost } from './ui/post.js';
 import { listPane, markedWords } from './ui/list-pane.js';
@@ -13,7 +14,7 @@ import { install, prepareInstall } from './ui/install.js';
 import { drawRail } from './ui/shell.js';
 import { titleOf } from './ui/titles.js';
 import { icon } from './ui/icons.js';
-import { el, fill, keepFocus, shown } from './ui/dom.js';
+import { el, fill, keepFocus, narrow, shown } from './ui/dom.js';
 import { openReport } from './report/open.js';
 import { firstTime, startTour } from './tour/tour.js';
 
@@ -34,7 +35,13 @@ const screen = () => {
 };
 
 let before = {}; // что было на экране до этого
-onChange(() => {
+onChange(part => {
+  if (part === 'detail') { // поменялась только правая половина
+    main.querySelector('.detail').replaceWith(detail());
+    shown();
+    before.focus = JSON.stringify(app.focus);
+    return;
+  }
   const { tab, inside } = app, focus = JSON.stringify(app.focus), sameTab = before.tab === tab, same = sameTab && before.focus === focus, opened = inside && !before.inside;
   const scroll = same && main.querySelector('.detail, .page')?.scrollTop;
   document.title = app.result ? `${titleOf(tab)}, Тазы` : 'Тазы';
@@ -44,7 +51,7 @@ onChange(() => {
   if (sameTab) keepFocus(main, show); else show();
   const page = main.querySelector('.detail, .page');
   if (scroll && page) page.scrollTop = scroll;
-  if (opened && matchMedia('(max-width: 759px)').matches) page?.focus({ preventScroll: true });
+  if (opened && narrow()) page?.focus({ preventScroll: true });
   before = { tab, focus, inside };
 });
 
@@ -54,6 +61,13 @@ onPost(() => {
 });
 
 window.addEventListener('popstate', event => openFromAddress(event.state));
+
+onLosingMarks(async () => {
+  const answer = await ask('Отметки сотрутся', `Отмечено: ${markedWords()}. В отчёт это ещё не попало.`,
+    [{ id: '', title: 'Отмена' }, { id: 'go', title: 'Продолжить без отчёта' }, { id: 'report', title: 'Сначала отчёт', main: true }]);
+  if (answer === 'report') openReport();
+  return answer === 'go';
+});
 
 // Отметки живут только в этой вкладке. Если они не попали в отчёт, перед закрытием браузер переспросит. С нашим примером терять нечего
 window.addEventListener('beforeunload', event => { if (app.marked.size && !app.saved && !app.example) event.preventDefault(); });

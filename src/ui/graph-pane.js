@@ -9,7 +9,7 @@ import { app, find } from './state.js';
 import { choice, download, el, fileName, fill, whenShown } from './dom.js';
 import { icon } from './icons.js';
 
-const SMALLEST = { width: 0.75, height: 0.82 }; // настолько уменьшаем граф, чтобы увидеть его целиком. Мельче подписи уже не прочитать
+const SMALLEST = { width: 0.75, height: 0.92 }; // настолько уменьшаем граф, чтобы увидеть его целиком. Мельче подписи уже не прочитать
 const DESK = { width: 840, height: 330 }; // доска на обычном ноутбуке. Если она больше, граф тоже рисуем крупнее
 const LARGEST = 1.5;
 const view = { neighbours: false, steps: 1, place: '', left: 0, top: 0, pressed: null }; // place, left и top: что показано и докуда прокрутили

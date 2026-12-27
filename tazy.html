@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Приложение может обращаться только к своим файлам. Таблица с переводами остаётся на компьютере. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QCYvM8rgvxKdbnlYAgk0/qq+g+aApJXZdPxKkhpIbss='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-adr6UDWISiN+LfjC9Tgop3ZCuDbUO0F8co+M1NxHG2U='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Тазы</title>
   <meta name="description" content="Находит подозрительные переводы, показывает путь денег и объясняет, почему">
   <meta name="theme-color" content="#f4f5f7">
@@ -104,6 +104,14 @@ svg.i { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor;
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* Вопрос поверх экрана */
+.question { width: min(460px, calc(100vw - 24px)); margin: auto; padding: 22px 24px 20px; border: 0; border-radius: 16px; background: var(--bg); color: var(--ink); box-shadow: 0 20px 50px rgb(15 18 24 / .35); }
+.question::backdrop { background: rgb(15 18 24 / .5); }
+.question h2 { font-size: 21px; }
+.question p { margin-top: 8px; font-size: 16px; }
+.question footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+@media (max-width: 480px) { .question footer button { flex: 1 1 100%; min-height: 44px; } }
 </style>
   <style data-file="styles/shell.css">
 /* Каркас: панель разделов слева, рабочее место справа. Страница целиком не прокручивается, прокручиваются её части. */
@@ -223,6 +231,10 @@ body.bare #rail { display: none; }
 .search input::-webkit-search-cancel-button { cursor: pointer; }
 .filters { display: flex; justify-content: space-between; gap: 10px; padding-left: 8px; }
 .filters:empty { display: none; }
+.exact:empty { display: none; }
+.exact button { justify-content: flex-start; gap: 12px; width: 100%; }
+.exact .score { font-size: 20px; }
+.exact span:last-child { margin-left: auto; color: var(--focus); font-weight: 500; }
 .scroller { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 10px; scrollbar-width: thin; }
 .list button { display: grid; grid-template: auto auto / 44px minmax(0, 1fr) auto; align-items: center; gap: 0 6px; position: relative; width: 100%; min-height: 58px; padding: 8px 10px 8px 12px; border: 0; border-radius: 8px; background: none; font-weight: 400; text-align: left; }
 @media (hover: hover) { .list button:hover { background: var(--hover); } }
@@ -330,7 +342,8 @@ body.bare #rail { display: none; }
 /* Телефон: сначала список, потом дело на весь экран */
 @media (max-width: 759px) {
   .work { grid-template-columns: minmax(0, 1fr); }
-  .work:not(.inside) > .detail, .work.inside > .list-pane, .work.inside > .marked-bar { display: none; }
+  .work:not(.inside) > .detail, .work.inside > .list-pane { display: none; }
+  .work:has(.marked-bar) .detail { padding-bottom: 70px; }
   .list-pane { border: 0; }
   .list-pane .choice button { min-height: 36px; }
   .marked-bar { right: 12px; width: auto; }
@@ -574,6 +587,8 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: .93
   .table-tools .search { width: 100%; }
   .table-tools .count { display: none; }
   .verdict { flex-direction: column; }
+  .page-head:has(> .controls) { flex-wrap: wrap; }
+  .page-head > .controls { flex: 1 1 100%; }
   .bars li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
   .bars .step { grid-column: 1 / 3; grid-row: 2; }
   .halves { grid-template-columns: minmax(0, 1fr); }
@@ -773,6 +788,7 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: .93
 .coach .dog-art { position: absolute; right: 22px; bottom: calc(100% - 4px); height: 72px; }
 .coach .dog-art.stand { height: 68px; }
 .coach[data-look=left] .dog-art { transform: scaleX(-1); }
+.coach[data-look=none] .dog-art { display: none; }
 .coach header { display: flex; justify-content: space-between; color: var(--mute); font-size: 13px; }
 .coach header button { color: var(--mute); }
 .coach h2 { margin-top: 6px; font-size: 22px; }
@@ -4134,6 +4150,12 @@ const redraw = () => { if (app.tab !== 'dog') draw(); };
 /** Открыли другой файл или всё забыли. */
 const onOpen = callback => { openers.push(callback); };
 
+let permit = async () => true;
+/** callback решает, можно ли стереть отметки, которые ещё не попали в отчёт. */
+const onLosingMarks = callback => { permit = callback; };
+/** Отметки живут, пока открыт этот файл. Перед другим файлом спрашиваем, а с примером терять нечего. */
+const mayReplace = async () => !app.marked.size || app.saved || app.example || permit();
+
 const place = () => ({ tab: app.tab, list: app.list, focus: app.focus, selected: app.selected, inside: app.inside });
 
 /** Открыть экран и, если нужно, поменять выбор. */
@@ -4158,6 +4180,14 @@ function first(tab) {
   if (tab === 'cases') return app.result.cases.length ? { type: 'case', id: app.result.cases[0].number } : null;
   const [top] = [...app.result.accounts.values()].sort((a, b) => b.risk.score - a.risk.score);
   return top ? { type: 'account', id: top.id } : null;
+}
+
+/** Список слева сузили, и открытого дела в нём больше нет. Справа ставим первое из найденных, а сам список не трогаем: в нём ещё печатают. */
+function follow(type, id) {
+  Object.assign(app, { focus: { type, id }, selected: null, path: [] });
+  app.last[app.tab] = app.focus;
+  history.replaceState({ ...place(), path: [] }, '', `#${app.tab}`);
+  draw('detail');
 }
 
 /** Выбрать строку в списке. */
@@ -4207,6 +4237,7 @@ async function openText(text, name, { handle = null, tab = 'cases', example = fa
   if (looksLikeCoins(text)) {
     return app.result ? openCoins(text, name) : showError('Это файл с кошельками. Сначала откройте банковские переводы, а его добавьте вторым.', name);
   }
+  if (!example && !(await mayReplace())) return;
   app.busy = true;
   draw();
   await new Promise(done => setTimeout(done, 30)); // даём экрану показать «Читаю», потом считаем
@@ -4292,7 +4323,104 @@ function showError(text, name, problems = []) {
   Object.assign(app, { error: { text, name, problems: problems.slice(0, 3) }, busy: false });
   draw();
 }
-return { onChange, redraw, onOpen, go, choose, select, open, goBack, graphTarget, openFromAddress, openFile, openHandle, openExample, openText, openCoins, openCoinsExample, forgetCoins, walletsOf, openRows, putAside, bringBack, forgetFile, updateRows, applyRows };
+return { onChange, redraw, onOpen, onLosingMarks, mayReplace, go, follow, choose, select, open, goBack, graphTarget, openFromAddress, openFile, openHandle, openExample, openText, openCoins, openCoinsExample, forgetCoins, walletsOf, openRows, putAside, bringBack, forgetFile, updateRows, applyRows };
+})();
+
+// src/ui/dom.js
+const src_ui_dom_js = (() => {
+// Маленький помощник вместо фреймворка: создаёт элементы страницы.
+// Всё из файла попадает на экран только как текст, поэтому чужая разметка в CSV не сработает.
+
+const SVG = 'http://www.w3.org/2000/svg';
+const SVG_TAGS = new Set(['svg', 'g', 'path', 'circle', 'ellipse', 'rect', 'text', 'tspan', 'line', 'defs', 'marker', 'title', 'linearGradient', 'stop']);
+
+/**
+ * el('button.main', { onclick: save }, 'Сохранить')
+ * Первое слово это тег, дальше через точку классы. Свойства на «on» становятся обработчиками.
+ */
+function el(name, props, ...children) {
+  const [tag, ...classes] = name.split('.');
+  const node = SVG_TAGS.has(tag) ? document.createElementNS(SVG, tag) : document.createElement(tag);
+  if (classes.length) node.setAttribute('class', classes.join(' '));
+
+  for (const [key, value] of Object.entries(props ?? {})) {
+    if (value === null || value === undefined || value === false) continue;
+    if (key === 'class') node.classList.add(...value.split(' ').filter(Boolean));
+    else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+    else node.setAttribute(key, value === true ? '' : value);
+  }
+  node.append(...children.flat(Infinity).filter(child => child !== null && child !== undefined && child !== false));
+  return node;
+}
+
+/** Заменить всё содержимое узла. */
+function fill(node, ...children) {
+  node.replaceChildren(...children.flat(Infinity).filter(Boolean));
+  return node;
+}
+
+/** Перерисовать кусок страницы и вернуть фокус на ту же кнопку. Иначе с клавиатуры после каждого нажатия пришлось бы начинать сначала. */
+function keepFocus(box, redraw) {
+  const active = box.contains(document.activeElement) && document.activeElement !== box ? document.activeElement : null;
+  const name = node => node.getAttribute('aria-label') ?? node.textContent;
+  const same = active && (() => [...box.querySelectorAll(active.tagName)]);
+  const place = same?.().indexOf(active);
+  redraw();
+  if (!active || active.isConnected) return;
+  const now = same();
+  (now.find(node => name(node) === name(active)) ?? now[place])?.focus({ preventScroll: true });
+}
+
+/** Группа кнопок, из которых выбрана одна. options: [{ id, title, count }] */
+function choice(label, options, current, onPick) {
+  return el('div.choice', { role: 'group', 'aria-label': label }, options.map(option =>
+    el('button', { type: 'button', 'aria-pressed': String(option.id === current), onclick: () => onPick(option.id) },
+      option.title, option.count === undefined ? null : el('span.count', null, String(option.count)))));
+}
+
+/** Рисунок из готовой разметки: пёс, знак приложения. Чужих данных в такой разметке не бывает. */
+function drawing(markup, viewBox, style = 'svg.dog-art', props = {}) {
+  const svg = el(style, { viewBox, 'aria-hidden': 'true', ...props });
+  svg.innerHTML = markup;
+  return svg;
+}
+
+/** Телефон: список и дело стоят на экране по очереди. */
+const narrow = () => matchMedia('(max-width: 759px)').matches;
+
+const waiting = [];
+/** Выполнить, когда экран уже стоит на странице и у него есть размеры. */
+const whenShown = callback => { waiting.push(callback); };
+/** Экран поставили на страницу: выполняем всё, что его ждало. */
+const shown = () => { for (const callback of waiting.splice(0)) callback(); };
+
+/** Скачать текст или готовую картинку как файл. Всё происходит в браузере, на сервер ничего не уходит. */
+function download(name, content) {
+  const file = content instanceof Blob ? content : new Blob([content], { type: 'text/csv;charset=utf-8' });
+  const link = el('a', { href: URL.createObjectURL(file), download: name });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+/** Номер счёта пришёл из чужого файла: в имени скачанного файла оставляем только буквы и цифры. */
+const fileName = id => String(id).replace(/[^\p{L}\d-]/gu, '_');
+return { el, fill, keepFocus, choice, drawing, narrow, whenShown, shown, download, fileName };
+})();
+
+// src/ui/ask.js
+const src_ui_ask_js = (() => {
+// Вопрос поверх экрана. Ответ это id нажатой кнопки или пустая строка, если человек передумал.
+const { el } = src_ui_dom_js;
+
+/** answers: [{ id, title, main }] */
+const ask = (title, text, answers) => new Promise(done => {
+  const box = el('dialog.question', { 'aria-labelledby': 'question', onclose: () => { box.remove(); done(box.returnValue); } },
+    el('h2', { id: 'question' }, title), el('p', null, text),
+    el('footer', null, answers.map(({ id, title: name, main }) => el('button', { type: 'button', class: main ? 'main' : '', onclick: () => box.close(id) }, name))));
+  document.body.append(box);
+  box.showModal();
+});
+return { ask };
 })();
 
 // src/dog/above.js
@@ -4678,84 +4806,6 @@ function watchFile(handle, { onRows, onTrouble, clock = window }) {
 return { canWatch, pickFile, watchFile };
 })();
 
-// src/ui/dom.js
-const src_ui_dom_js = (() => {
-// Маленький помощник вместо фреймворка: создаёт элементы страницы.
-// Всё из файла попадает на экран только как текст, поэтому чужая разметка в CSV не сработает.
-
-const SVG = 'http://www.w3.org/2000/svg';
-const SVG_TAGS = new Set(['svg', 'g', 'path', 'circle', 'ellipse', 'rect', 'text', 'tspan', 'line', 'defs', 'marker', 'title', 'linearGradient', 'stop']);
-
-/**
- * el('button.main', { onclick: save }, 'Сохранить')
- * Первое слово это тег, дальше через точку классы. Свойства на «on» становятся обработчиками.
- */
-function el(name, props, ...children) {
-  const [tag, ...classes] = name.split('.');
-  const node = SVG_TAGS.has(tag) ? document.createElementNS(SVG, tag) : document.createElement(tag);
-  if (classes.length) node.setAttribute('class', classes.join(' '));
-
-  for (const [key, value] of Object.entries(props ?? {})) {
-    if (value === null || value === undefined || value === false) continue;
-    if (key === 'class') node.classList.add(...value.split(' ').filter(Boolean));
-    else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
-    else node.setAttribute(key, value === true ? '' : value);
-  }
-  node.append(...children.flat(Infinity).filter(child => child !== null && child !== undefined && child !== false));
-  return node;
-}
-
-/** Заменить всё содержимое узла. */
-function fill(node, ...children) {
-  node.replaceChildren(...children.flat(Infinity).filter(Boolean));
-  return node;
-}
-
-/** Перерисовать кусок страницы и вернуть фокус на ту же кнопку. Иначе с клавиатуры после каждого нажатия пришлось бы начинать сначала. */
-function keepFocus(box, redraw) {
-  const active = box.contains(document.activeElement) && document.activeElement !== box ? document.activeElement : null;
-  const name = node => node.getAttribute('aria-label') ?? node.textContent;
-  const same = active && (() => [...box.querySelectorAll(active.tagName)]);
-  const place = same?.().indexOf(active);
-  redraw();
-  if (!active || active.isConnected) return;
-  const now = same();
-  (now.find(node => name(node) === name(active)) ?? now[place])?.focus({ preventScroll: true });
-}
-
-/** Группа кнопок, из которых выбрана одна. options: [{ id, title, count }] */
-function choice(label, options, current, onPick) {
-  return el('div.choice', { role: 'group', 'aria-label': label }, options.map(option =>
-    el('button', { type: 'button', 'aria-pressed': String(option.id === current), onclick: () => onPick(option.id) },
-      option.title, option.count === undefined ? null : el('span.count', null, String(option.count)))));
-}
-
-/** Рисунок из готовой разметки: пёс, знак приложения. Чужих данных в такой разметке не бывает. */
-function drawing(markup, viewBox, style = 'svg.dog-art', props = {}) {
-  const svg = el(style, { viewBox, 'aria-hidden': 'true', ...props });
-  svg.innerHTML = markup;
-  return svg;
-}
-
-const waiting = [];
-/** Выполнить, когда экран уже стоит на странице и у него есть размеры. */
-const whenShown = callback => { waiting.push(callback); };
-/** Экран поставили на страницу: выполняем всё, что его ждало. */
-const shown = () => { for (const callback of waiting.splice(0)) callback(); };
-
-/** Скачать текст или готовую картинку как файл. Всё происходит в браузере, на сервер ничего не уходит. */
-function download(name, content) {
-  const file = content instanceof Blob ? content : new Blob([content], { type: 'text/csv;charset=utf-8' });
-  const link = el('a', { href: URL.createObjectURL(file), download: name });
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-}
-
-/** Номер счёта пришёл из чужого файла: в имени скачанного файла оставляем только буквы и цифры. */
-const fileName = id => String(id).replace(/[^\p{L}\d-]/gu, '_');
-return { el, fill, keepFocus, choice, drawing, whenShown, shown, download, fileName };
-})();
-
 // src/dog/art.js
 const src_dog_art_js = (() => {
 // Рисунки тазы кривыми Безье. Файл собран машиной, руками его не правят: позы нарисовал GPT-6.3 Astra
@@ -5010,6 +5060,132 @@ const mix = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }
 return { connect, pointAt, pointsOn, curveLength };
 })();
 
+// src/graph/labels.js
+const src_graph_labels_js = (() => {
+// Подписи стрелок: что написать и куда поставить, чтобы текст не лёг на счета, на чужой след и на другую подпись.
+const { clock, day, money, transfers } = src_core_words_js;
+const { total } = src_core_ledger_js;
+const { pointAt, pointsOn } = src_graph_curve_js;
+
+const LINE = 17;       // высота строки
+const LETTER = { sum: 8.3, rest: 7.2, id: 9, role: 7.7 }; // ширина буквы с запасом: сумма и номер жирные и крупнее
+const FROM_TRAIL = 10;        // от подписи до следа
+const ABOVE = 12; // ровная стрелка: на сколько сумма выше неё
+const BELOW = 22; // и на сколько время ниже
+const AIR = 6;                // а от суммы до кружков по бокам не меньше этого
+const SHIFTS = [0, -0.08, 0.08, -0.16, 0.16, -0.23, 0.23]; // места вдоль стрелки, которые пробуем
+const MAX_ID = 12, TAIL = 6; // длинный номер на графе сокращаем до «…345678»
+const FAN = 3, MANY = 6;      // веер: столько стрелок у одного счёта. Когда их совсем много, пишем только суммы
+
+const shortId = id => (id.length > MAX_ID ? `…${id.slice(-TAIL)}` : id);
+
+/** Что написать у каждой стрелки дела: сумму, время и город, если дело в нём. */
+function labelWords({ links, city, dated }) {
+  const hot = links.filter(link => link.hot.length), when = dated ? clock : clockOrDate(hot);
+  return new Map(hot.map(link => [link.key, labelLines(link.hot, when, city)]));
+}
+
+/** Подпись для каждой стрелки дела: строки текста и точка, где у них середина. */
+function placeLabels(links, nodes, { words, center, width }) {
+  const beside = center ? new Map() : besideNodes(links, nodes, words);
+  const hot = links.filter(link => link.hot.length && !beside.has(link.key)), taken = nodes.flatMap(nodeBoxes);
+  const labels = hot.map(link => {
+    const [out, into] = ['from', 'to'].map(end => hot.filter(other => other[end] === link[end]).length);
+    const lines = words.get(link.key).slice(0, Math.max(out, into) >= MANY ? 1 : undefined);
+    const spots = spotsFor(link.curve, lines, center, into >= FAN ? 0.3 : out >= FAN ? 0.7 : 0);
+    return { key: link.key, lines, trail: pointsOn(link.curve), spots, best: null };
+  });
+  // Каждая подпись выбирает лучшее место среди остальных. Со второго раза она уже знает, где встали все
+  for (let round = 0; round < 3; round++) {
+    for (const label of labels) {
+      const others = labels.filter(other => other !== label);
+      const cost = spot => spot.cost
+        + 4 * sum(taken.map(box => overlap(spot, box)))
+        + 6 * sum(others.map(({ best }) => (best ? overlap(spot, best) : 0)))
+        + 60 * sum(others.map(({ trail }) => trail.filter(point => inside(spot, point)).length))
+        + (spot.split ? 0 : 30 * label.trail.filter(point => inside(spot, point)).length)
+        + 90 * (Math.max(0, 4 - spot.left) + Math.max(0, spot.right - width + 4));
+      label.best = label.spots.map(spot => [cost(spot), spot]).sort((a, b) => a[0] - b[0])[0][1];
+    }
+  }
+  return new Map([...beside, ...labels.map(({ key, lines, best }) => [key, { ...best, lines }])]);
+}
+
+/** Если номер счёта стоит сбоку от кружка, сумму пишем под ним, а стрелка остаётся чистой. */
+function besideNodes(links, nodes, words) {
+  const labels = new Map();
+  for (const node of nodes.filter(({ aside, place, wallet }) => aside && place === 'main' && !wallet)) {
+    const link = links.find(({ key, from, to, hot }) => hot.length && !labels.has(key) && (from === node.id || to === node.id));
+    if (!link) continue;
+    const lines = linesOf(node, words.get(link.key)), x = node.x + node.aside * (node.r + 9), y = node.y + 13, far = x + node.aside * lineWidth(lines);
+    labels.set(link.key, { lines, beside: node.aside, x, y, left: Math.min(x, far), right: Math.max(x, far), top: y - 13, bottom: y + 4 });
+  }
+  return labels;
+}
+
+const lineWidth = ([first, ...rest]) => first.length * LETTER.sum + (rest.length ? 7 + rest.join(', ').length * LETTER.rest : 0);
+const roleWidth = ({ role = '', place, dense }) => (place === 'main' && !dense ? role.length * LETTER.role : 0);
+/** Ширина подписи сбоку от кружка: в первой строке номер и роль, во второй сумма и время. */
+const captionWidth = (node, lines) => (node.more ? 0 : Math.max(shortId(node.id).length * LETTER.id + (roleWidth(node) && 7 + roleWidth(node)), node.place === 'main' && lines ? lineWidth(linesOf(node, lines)) : 0));
+const linesOf = ({ short }, lines) => (short ? lines.slice(0, 1) : lines);
+
+/** Сумма, время и город, если дело в нём. Банкомат видно по значку на счёте. */
+function labelLines(rows, when, city) {
+  const [row] = rows;
+  if (rows.length > 1) return [money(total(rows)), transfers(rows.length)];
+  return [money(row.amount), when(row.time), city && row.city].filter(Boolean);
+}
+
+/** Дело за один день: на стрелках хватает времени. Если оно тянулось дольше, пишем и число. */
+function clockOrDate(links) {
+  const days = new Set(links.flatMap(link => link.hot).map(row => day(row.time)));
+  const short = time => new Date(time).toISOString().slice(5, 10).split('-').reverse().join('.');
+  return time => (days.size > 1 ? `${short(time)}, ${clock(time)}` : clock(time));
+}
+
+/**
+ * Места для подписи: над стрелкой (у кольца снаружи), под ней или прямо на следе. Ровной стрелке сумму ставим сверху, а время снизу.
+ * В веере только на следе и ближе к отдельному счёту (fan), иначе непонятно, чья это сумма.
+ */
+function spotsFor(curve, lines, center, fan) {
+  const wide = lines.map((line, i) => line.length * (i ? LETTER.rest : LETTER.sum)), w = Math.max(...wide) / 2, h = lines.length * LINE / 2, spots = [];
+  const flat = !fan && !center && lines.length > 1 && curve.every(point => Math.abs(point.y - curve[0].y) < 2) && curve[3].x - curve[0].x > wide[0] + AIR;
+  if (flat) {
+    const { x, y } = pointAt(curve, 0.5);
+    spots.push({ x, y, split: true, left: x - w, right: x + w, top: y - ABOVE - LINE, bottom: y + BELOW + (lines.length - 2) * LINE + 4, cost: -20 });
+  }
+  for (const shift of SHIFTS) {
+    const { x, y, angle } = pointAt(curve, (fan || 0.5) + shift), turn = angle * Math.PI / 180;
+    let nx = Math.sin(turn), ny = -Math.cos(turn);
+    if (center ? nx * (x - center.x) + ny * (y - center.y) < 0 : ny > 0) { nx = -nx; ny = -ny; }
+    const distance = Math.abs(w * nx) + Math.abs(h * ny) + FROM_TRAIL;
+    for (const [side, extra] of fan ? [[0, 0]] : [[1, 0], [-1, 25], [0, 60]]) {
+      const cx = x + nx * distance * side, cy = y + ny * distance * side;
+      spots.push({ x: cx, y: cy, left: cx - w, right: cx + w, top: cy - h, bottom: cy + h, cost: extra + Math.abs(shift) * 160 });
+    }
+  }
+  return spots;
+}
+
+/** Что занял счёт: кружок, номер и роль под ним. */
+function nodeBoxes(node) {
+  const { x, y, r, id, place, role = '', dense, more, date, aside } = node;
+  const box = (half, top, bottom) => ({ left: x - half, right: x + half, top: y + top, bottom: y + bottom });
+  if (more) return [box(r, -r, r)];
+  const main = place === 'main', low = r > 20 ? 7 : 0; // на крупном кружке внизу стоит оценка, строки под ним ниже
+  if (aside) {
+    const long = 9 + captionWidth(node);
+    return [box(r + 2, -r - 2, r + 2 + low), { left: x + (aside > 0 ? r : -r - long), right: x + (aside > 0 ? r + long : -r), top: y - 14, bottom: y + 14 }];
+  }
+  return [box(r + 2, -r - 2, r + 2), box(shortId(id).length * 4.1, r + 2, r + 21 + low), date && { left: x + 10 - date.length * 7.8, right: x + 12, top: y - r - 26, bottom: y - r - 8 }, main && !dense && box(role.length * 3.3, r + 21 + low, r + 38 + low)].filter(Boolean);
+}
+
+const overlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+const inside = (box, point) => point.x > box.left && point.x < box.right && point.y > box.top && point.y < box.bottom;
+const sum = list => list.reduce((all, value) => all + value, 0);
+return { LINE, ABOVE, BELOW, shortId, labelWords, placeLabels, roleWidth, captionWidth, nodeBoxes };
+})();
+
 // src/graph/paw.js
 const src_graph_paw_js = (() => {
 /** Отпечаток лапы: подушечка и четыре пальца. Смотрит вправо, середина в точке 0, 0. */
@@ -5024,6 +5200,7 @@ const src_dog_trail_js = (() => {
 const { levelOf } = src_core_score_js;
 const { clock, money, number } = src_core_words_js;
 const { curveLength, pointAt } = src_graph_curve_js;
+const { shortId } = src_graph_labels_js;
 const { PAW } = src_graph_paw_js;
 const { el } = src_ui_dom_js;
 
@@ -5143,7 +5320,7 @@ function stop({ id, score, name }, { x, y, r }, { here, grown, tag, tone }) {
     here && el('circle.halo', { r: n(r + 4) }),
     el('circle.body', { r: n(r) }),
     el('text.score', { y: n(r * 0.34), 'font-size': n(r * 0.98) }, String(score)),
-    tag && (name ? el('text.id', { y: n(r + 14 + (here ? 3 : 0)) }, name) : secret(id, 0, r + 14 + (here ? 3 : 0), 'id')));
+    tag && (name ? el('text.id', { y: n(r + 14 + (here ? 3 : 0)) }, name) : secret(shortId(id), 0, r + 14 + (here ? 3 : 0), 'id')));
 }
 
 /** Подпись перевода стоит над следом. dogNear: у дальнего кружка стоит пёс, отодвигаем её от его хвоста. */
@@ -5292,7 +5469,6 @@ return { steppe };
 // src/dog/views.js
 const src_dog_views_js = (() => {
 // Что показать в окошке: для каждого состояния слова, кнопки и картинка. Как это нарисовать, решает window.js.
-const { levelOf } = src_core_score_js;
 const { total } = src_core_ledger_js;
 const { clock, dayAndClock, money, plural, transfers } = src_core_words_js;
 const { accountText, alarmText, bills } = src_dog_talk_js;
@@ -5304,13 +5480,13 @@ const ALONE = { mood: 'calm', sun: true, spot: 0.48, size: 1.7, tags: false }; /
 const SLEEPS = { ...ALONE, pose: 'lie', sleep: true }, GUARDS = { ...ALONE, pose: 'rest' };
 
 const VIEWS = {
-  /** Файл не меняется, и пёс дремлет. Если он следит за новыми строками, то голова поднята. */
+  /** За файлом пёс не следит и дремлет, но на вопросы отвечает. Если следит за новыми строками, голова поднята. */
   doze: (view, { file, result, watching }) => {
     if (!result) return { title: 'Сторожить нечего', text: ['Откройте файл в приложении.'], picture: SLEEPS };
     const { count, cases, to } = result.summary;
     return watching
       ? { title: `Слежу за ${file}`, text: [`${transfers(count)}, последний ${dayAndClock(to)}.`], picture: GUARDS }
-      : { title: `Сторожу ${file}`, text: [`${transfers(count)}, ${plural(cases, 'дело', 'дела', 'дел')}.`], picture: SLEEPS };
+      : { title: 'Спросите про любой счёт', text: [`${transfers(count)}, ${plural(cases, 'дело', 'дела', 'дел')}. За новыми пока не слежу.`], picture: SLEEPS };
   },
 
   /** Короткое сообщение: например, что показанное окно закрыли. */
@@ -5842,7 +6018,7 @@ let changed = () => {};
 /** Зовём, когда у пса что-то поменялось: экран «Дежурство» и меню обновят подписи. */
 const onPost = callback => { changed = callback; };
 
-const real = { alarms: new Alarms(), duty: null };
+const real = { alarms: new Alarms(), duty: null, chosen: false }; // chosen: человек сам включал или выключал слежку за файлом
 let demo = null; // показ идёт отдельно, чтобы его тревоги не смешались с настоящими
 let above = null, stopWatching = () => {}, eyes = null;
 
@@ -5952,12 +6128,14 @@ async function stand(on) {
   });
   post.above = true;
   if (post.watching) guard();
+  else if (app.handle && !real.chosen) await watch(true); // за этим его и поставили. Выключить можно справа
   tell();
 }
 
 /** Следить за новыми строками открытого файла. Если он открыт без доступа к диску, просим выбрать его ещё раз. */
 async function watch(on) {
   post.trouble = '';
+  real.chosen = true;
   if (on && !app.handle) {
     const handle = await pickFile().catch(() => null);
     if (handle) await openHandle(handle, 'dog');
@@ -6096,7 +6274,7 @@ async function dropFile(event) {
 onOpen(() => {
   look(false);
   stopGuard();
-  Object.assign(real, { alarms: new Alarms(), duty: null });
+  Object.assign(real, { alarms: new Alarms(), duty: null, chosen: false });
   post.trouble = '';
   stopShow();
   tell();
@@ -6139,11 +6317,11 @@ function aboutMatch({ coin, row }) {
 
 /**
  * Продолжение следа для карточки и отчёта: текст до номера кошелька и после него.
- * Тенге при этом могут остаться на счёте: криптовалюту продаёт человек, он берёт тенге себе и отправляет монеты.
+ * stays: тенге ещё на счёте. Одно другому не мешает: криптовалюту продаёт другой человек, он берёт тенге себе, а монеты отправляет.
  */
-function trace(links, bought = 'эти деньги') {
+function trace(links, { bought = 'эти деньги', stays = false } = {}) {
   const [{ coin, delay }] = links;
-  const start = `Похоже, на ${bought} купили криптовалюту: `;
+  const start = stays ? 'Но криптовалюту за них, похоже, уже отдали: ' : `Похоже, на ${bought} купили криптовалюту: `;
   if (links.length === 1) return [`${start}${after(delay)} на кошелёк `, ` пришло почти столько же, ${money(coin.amount)}.`];
   const sum = money(total(links.map(link => link.coin)));
   return [`${start}на кошелёк `, ` пришло ${transfers(links.length)}, вместе ${sum}.`];
@@ -6336,38 +6514,52 @@ const src_ui_list_pane_js = (() => {
 // Список слева: дела, группы, кошельки или счета, от самых опасных к спокойным. Поиск, порядок и отметки.
 const { levelOf } = src_core_score_js;
 const { nameOf } = src_core_signs_index_js;
-const { search } = src_core_search_js;
+const { findAccount, search } = src_core_search_js;
 const { money, number, plural } = src_core_words_js;
-const { choose, go, onOpen } = src_ui_app_js;
+const { choose, follow, go, onOpen, open, walletsOf } = src_ui_app_js;
 const { app } = src_ui_state_js;
 const { coinsBox } = src_ui_coins_box_js;
-const { choice, el, fill, whenShown } = src_ui_dom_js;
+const { choice, el, fill, narrow, whenShown } = src_ui_dom_js;
 const { icon } = src_ui_icons_js;
 const { LISTS } = src_ui_lists_js;
 const { isMarked } = src_ui_marks_js;
 const { purse } = src_ui_purse_js;
 const { badge } = src_ui_score_js;
 
-const PART = 60;
+const PART = 60, PAUSE = 300; // сколько строк рисуем сразу и сколько ждём, пока человек допечатает, мс
 const START = { query: '', order: 'risk', kind: 'all', level: 'all', shown: PART, scroll: 0 };
 const views = { cases: { ...START }, accounts: { ...START } }; // выбор человека живёт, пока открыт файл
 onOpen(() => { for (const view of Object.values(views)) Object.assign(view, START); });
 
 function listPane() {
   const type = app.tab === 'accounts' ? 'account' : app.list, current = LISTS[type], view = views[app.tab];
-  const list = el('ul.list', { 'data-tour': 'list', onkeydown: walk }), filters = el('div.filters'), empty = el('div.empty');
+  const list = el('ul.list', { 'data-tour': 'list', onkeydown: walk }), filters = el('div.filters'), empty = el('div.empty'), exact = el('div.exact');
   const pane = el('section.list-pane', { 'aria-label': current.title });
   const scroller = el('div.scroller', { onscroll: () => { view.scroll = scroller.scrollTop; if (scroller.scrollHeight - scroller.scrollTop < scroller.clientHeight * 2) more(); } }, list, empty, type === 'wallet' && coinsBox());
 
-  let found = [];
+  let found = [], timer = 0;
   const show = () => {
     found = matching(current, type, view);
     fill(list, found.slice(0, view.shown).map(item => entry(current, type, item, view)));
     fill(empty, !found.length && type !== 'wallet' && el('p.hint', null, view.level === 'marked' ? 'Здесь ничего не отмечено.' : view.query ? 'Ничего не нашлось.' : 'Пёс ничего подозрительного не нашёл.'));
+    fill(exact, exactly(type, view.query));
     fill(filters, type === 'case' && [orderFilter(view, change), kindFilter(view, change)], type === 'account' && levelFilter(view, change));
   };
   const more = () => { if (view.shown < found.length) { list.append(...found.slice(view.shown, view.shown += PART).map(item => entry(current, type, item, view))); } };
-  const change = next => { Object.assign(view, { shown: PART }, next); show(); scroller.scrollTop = 0; };
+  const change = next => {
+    Object.assign(view, { shown: PART }, next);
+    show();
+    scroller.scrollTop = 0;
+    clearTimeout(timer);
+    timer = setTimeout(openFirst, 'query' in next ? PAUSE : 0, 'order' in next);
+  };
+  /** Чтобы справа не осталось дело, которого в списке уже нет. always: поменяли порядок, начинаем с первого. */
+  const openFirst = always => {
+    const [first] = found;
+    if (!first || narrow() || !pane.isConnected || (!always && found.some(item => current.id(item) === app.focus?.id))) return;
+    follow(type, current.id(first));
+    show();
+  };
 
   const place = matching(current, type, view).findIndex(item => current.id(item) === app.focus?.id);
   if (place >= view.shown) view.shown = place + 20; // открыли издалека: доводим список до этой строки
@@ -6379,9 +6571,16 @@ function listPane() {
   return fill(pane,
     el('header', null,
       type === 'account' ? el('h1', null, 'Счета') : kinds(),
-      el('label.search', null, icon('search'), el('input', { type: 'search', placeholder: 'Счёт, дата или сумма', 'aria-label': 'Поиск', value: view.query, oninput: event => change({ query: event.target.value }) })),
-      filters),
+      el('label.search', null, icon('search'), el('input', { type: 'search', placeholder: 'Счёт, дата или сумма', 'aria-label': 'Поиск', value: view.query, onkeydown: event => { if (event.key === 'Enter') (exact.firstChild ?? list.querySelector('button'))?.click(); }, oninput: event => change({ query: event.target.value }) })),
+      filters, exact),
     scroller);
+}
+
+/** Набрали номер целиком: открываем сам счёт или перевод, а не ищем его среди дел. */
+function exactly(type, query) {
+  const account = type !== 'account' && findAccount(app.result.accounts, query), row = app.result.rows.find(({ id }) => id.toLowerCase() === query.trim().toLowerCase());
+  const target = account ? { type: 'account', id: account, risk: app.result.accounts.get(account).risk, name: 'Счёт' } : row && { type: 'row', id: row.id, risk: row.risk, name: 'Перевод' };
+  return target && el('button', { type: 'button', onclick: () => open(target.type, target.id) }, badge(target.risk.score), el('b', null, `${target.name} ${target.id}`), el('span', null, 'открыть'));
 }
 
 /** Переключатель над списком. Первая строка нового списка сразу открыта. */
@@ -6399,13 +6598,17 @@ function matching(current, type, view) {
   if (!current.score) return search(items, view.query, current.parts); // кошельки уже стоят от уверенных к сомнительным
   const fits = item => (type !== 'case' || view.kind === 'all' || item.kind === view.kind)
     && (view.level === 'all' || (view.level === 'marked' ? isMarked(type, current.id(item)) : type !== 'account' || levelOf(current.score(item)).id === view.level));
-  const ORDERS = { risk: () => 0, money: (a, b) => b.now.left - a.now.left, fresh: (a, b) => b.start - a.start };
+  const left = new Map(type === 'case' && view.order === 'money' ? items.map(item => [item, leftOf(item)]) : []);
+  const ORDERS = { risk: () => 0, money: (a, b) => left.get(b) - left.get(a), fresh: (a, b) => b.start - a.start };
   const byRisk = (a, b) => current.score(b) - current.score(a), order = type === 'case' ? ORDERS[view.order] : ORDERS.risk;
   return search(items.filter(fits), view.query, current.parts).sort((a, b) => order(a, b) || byRisk(a, b));
 }
 
+/** Сколько денег ещё можно застать на счёте. Если за них уже отдали криптовалюту, то спешить поздно. */
+const leftOf = item => (walletsOf(item.rows).length ? 0 : item.now.left);
+
 function entry(current, type, item, view) {
-  const id = current.id(item), [title, note, right] = current.line(item), left = type === 'case' && view.order === 'money' && item.now.left;
+  const id = current.id(item), [title, note, right] = current.line(item), left = type === 'case' && view.order === 'money' && leftOf(item);
   const active = app.focus?.type === type && app.focus.id === id;
   return el('li', null, el('button', { type: 'button', 'data-id': id, class: current.score ? levelOf(current.score(item)).id : 'low', 'aria-current': active ? 'true' : null, onclick: () => choose(type, id) },
     current.score ? badge(current.score(item)) : purse(),
@@ -6424,7 +6627,7 @@ function walk(event) {
   next.click();
 }
 
-const orderFilter = (view, change) => pickOne('Порядок', view.order, [['risk', 'Сначала опасные'], ['money', 'Деньги ещё на счёте'], ['fresh', 'Сначала новые']], order => change({ order }));
+const orderFilter = (view, change) => pickOne('Порядок', view.order, [['risk', 'Сначала опасные'], ['money', 'Деньги на счёте'], ['fresh', 'Сначала новые']], order => change({ order }));
 
 function kindFilter(view, change) {
   const count = {};
@@ -6632,7 +6835,7 @@ const { day } = src_core_words_js;
 
 const MAX_RISKY = 14;  // рискованных соседей показываем почти всех
 const CALM_NEAR = 2;   // спокойных понемногу: рядом со счётом дела
-const CALM_FIRST = 7;  // и вокруг выбранного счёта
+const FIRST = 8;       // столько соседей хватит с каждой стороны от выбранного счёта, иначе подписи станут мелкими
 /** На втором шаге спокойных тем меньше, чем больше счетов на первом: иначе граф не влезет на экран. */
 const calmSecond = parents => (parents <= 4 ? 2 : parents <= 8 ? 1 : 0);
 
@@ -6655,8 +6858,8 @@ function caseGraph(result, item, neighbours = false, wallets = []) {
   for (const [id, layer] of layers) {
     const alone = item.kind === 'ring' || steps.filter(step => step === layer).length === 1;
     if (alone) {
-      picture.addPartners(id, layer, -1, CALM_NEAR, () => 'above');
-      picture.addPartners(id, layer, +1, CALM_NEAR, () => 'below');
+      picture.addPartners(id, layer, -1, () => CALM_NEAR, () => 'above');
+      picture.addPartners(id, layer, +1, () => CALM_NEAR, () => 'below');
     } else if (layer === Math.min(...steps)) picture.addCount(id, layer, -1);
     else if (layer === Math.max(...steps)) picture.addCount(id, layer, +1);
   }
@@ -6695,15 +6898,15 @@ function walletGraph(result, { id, links, cases }) {
 
 /**
  * Счёт и его соседи на один или два шага: откуда деньги пришли и куда ушли дальше.
- * near: сколько спокойных соседей показать рядом с ним, wallets: кошельки, на которые привели его деньги
+ * near: сколько соседей показать с каждой стороны от него. Рискованных показываем и сверх этого, wallets: кошельки, на которые привели его деньги
  */
-function accountGraph(result, id, { steps = 1, near = CALM_FIRST, wallets = [] } = {}) {
+function accountGraph(result, id, { steps = 1, near = FIRST, wallets = [] } = {}) {
   const picture = new Picture(result, result.accounts.get(id).cases);
   picture.add(id, 0, 'main');
   for (const side of [-1, +1]) {
     let border = [id];
     for (let step = 1; step <= steps; step++) {
-      const calm = step === 1 ? near : calmSecond(border.length);
+      const calm = risky => (step === 1 ? Math.max(CALM_NEAR, near - risky) : calmSecond(border.length));
       border = border.flatMap(from => picture.addPartners(from, side * step, side, calm, risky => (risky ? 'main' : 'calm'), step === 1));
     }
   }
@@ -6737,13 +6940,14 @@ class Picture {
 
   /**
    * Добавить тех, кто платил счёту (side −1), или тех, кому платил он (+1). Лишних прячем в кружок «ещё».
+   * calmFor: сколько показать спокойных, если рискованных вот столько.
    * balance: если люди платили друг другу, ставим соседа на ту сторону, куда ушло больше.
    */
-  addPartners(id, layer, side, calmLimit, placeOf, balance = false) {
+  addPartners(id, layer, side, calmFor, placeOf, balance = false) {
     const all = this.partners(id, side)
       .filter(partner => !this.nodes.has(partner.id) && (!balance || partner.risky || partner.amount >= partner.back));
     const risky = all.filter(partner => partner.risky || partner.high).slice(0, MAX_RISKY);
-    const calm = all.filter(partner => !risky.includes(partner));
+    const calm = all.filter(partner => !risky.includes(partner)), calmLimit = calmFor(risky.length);
     const extra = calm.length - calmLimit === 1 ? 1 : 0; // прятать одного незачем
     const shown = [...risky, ...calm.slice(0, calmLimit + extra)];
     shown.forEach(partner => this.add(partner.id, layer, placeOf(partner.risky), id, side));
@@ -6834,132 +7038,6 @@ function caseLayers(rows) {
   return layers;
 }
 return { caseGraph, groupGraph, walletGraph, accountGraph, caseLayers };
-})();
-
-// src/graph/labels.js
-const src_graph_labels_js = (() => {
-// Подписи стрелок: что написать и куда поставить, чтобы текст не лёг на счета, на чужой след и на другую подпись.
-const { clock, day, money, transfers } = src_core_words_js;
-const { total } = src_core_ledger_js;
-const { pointAt, pointsOn } = src_graph_curve_js;
-
-const LINE = 17;       // высота строки
-const LETTER = { sum: 8.3, rest: 7.2, id: 9, role: 7.7 }; // ширина буквы с запасом: сумма и номер жирные и крупнее
-const FROM_TRAIL = 10;        // от подписи до следа
-const ABOVE = 12; // ровная стрелка: на сколько сумма выше неё
-const BELOW = 22; // и на сколько время ниже
-const AIR = 6;                // а от суммы до кружков по бокам не меньше этого
-const SHIFTS = [0, -0.08, 0.08, -0.16, 0.16, -0.23, 0.23]; // места вдоль стрелки, которые пробуем
-const MAX_ID = 12, TAIL = 6; // длинный номер на графе сокращаем до «…345678»
-const FAN = 3, MANY = 6;      // веер: столько стрелок у одного счёта. Когда их совсем много, пишем только суммы
-
-const shortId = id => (id.length > MAX_ID ? `…${id.slice(-TAIL)}` : id);
-
-/** Что написать у каждой стрелки дела: сумму, время и город, если дело в нём. */
-function labelWords({ links, city, dated }) {
-  const hot = links.filter(link => link.hot.length), when = dated ? clock : clockOrDate(hot);
-  return new Map(hot.map(link => [link.key, labelLines(link.hot, when, city)]));
-}
-
-/** Подпись для каждой стрелки дела: строки текста и точка, где у них середина. */
-function placeLabels(links, nodes, { words, center, width }) {
-  const beside = center ? new Map() : besideNodes(links, nodes, words);
-  const hot = links.filter(link => link.hot.length && !beside.has(link.key)), taken = nodes.flatMap(nodeBoxes);
-  const labels = hot.map(link => {
-    const [out, into] = ['from', 'to'].map(end => hot.filter(other => other[end] === link[end]).length);
-    const lines = words.get(link.key).slice(0, Math.max(out, into) >= MANY ? 1 : undefined);
-    const spots = spotsFor(link.curve, lines, center, into >= FAN ? 0.3 : out >= FAN ? 0.7 : 0);
-    return { key: link.key, lines, trail: pointsOn(link.curve), spots, best: null };
-  });
-  // Каждая подпись выбирает лучшее место среди остальных. Со второго раза она уже знает, где встали все
-  for (let round = 0; round < 3; round++) {
-    for (const label of labels) {
-      const others = labels.filter(other => other !== label);
-      const cost = spot => spot.cost
-        + 4 * sum(taken.map(box => overlap(spot, box)))
-        + 6 * sum(others.map(({ best }) => (best ? overlap(spot, best) : 0)))
-        + 60 * sum(others.map(({ trail }) => trail.filter(point => inside(spot, point)).length))
-        + (spot.split ? 0 : 30 * label.trail.filter(point => inside(spot, point)).length)
-        + 90 * (Math.max(0, 4 - spot.left) + Math.max(0, spot.right - width + 4));
-      label.best = label.spots.map(spot => [cost(spot), spot]).sort((a, b) => a[0] - b[0])[0][1];
-    }
-  }
-  return new Map([...beside, ...labels.map(({ key, lines, best }) => [key, { ...best, lines }])]);
-}
-
-/** Если номер счёта стоит сбоку от кружка, сумму пишем под ним, а стрелка остаётся чистой. */
-function besideNodes(links, nodes, words) {
-  const labels = new Map();
-  for (const node of nodes.filter(({ aside, place, wallet }) => aside && place === 'main' && !wallet)) {
-    const link = links.find(({ key, from, to, hot }) => hot.length && !labels.has(key) && (from === node.id || to === node.id));
-    if (!link) continue;
-    const lines = linesOf(node, words.get(link.key)), x = node.x + node.aside * (node.r + 9), y = node.y + 13, far = x + node.aside * lineWidth(lines);
-    labels.set(link.key, { lines, beside: node.aside, x, y, left: Math.min(x, far), right: Math.max(x, far), top: y - 13, bottom: y + 4 });
-  }
-  return labels;
-}
-
-const lineWidth = ([first, ...rest]) => first.length * LETTER.sum + (rest.length ? 7 + rest.join(', ').length * LETTER.rest : 0);
-const roleWidth = ({ role = '', place, dense }) => (place === 'main' && !dense ? role.length * LETTER.role : 0);
-/** Ширина подписи сбоку от кружка: в первой строке номер и роль, во второй сумма и время. */
-const captionWidth = (node, lines) => (node.more ? 0 : Math.max(shortId(node.id).length * LETTER.id + (roleWidth(node) && 7 + roleWidth(node)), node.place === 'main' && lines ? lineWidth(linesOf(node, lines)) : 0));
-const linesOf = ({ short }, lines) => (short ? lines.slice(0, 1) : lines);
-
-/** Сумма, время и город, если дело в нём. Банкомат видно по значку на счёте. */
-function labelLines(rows, when, city) {
-  const [row] = rows;
-  if (rows.length > 1) return [money(total(rows)), transfers(rows.length)];
-  return [money(row.amount), when(row.time), city && row.city].filter(Boolean);
-}
-
-/** Дело за один день: на стрелках хватает времени. Если оно тянулось дольше, пишем и число. */
-function clockOrDate(links) {
-  const days = new Set(links.flatMap(link => link.hot).map(row => day(row.time)));
-  const short = time => new Date(time).toISOString().slice(5, 10).split('-').reverse().join('.');
-  return time => (days.size > 1 ? `${short(time)}, ${clock(time)}` : clock(time));
-}
-
-/**
- * Места для подписи: над стрелкой (у кольца снаружи), под ней или прямо на следе. Ровной стрелке сумму ставим сверху, а время снизу.
- * В веере только на следе и ближе к отдельному счёту (fan), иначе непонятно, чья это сумма.
- */
-function spotsFor(curve, lines, center, fan) {
-  const wide = lines.map((line, i) => line.length * (i ? LETTER.rest : LETTER.sum)), w = Math.max(...wide) / 2, h = lines.length * LINE / 2, spots = [];
-  const flat = !fan && !center && lines.length > 1 && curve.every(point => Math.abs(point.y - curve[0].y) < 2) && curve[3].x - curve[0].x > wide[0] + AIR;
-  if (flat) {
-    const { x, y } = pointAt(curve, 0.5);
-    spots.push({ x, y, split: true, left: x - w, right: x + w, top: y - ABOVE - LINE, bottom: y + BELOW + (lines.length - 2) * LINE + 4, cost: -20 });
-  }
-  for (const shift of SHIFTS) {
-    const { x, y, angle } = pointAt(curve, (fan || 0.5) + shift), turn = angle * Math.PI / 180;
-    let nx = Math.sin(turn), ny = -Math.cos(turn);
-    if (center ? nx * (x - center.x) + ny * (y - center.y) < 0 : ny > 0) { nx = -nx; ny = -ny; }
-    const distance = Math.abs(w * nx) + Math.abs(h * ny) + FROM_TRAIL;
-    for (const [side, extra] of fan ? [[0, 0]] : [[1, 0], [-1, 25], [0, 60]]) {
-      const cx = x + nx * distance * side, cy = y + ny * distance * side;
-      spots.push({ x: cx, y: cy, left: cx - w, right: cx + w, top: cy - h, bottom: cy + h, cost: extra + Math.abs(shift) * 160 });
-    }
-  }
-  return spots;
-}
-
-/** Что занял счёт: кружок, номер и роль под ним. */
-function nodeBoxes(node) {
-  const { x, y, r, id, place, role = '', dense, more, date, aside } = node;
-  const box = (half, top, bottom) => ({ left: x - half, right: x + half, top: y + top, bottom: y + bottom });
-  if (more) return [box(r, -r, r)];
-  const main = place === 'main', low = r > 20 ? 7 : 0; // на крупном кружке внизу стоит оценка, строки под ним ниже
-  if (aside) {
-    const long = 9 + captionWidth(node);
-    return [box(r + 2, -r - 2, r + 2 + low), { left: x + (aside > 0 ? r : -r - long), right: x + (aside > 0 ? r + long : -r), top: y - 14, bottom: y + 14 }];
-  }
-  return [box(r + 2, -r - 2, r + 2), box(shortId(id).length * 4.1, r + 2, r + 21 + low), date && { left: x + 10 - date.length * 7.8, right: x + 12, top: y - r - 26, bottom: y - r - 8 }, main && !dense && box(role.length * 3.3, r + 21 + low, r + 38 + low)].filter(Boolean);
-}
-
-const overlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
-const inside = (box, point) => point.x > box.left && point.x < box.right && point.y > box.top && point.y < box.bottom;
-const sum = list => list.reduce((all, value) => all + value, 0);
-return { LINE, ABOVE, BELOW, shortId, labelWords, placeLabels, roleWidth, captionWidth, nodeBoxes };
 })();
 
 // src/graph/columns.js
@@ -7459,7 +7537,7 @@ const { app, find } = src_ui_state_js;
 const { choice, download, el, fileName, fill, whenShown } = src_ui_dom_js;
 const { icon } = src_ui_icons_js;
 
-const SMALLEST = { width: 0.75, height: 0.82 }; // настолько уменьшаем граф, чтобы увидеть его целиком. Мельче подписи уже не прочитать
+const SMALLEST = { width: 0.75, height: 0.92 }; // настолько уменьшаем граф, чтобы увидеть его целиком. Мельче подписи уже не прочитать
 const DESK = { width: 840, height: 330 }; // доска на обычном ноутбуке. Если она больше, граф тоже рисуем крупнее
 const LARGEST = 1.5;
 const view = { neighbours: false, steps: 1, place: '', left: 0, top: 0, pressed: null }; // place, left и top: что показано и докуда прокрутили
@@ -7713,8 +7791,11 @@ const rowsTable = (rows, { memory, ...options }) => {
   if (!memory.sorted) Object.assign(memory, { sorted: COLUMNS[0], down: true });
   return dataTable({ columns: COLUMNS, rows, memory, ...options });
 };
-/** Таблица под делом: переводы по порядку, как шли деньги. */
-const rowTable = (rows, options) => dataTable({ columns: COLUMNS, rows, pageSize: 25, ...options }).node;
+/** Таблица под делом: переводы по порядку, как шли деньги. Если причина у всех одна, она уже написана выше, и столбец не нужен. */
+function rowTable(rows, options) {
+  const same = rows.length > 1 && rows.every(({ risk }) => risk.reasons[0].text === rows[0].risk.reasons[0].text);
+  return dataTable({ columns: COLUMNS.filter(({ name }) => !(same && name === 'why')), rows, pageSize: 25, ...options }).node;
+}
 return { rowsTable, rowTable };
 })();
 
@@ -7787,10 +7868,11 @@ function buildReport({ result, marked, file, crypto = null, now = new Date() }) 
     facts: [
       fact(summary.count, 'перевод', 'перевода', 'переводов'),
       fact(summary.accounts, 'счёт', 'счёта', 'счетов'),
-      { value: money(summary.amount), name: 'общая сумма' },
+      { value: money(summary.amount), name: 'всего в файле' },
       fact(summary.cases, 'дело', 'дела', 'дел'),
       fact(summary.suspicious, 'подозрительный перевод', 'подозрительных перевода', 'подозрительных переводов'),
-    ],
+      cases.length > 0 && { value: money(total(cases)), name: 'в отмеченных делах' }, // деньги цепочки считаем один раз, а не на каждом шаге
+    ].filter(Boolean),
     scope: nothing ? aboutTop(result.cases.length) : aboutMarked(groups, wallets, cases, rows, accounts),
     groups: groups.map(describeGroup),
     wallets: wallets.map(wallet => describeWallet(result, wallet)),
@@ -7841,7 +7923,7 @@ const describeGroup = group => ({
 });
 
 /** Куда деньги ушли из банка, готовыми предложениями. */
-const describeTrace = (found, bought) => found.map(({ wallet, links }) => trace(links, bought?.(links)).join(wallet.id));
+const describeTrace = (found, about) => found.map(({ wallet, links }) => trace(links, about(links)).join(wallet.id));
 
 function describeWallet(result, wallet) {
   const { title, when, story, luck, ask } = aboutWallet(wallet);
@@ -7864,7 +7946,7 @@ function describeCase(result, item, wallets) {
   return {
     ...inShort(item),
     number: item.number, level: levelOf(item.score), story: item.story, now: item.now.text, ask: sentence(item.ask),
-    traces: describeTrace(wallets),
+    traces: describeTrace(wallets, () => ({ stays: item.now.left > 0 })),
     graph: item.rows.length > 1 && hidden <= 0 ? caseGraph(result, item, false, wallets) : null, // одну стрелку рисовать незачем
     why: { id: top.id, reasons: texts(top.risk) },
     rows: item.rows.slice(0, MAX_ROWS).map(row => describeRow(row, same ? [] : [main(row)])),
@@ -7926,7 +8008,7 @@ function buildAccountReport({ result, id, file, crypto = null, now = new Date() 
       fact(partners.size, 'связанный счёт', 'связанных счёта', 'связанных счетов'),
     ],
     graph: accountGraph(result, id, { near: NEAR, wallets }),
-    traces: describeTrace(wallets, boughtBy),
+    traces: describeTrace(wallets, links => ({ bought: boughtBy(links) })),
     who, unknown, questions,
     reasons: withIds(facts), calm: withIds(calm),
     cases: account.cases.map(item => ({ ...inShort(item), link: item.now.text && `Где деньги: ${item.now.text}` })),
@@ -8305,7 +8387,7 @@ const STRIPS = {
   case: item => {
     const group = app.result.groups.find(({ cases }) => cases.includes(item)), { top } = item;
     return [
-      [`Почему ${item.score}`, 'why', reasons(top.risk), el('p.hint', null, item.rows.length > 1 && ['по переводу ', el('span.keep', null, onGraph('row', top.id), ','), ' '], how())],
+      [`Почему ${item.score}`, 'why', reasons(top.risk), el('p.hint', null, item.rows.length > 1 && ['Это оценка самого опасного перевода, ', el('span.keep', null, onGraph('row', top.id), '.'), ' '], how())],
       moneyNow(item),
       ['Что сделать', 'todo', el('p', null, withLinks(sentence(item.ask), item.accounts)), actions('case', item.number),
         group && el('p.hint', null, 'Связано с другими: ', goTo('group', group.number, group.title))],
@@ -8321,7 +8403,7 @@ const STRIPS = {
     const partners = new Set([...account.in.map(row => row.from), ...account.out.map(row => row.to)]);
     return [
       [`Почему ${risk.score}`, 'why', reasons(risk), account.notes.length > 0 && risk.score === VICTIM_LIMIT && el('p.hint', null, `Выше ${VICTIM_LIMIT} не ставим: ${account.victim ? 'этот человек мог сам пострадать' : 'он только получил деньги'}.`), el('p.hint', null, how())],
-      ['Деньги', 'money', el('dl.sums', null, sum('Получил', account.in), sum('Отправил', account.out), el('div', null, el('dt', null, 'Связан'), el('dd', null, 'с ', plural(partners.size, 'счётом', 'счетами', 'счетами')))), purses(account.in, boughtBy)],
+      ['Деньги', 'money', el('dl.sums', null, sum('Получил', account.in), sum('Отправил', account.out), el('div', null, el('dt', null, 'Связи'), el('dd', null, plural(partners.size, 'счёт', 'счёта', 'счетов')))), purses(account.in, links => ({ bought: boughtBy(links) }))],
       ['Что сделать', 'todo', el('p', null, advice ? withLinks(sentence(advice), [], String) : 'Ничего: счёт выглядит обычно.'), actions('account', account.id,
         !here && el('button', { type: 'button', onclick: () => open('account', account.id) }, 'Его связи'),
         el('button', { type: 'button', onclick: () => openAccountReport(account.id) }, 'Отчёт по счёту'))],
@@ -8347,17 +8429,16 @@ const STRIPS = {
   },
 };
 
-/** Где деньги сейчас. У кольца и телепорта этот вопрос звучит иначе. */
+/** Где деньги сейчас. У телепорта вместо этого два города. */
 function moneyNow(item) {
-  const { now, rows, kind, accounts } = item, last = rows.at(-1);
-  if (now.note) return ['Где деньги', 'money', now.sum && el('p.big', null, money(now.sum)), el('p', null, withLinks(`${now.note}.`, accounts)), purses(rows)];
+  const { now, rows, kind, accounts } = item, last = rows.at(-1), wallets = purses(rows, () => ({ stays: now.left > 0 }));
+  if (now.note) return ['Где деньги', 'money', now.sum && el('p.big', null, money(now.sum)), el('p', null, withLinks(`${now.note}.`, accounts)), wallets];
   if (kind === 'teleport') return ['Два города', 'money', el('p.big', null, `${number(item.km)} км`), el('p', null, `${rows[0].city} и через ${took(rows[0].time, last.time)} ${last.city}.`)];
-  if (kind === 'ring') return ['Где деньги', 'money', el('p.big', null, money(last.amount)), el('p', null, withLinks(`вернулись на счёт ${last.to}.`, [last.to])), purses(rows)];
-  return ['Где деньги', 'money', el('p', null, 'По файлу не видно.'), purses(rows)];
+  return ['Где деньги', 'money', el('p', null, 'По файлу не видно.'), wallets];
 }
 
 const reasons = risk => el('ul.reasons', null, risk.reasons.map(({ text }) => el('li', null, text)));
-const how = () => el('button.link', { type: 'button', onclick: () => go('rules', { path: [...app.path, { tab: app.tab, list: app.list, focus: app.focus, selected: app.selected, inside: true }] }) }, 'как посчитано');
+const how = () => el('button.link', { type: 'button', onclick: () => go('rules', { path: [...app.path, { tab: app.tab, list: app.list, focus: app.focus, selected: app.selected, inside: true }] }) }, 'Как посчитано');
 const more = list => list.length > MOST && el('p.hint', null, `и ещё ${list.length - MOST}`);
 const sum = (name, rows) => el('div', null, el('dt', null, name), el('dd', null, rows.length ? [el('b', null, money(total(rows))), ` ${transfers(rows.length)}`] : 'ничего'));
 const sentence = text => (/[.!?»]$/.test(text) ? text : `${text}.`);
@@ -8368,9 +8449,9 @@ function actions(type, id, ...others) {
     marked && icon('tick'), marked ? 'Отмечено' : 'Отметить для проверки'), others);
 }
 
-/** На какой кошелёк привели эти переводы. bought: о каких деньгах речь */
-const purses = (rows, bought) => walletsOf(rows).slice(0, 2).map(({ wallet, links }) => {
-  const [start, end] = trace(links, bought?.(links));
+/** На какой кошелёк привели эти переводы. about: что про них сказать, см. trace */
+const purses = (rows, about = () => ({})) => walletsOf(rows).slice(0, 2).map(({ wallet, links }) => {
+  const [start, end] = trace(links, about(links));
   return el('p.to-wallet', null, start, goTo('wallet', wallet.id), end);
 });
 return { strip, roleAndAge };
@@ -8975,43 +9056,46 @@ const { money, number, times } = src_core_words_js;
 const { readAnswers } = src_fox_answers_js;
 const { addUp, checkTown, compare } = src_fox_check_js;
 const { addCoins, checkCoins } = src_fox_coins_js;
-const { open, openRows } = src_ui_app_js;
+const { mayReplace, open, openRows } = src_ui_app_js;
 const { app } = src_ui_state_js;
-const { choice, download, el, fill } = src_ui_dom_js;
+const { choice, download, el, fill, shown, whenShown } = src_ui_dom_js;
 const { icon } = src_ui_icons_js;
 const { menu } = src_ui_menu_js;
 const { badge } = src_ui_score_js;
 
 const MANY = 60, SHOWN = 6;
-const view = { seed: 1000 + Math.floor(Math.random() * 9000), hard: false, one: null, many: null, answers: null };
+const chance = (from, to) => from + Math.floor(Math.random() * (to - from));
+const view = { seed: chance(1000, 10_000), first: 5000, hard: false, one: null, many: null, answers: null }; // first: номер первого из шестидесяти городов, те же проверяет npm run check
 
 function checkScreen() {
   const screen = el('section.page');
   const refresh = () => fill(screen,
-    el('header.page-head', null, el('h1', null, 'Точность')),
-    el('p.lead', null, 'Программа строит выдуманный город и прячет в нём мошенников. Пёс этих переводов не видел, а правильные ответы известны.'),
-    controls(refresh), oneTown(view.one), manyTowns(refresh), ownAnswers(refresh));
+    el('header.page-head', null, el('h1', null, 'Точность'), foxes(refresh)),
+    el('p.lead', null, 'Программа строит выдуманные города и прячет в них мошенников. Пёс этих переводов не видел, а правильные ответы известны.'),
+    view.hard && el('p.hint', null, 'Осторожные знают, на что лает пёс: ждут до двух суток, делят сумму между людьми и берут себе до 28%.'),
+    manyTowns(refresh), oneTown(refresh), ownAnswers(refresh)) && screen.isConnected && shown();
   view.one ??= checkTown(view.seed, { hard: view.hard });
   refresh();
   return screen;
 }
 
-function controls(refresh) {
-  const input = el('input', { type: 'number', min: 1, max: 999999, value: view.seed, required: true, id: 'town' });
-  const build = seed => { Object.assign(view, { seed, one: checkTown(seed, { hard: view.hard }) }); refresh(); };
-  return el('form.controls', { onsubmit: event => { event.preventDefault(); build(Number(input.value)); } },
-    el('label', { for: 'town' }, 'Город №'), input, el('button', { type: 'submit' }, 'Построить'),
-    choice('Какие мошенники', [{ id: false, title: 'Обычные' }, { id: true, title: 'Осторожные' }], view.hard, hard => { view.hard = hard; build(Number(input.value) || view.seed); }),
-    view.hard && el('p.hint', null, 'Осторожные знают, на что лает пёс: ждут до двух суток, делят сумму между людьми и берут себе до 28%.'));
-}
+/** Каких мошенников прятать в городах. Прежние результаты к новым не относятся. */
+const foxes = refresh => el('div.controls', null, 'Мошенники:', choice('Какие мошенники', [{ id: false, title: 'Обычные' }, { id: true, title: 'Осторожные' }], view.hard, hard => {
+  Object.assign(view, { hard, one: checkTown(view.seed, { hard }), many: null });
+  refresh();
+}));
 
-function oneTown(result) {
-  const { town, seed, hidden, found, count, missed, extra } = result;
+function oneTown(refresh) {
+  const { town, seed, hidden, found, count, missed, extra } = view.one, result = view.one;
+  const input = el('input', { type: 'number', min: 1, max: 999999, value: seed, required: true, id: 'town' });
+  const build = event => { event.preventDefault(); view.seed = Number(input.value); view.one = checkTown(view.seed, { hard: view.hard }); refresh(); };
   return el('section', null,
+    el('header.page-head', null, el('h2', null, 'Один город поближе'),
+      el('form.controls', { onsubmit: build }, el('label', { for: 'town' }, 'Город №'), input, el('button', { type: 'submit' }, 'Построить'))),
     el('div.verdict', null,
       el('dl.facts', null, fact(`${number(found)} из ${number(hidden)}`, 'спрятанных переводов нашёл'), fact(number(extra.length), 'ложных тревог'), fact(number(count), 'переводов в городе')),
       menu([icon('save'), 'Этот город', icon('down')], [
-        { title: 'Открыть в приложении', icon: 'cases', onclick: () => openRows(town.rows, `Город № ${seed}`) },
+        { title: 'Открыть в приложении', icon: 'cases', onclick: async () => { if (await mayReplace()) openRows(town.rows, `Город № ${seed}`); } },
         { title: 'Скачать переводы', icon: 'rows', onclick: () => download(`gorod-${seed}.csv`, transfersCsv(town.rows)) },
         { title: 'Скачать ответы', icon: 'tick', onclick: () => download(`gorod-${seed}-otvety.csv`, answersCsv(town.rows, town.truth)) },
       ])),
@@ -9031,37 +9115,38 @@ function mistakes(title, list, onPick = null) {
 }
 
 function manyTowns(refresh) {
-  const { many } = view;
-  const start = async () => {
-    const results = [];
-    button.disabled = true;
-    for (let i = 0; i < MANY; i++) {
-      results.push(checkTown(5000 + i, { hard: view.hard }));
-      if (i % 4 === 3) { // отдаём экрану кадр, чтобы было видно, как идёт проверка
-        button.textContent = `Город ${i + 1} из ${MANY}`;
-        await new Promise(requestAnimationFrame);
-      }
+  const { many, first, hard } = view, hint = el('p.hint', null, `Города с № ${first} по № ${first + MANY - 1}`);
+  const others = () => { Object.assign(view, { first: chance(10_000, 900_000), many: null }); refresh(); };
+  const check = async () => {
+    const results = [], current = () => hint.isConnected && view.first === first && view.hard === hard; // ушли с экрана или выбрали другие города
+    for (let i = 0; i < MANY && current(); i++) {
+      results.push(checkTown(first + i, { hard }));
+      if (i % 4 < 3) continue;
+      hint.textContent = `Проверяю город ${i + 1} из ${MANY}`; // отдаём экрану кадр, чтобы было видно, как идёт проверка
+      await new Promise(requestAnimationFrame);
     }
-    view.many = { ...addUp(results), coins: addCoins(results.map(checkCoins)), hard: view.hard };
+    if (!current()) return;
+    view.many = { ...addUp(results), coins: addCoins(results.map(checkCoins)) };
     refresh();
   };
-  const button = el('button', { type: 'button', class: many ? '' : 'main', onclick: start }, `Проверить на ${MANY} городах`);
+  if (!many) whenShown(check);
   return el('section', null,
-    el('header.page-head', null, el('h2', null, `Сразу ${MANY} городов`), button),
-    !many && el('p.hint', null, 'Один город может быть удачным. В шестидесяти около 73 тысяч переводов.'),
+    el('header.page-head', null, el('div', null, el('h2', null, `${MANY} городов сразу`), hint), many && el('button', { type: 'button', onclick: others }, `Другие ${MANY} городов`)),
     many && [
       el('dl.facts', null, fact(percent(many.recall), 'подозрительных нашёл'), fact(percent(many.precision), 'тревог по делу'), fact(number(many.extra), 'ложных тревог'), fact(number(many.count), 'переводов проверил')),
       bars(many),
-      el('p', null, `${many.hard ? 'Мошенники осторожные. ' : ''}${whyWrong(many.traps)} ${aboutWallets(many.coins)}`)],
+      el('div.halves', null, wrong('Пропустил', missedKinds(many.kinds)), wrong('Зря залаял', Object.entries(many.traps))),
+      el('p', null, aboutWallets(many.coins))],
     el('p.hint', null, 'Этих мошенников придумали мы. Настоящие хитрее, и на настоящих данных пёс ошибался бы чаще.'));
 }
 
-const BARKED_AT = { 'обычный перевод': 'обычный крупный перевод', 'покупка': 'большую покупку', 'долг': 'возврат долга', 'зарплата': 'зарплату', 'подарок': 'сбор на подарок' };
+const missedKinds = kinds => Object.entries(kinds).map(([kind, { all, found }]) => [kind, all - found]).filter(([, count]) => count);
 
-function whyWrong(traps) {
-  const list = Object.entries(traps).sort((a, b) => b[1] - a[1]);
-  if (!list.length) return 'Ложных тревог не было.';
-  return `Зря он залаял ${list.map(([kind, count]) => `${times(count)} на ${BARKED_AT[kind] ?? kind}`).join(', ')}.`;
+/** Ошибки по видам: [[вид, сколько]], самые частые первыми. */
+function wrong(title, list) {
+  const count = list.reduce((sum, [, size]) => sum + size, 0);
+  return el('div', null, el('h3', null, count ? `${title} ${times(count)}` : `${title}: ни разу`),
+    el('ul.links', null, [...list].sort((a, b) => b[1] - a[1]).map(([kind, size]) => el('li', null, el('b.num', null, number(size)), el('span', null, kind)))));
 }
 
 const aboutWallets = ({ real, said, right }) => `Кошельки: верно назвал ${number(right)} из ${number(real)}, зря связал ${number(said - right)}.`;
@@ -9149,7 +9234,8 @@ function settings() {
   const loud = limit => {
     const count = cases.filter(item => item.score >= limit).length;
     value.textContent = String(limit);
-    heard.textContent = `В этом файле ${count === cases.length ? 'на все дела' : `на ${plural(count, 'дело', 'дела', 'дел')} из ${cases.length}`}`;
+    const all = cases.length > 1 && count === cases.length, loudOn = plural(count, 'дело', 'дела', 'дел');
+    heard.textContent = `В этом файле залает на ${all ? `все ${loudOn}` : `${loudOn} из ${cases.length}`}`;
   };
   const limit = el('input', { type: 'range', min: FROM, max: TO, value: post.limit, 'aria-label': 'С какой оценки лаять', oninput: () => { loud(Number(limit.value)); setLimit(Number(limit.value)); } });
   loud(post.limit);
@@ -9168,7 +9254,7 @@ function settings() {
       follow.set(post.watching);
       sound.set(post.sound);
       hide.set(post.hide);
-      share.textContent = post.looking ? 'Больше не показывать' : 'Показать окно';
+      share.textContent = post.looking ? 'Больше не показывать' : 'Выбрать окно';
     },
   };
 }
@@ -9193,28 +9279,29 @@ return { refreshDogScreen, dogScreen };
 // src/ui/rules-screen.js
 const src_ui_rules_screen_js = (() => {
 // Экран «Как считает»: признаки, веса, пример на настоящем переводе и чего пёс не умеет.
-const { ALIBI_LIMIT, NOSE } = src_core_nose_js;
-const { LEVELS } = src_core_score_js;
+const { ALIBI_LIMIT, NOSE, QUIET, VICTIM_LIMIT } = src_core_nose_js;
+const { LEVELS, combine } = src_core_score_js;
 const { FINDS } = src_core_signs_index_js;
 const { HOUR, duration, plural } = src_core_words_js;
 const { goBack } = src_ui_app_js;
-const { app } = src_ui_state_js;
+const { app, find } = src_ui_state_js;
 const { nameOf } = src_ui_detail_js;
 const { el } = src_ui_dom_js;
 const { icon } = src_ui_icons_js;
 
 function rulesScreen() {
-  const from = app.path.at(-1);
+  const from = app.path.at(-1), item = asked(from);
   return el('section.page', null,
     from && el('button.quiet.back', { type: 'button', onclick: goBack }, icon('back'), nameOf(from)),
     el('header.page-head', null, el('h1', null, 'Как пёс считает риск')),
+    item && sums(item, `Откуда ${item.risk.score} у ${item.row ? 'перевода' : 'счёта'} ${item.id}`),
     el('p.lead', null, 'Девять признаков. Чем больше число слева, тем сильнее признак.'),
     el('ul.signs', null, [...FINDS].sort((a, b) => b.weight - a.weight).map(sign => el('li', null,
       el('b.num', null, String(sign.weight)),
-      el('h3', null, sign.name, sign.own && el('small', null, 'наш признак')),
+      el('h3', null, sign.name),
       el('p', null, sign.about),
       el('span.hint', null, inFile(sign.id))))),
-    ladder(),
+    !item && sums(app.result?.cases[0]?.top ?? EXAMPLE, 'Как складывается оценка'),
     el('section', null, el('h2', null, 'Три уровня'), el('ul.levels', null, LEVELS.map((level, i) => el('li', null,
       el(`b.${level.id}`, null, `${level.from}–${i ? LEVELS[i - 1].from - 1 : 100}`), ` ${level.name} риск`)))),
     el('section', null, el('h2', null, 'Подробнее'),
@@ -9225,7 +9312,7 @@ function rulesScreen() {
         'Что было до первой строки файла.', 'Почему человек отправил крупную сумму. Иногда это честный перевод, и пёс ошибается.',
         'Чем торгует продавец. Если за два дня ему заплатили пятеро и он сразу рассчитался с поставщиком, он похож на сборщика.',
         `Цепочку, где деньги лежали на счёте дольше ${NOSE.chain.wait / HOUR} часов, он может пропустить.`)),
-      more('Не подогнан ли он под один файл', el('p', null, 'Восемь главных границ мы сдвигали в обе стороны, иногда вдвое. В файле организаторов пёс каждый раз находил те же 102 перевода. Проверить: ', el('code', null, 'npm run limits'), '.')),
+      more('Не подогнан ли он под один файл', el('p', null, 'Восемь главных границ мы сдвигали в обе стороны, иногда вдвое. В учебном файле пёс каждый раз находил те же 102 перевода.')),
       more('Как он связывает перевод и кошелёк', el('p', null, `Должны сойтись время и сумма: деньги пришли не позже чем через ${duration(NOSE.coin.wait)}, и потерялось не больше ${NOSE.coin.fee * 100}%. Если на других днях и часах суммы совпадают так же хорошо, пёс молчит. На оценки кошельки не влияют.`))),
     el('p.ending', null, 'Оценка не доказывает вину. Решает человек.'));
 }
@@ -9238,19 +9325,38 @@ const inFile = kind => {
 const more = (title, ...body) => el('details', null, el('summary', null, title), body);
 const points = (...list) => el('ul', null, list.map(text => el('li', null, text)));
 
-/** Лесенка весов: на настоящем переводе из открытого файла, а без файла на придуманном. */
-function ladder() {
-  const row = app.result?.cases[0]?.top;
-  const reasons = row?.risk.reasons ?? [{ text: 'Деньги пришли и через 19 минут ушли дальше', weight: 80 }, { text: 'Крупная сумма, раньше таких не было', weight: 15 }, { text: 'Первый перевод этому человеку', weight: 12 }];
+/** Про что человек спросил «Как посчитано»: перевод или счёт. У дела берём его самый опасный перевод. null: раздел открыли сами. */
+function asked(from) {
+  const target = from?.selected ?? from?.focus, item = target && find(target);
+  if (target?.type === 'case') return { ...item.top, row: true };
+  return item && ['row', 'account'].includes(target.type) ? { ...item, row: target.type === 'row' } : null;
+}
+
+const EXAMPLE = { risk: { reasons: [
+  { text: 'Деньги пришли и через 19 минут ушли дальше', weight: 80 }, { text: 'Крупная сумма, раньше таких не было', weight: 15 }, { text: 'Первый перевод этому человеку', weight: 12 },
+] } };
+
+/** Лесенка: как из причин по одной складывается оценка. */
+function sums({ id, risk, notes }, title) {
+  const quiet = notes?.length === 0; // у счёта без дел складывать нечего
   let score = 0;
   return el('section', null,
-    el('h2', null, 'Как складывается оценка'),
-    el('p.hint', null, `Каждый следующий признак закрывает часть того, что осталось до ста. ${row ? `Перевод ${row.id}:` : 'Например:'}`),
-    el('ol.ladder', null, reasons.map(({ text, weight }) => {
+    el('h2', null, title),
+    el('p.hint', null, quiet ? `В подозрительных делах этого счёта нет. Оценку ему даёт его самый необычный перевод, и она не бывает выше ${QUIET.limit}.`
+      : `Каждая следующая причина закрывает часть того, что осталось до ста.${id ? '' : ' Например:'}`),
+    !quiet && el('ol.ladder', null, risk.reasons.map(({ text, weight }) => {
       const before = score;
       score += (100 - score) * weight / 100;
       return el('li', null, el('span', null, text), el('span.step', { 'aria-hidden': 'true' }, el('i', { style: `width:${before}%` }), el('i.new', { style: `width:${score - before}%` })), el('b.num', null, String(Math.round(score))));
-    })));
+    })),
+    capped(risk, notes) && el('p', null, capped(risk, notes)));
+}
+
+/** Почему оценка меньше, чем получилось на лесенке. */
+function capped({ reasons, score, alibi }, notes) {
+  if (!score || combine(reasons) === score) return null;
+  if (alibi) return `Но нашлось обычное объяснение, поэтому оценка ${score}. С объяснением она не бывает выше ${ALIBI_LIMIT}.`;
+  return notes?.length ? `Но этот человек мог сам пострадать или просто получил деньги, поэтому оценка ${score}. Выше ${VICTIM_LIMIT} таким людям не ставим.` : null;
 }
 return { rulesScreen };
 })();
@@ -9284,7 +9390,7 @@ const src_ui_shell_js = (() => {
 // Каркас приложения: слева разделы, внизу обучение и открытый файл. На телефоне разделы стоят строкой снизу.
 const { number, transfers } = src_core_words_js;
 const { head } = src_dog_drawing_js;
-const { forgetFile, go, openCoinsExample } = src_ui_app_js;
+const { forgetFile, go, mayReplace, openCoinsExample } = src_ui_app_js;
 const { app } = src_ui_state_js;
 const { chooseCoins } = src_ui_coins_box_js;
 const { drawing, el, fill } = src_ui_dom_js;
@@ -9324,7 +9430,7 @@ const fileItems = () => [
   { title: 'Открыть другой файл', icon: 'file', onclick: () => chooseFile() },
   app.result && { title: app.crypto ? 'Заменить файл с кошельками' : 'Добавить файл с кошельками', note: 'куда деньги ушли из банка', icon: 'wallet', onclick: chooseCoins },
   app.result && !app.crypto && { title: 'Взять пример кошельков', note: 'учебный файл', icon: 'wallet', onclick: openCoinsExample },
-  app.result && { title: 'Закрыть файл', note: 'отметки тоже сотрутся', icon: 'close', onclick: forgetFile },
+  app.result && { title: 'Закрыть файл', icon: 'close', onclick: async () => { if (await mayReplace()) forgetFile(); } },
 ];
 
 function fileMenu() {
@@ -9349,7 +9455,8 @@ const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 /**
  * steps: [{ title, text, task, target, press, before(), act(), done(), quiet(), pose, extra }]
  * target: что подсветить (селектор), task: что человеку сделать самому, press: куда нажать, если это не всё подсвеченное место,
- * done(): сделал ли он это, act(): сделать за него, quiet(): на экране идёт то, что не надо закрывать карточкой.
+ * done(): сделал ли он это, act(): сделать за него, quiet(): на экране идёт то, что не надо закрывать карточкой,
+ * around: что ещё не закрывать карточкой (селектор). alone: без пса на карточке, он уже есть на экране.
  */
 function coach(steps, { onEnd }) {
   let index = -1, over = false, seen = '', settled = 0;
@@ -9365,7 +9472,7 @@ function coach(steps, { onEnd }) {
     const step = steps[index], last = index === steps.length - 1;
     step.before?.();
     fill(card,
-      hound(step.pose ?? 'sit'),
+      !step.alone && hound(step.pose ?? 'sit'),
       el('header', null, el('span', null, last ? 'Готово' : `${index + 1} из ${steps.length - 1}`), !last && el('button.link', { type: 'button', onclick: () => end(false) }, 'Пропустить')),
       el('h2', { id: 'coach-title' }, step.title),
       el('div', { id: 'coach-text' }, step.text && el('p', null, step.text), step.extra?.(), step.task && el('p.task', null, icon('tap'), step.task)),
@@ -9396,12 +9503,13 @@ function coach(steps, { onEnd }) {
     box.classList.toggle('moving', now < settled); // к новому месту едем плавно, а за прокруткой идём сразу
     ring.hidden = !press;
     if (press) Object.assign(ring.style, { left: `${press.left - AIR}px`, top: `${press.top - AIR}px`, width: `${press.width + AIR * 2}px`, height: `${press.height + AIR * 2}px` });
-    place(rect && { left: Math.max(0, rect.left - AIR), top: Math.max(0, rect.top - AIR), right: Math.min(W, rect.right + AIR), bottom: Math.min(H, rect.bottom + AIR) }, W, H);
+    const frameOf = rect => rect && { left: Math.max(0, rect.left - AIR), top: Math.max(0, rect.top - AIR), right: Math.min(W, rect.right + AIR), bottom: Math.min(H, rect.bottom + AIR) };
+    place(frameOf(rect), frameOf(document.querySelector(step.around)?.getBoundingClientRect() ?? rect), W, H);
   }
 
-  /** Карточка встаёт с той стороны, где есть место. Пёс на ней смотрит на подсвеченное. */
-  function place(spot, W, H) {
-    const w = card.offsetWidth, h = card.offsetHeight, head = 74; // сверху на карточке сидит пёс
+  /** Подсвечиваем spot, а карточку ставим рядом с around: с той стороны, где есть место. Пёс на ней смотрит на подсвеченное. */
+  function place(spot, around, W, H) {
+    const w = card.offsetWidth, h = card.offsetHeight, head = steps[index].alone ? EDGE : 74; // сверху на карточке сидит пёс
     if (!spot) {
       Object.assign(hole.style, { left: `${W / 2}px`, top: `${H / 2}px`, width: 0, height: 0 });
       return Object.assign(card.style, { left: `${(W - w) / 2}px`, top: `${Math.max(head, (H - h) / 2)}px` });
@@ -9409,13 +9517,13 @@ function coach(steps, { onEnd }) {
     Object.assign(hole.style, { left: `${spot.left}px`, top: `${spot.top}px`, width: `${spot.right - spot.left}px`, height: `${spot.bottom - spot.top}px` });
     const x = clamp((spot.left + spot.right - w) / 2, EDGE, W - w - EDGE), y = clamp((spot.top + spot.bottom - h) / 2, head, H - h - EDGE);
     const sides = [
-      { room: W - spot.right - w - GAP, left: spot.right + GAP, top: y, look: 'left' },
-      { room: spot.left - w - GAP, left: spot.left - w - GAP, top: y, look: 'right' },
-      { room: H - spot.bottom - h - GAP - head, left: x, top: spot.bottom + GAP + head - 10, look: 'left' },
-      { room: spot.top - h - GAP - head, left: x, top: spot.top - h - GAP, look: 'left' },
+      { room: W - around.right - w - GAP, left: around.right + GAP, top: y, look: 'left' },
+      { room: around.left - w - GAP, left: around.left - w - GAP, top: y, look: 'right' },
+      { room: H - around.bottom - h - GAP - head, left: x, top: around.bottom + GAP + head - 10, look: 'left' },
+      { room: around.top - h - GAP - head, left: x, top: around.top - h - GAP, look: 'left' },
     ];
-    const best = sides.find(({ room }) => room >= EDGE) ?? { left: W - w - EDGE, top: H - h - EDGE, look: 'left' };
-    card.dataset.look = best.look;
+    const free = sides.find(({ room }) => room >= EDGE), best = free ?? { left: W - w - EDGE, top: H - h - EDGE };
+    card.dataset.look = best.look ?? 'none'; // места рядом нет, карточка легла поверх: пёс закрыл бы ещё больше
     Object.assign(card.style, { left: `${best.left}px`, top: `${best.top}px` });
   }
 
@@ -9508,7 +9616,7 @@ const src_tour_film_text_js = (() => {
 const SCENES = [
   { time: 5.6, title: 'За месяц через банк проходят тысячи переводов', text: 'Здесь их 1000. Каждая точка это один перевод.' },
   { time: 6.2, title: 'Пять из них связаны', text: 'Так мошенники уводят чужие деньги. Глазами этого не видно.' },
-  { time: 8.2, title: 'Деньги бегут со счёта на счёт и исчезают', text: 'Прошла 81 минута, и вернуть их уже трудно.' },
+  { time: 8.2, title: 'Деньги бегут со счёта на счёт и исчезают', text: 'На это уходит чуть больше часа. Потом вернуть их уже трудно.' },
   { time: 7.4, title: 'Тазы берёт след', text: 'Находит такой путь сам, ставит оценку риска и объясняет её.' },
   { time: 3, title: 'А решаете вы', text: 'Тазы подскажет, кого проверить и о чём спросить. Кто виноват, программа не знает.' },
 ];
@@ -9829,7 +9937,7 @@ function lesson({ own }) {
       quiet: () => running() && (started = true), done: () => started && !running(), act: () => { if (!running()) press('[data-tour=run]'); },
     },
     {
-      title: 'Кто это?', text: 'Про любой счёт можно узнать отдельно.', task: `Нажмите на ${middle}`, target: node,
+      title: 'Кто это?', text: 'Про любой счёт можно узнать отдельно.', task: `Нажмите на ${middle}`, target: node, around: '.board svg', alone: true,
       before: () => { openCase(); if (app.selected) select(null); },
       done: () => app.selected?.id === middle, act: () => select({ type: 'account', id: middle }),
     },
@@ -9941,7 +10049,8 @@ return { firstTime, startTour };
 // src/main.js
 const src_main_js = (() => {
 // Начало приложения: панель слева, переключение экранов, перетаскивание файла.
-const { onChange, openFile, openFromAddress, openHandle, redraw } = src_ui_app_js;
+const { onChange, onLosingMarks, openFile, openFromAddress, openHandle, redraw } = src_ui_app_js;
+const { ask } = src_ui_ask_js;
 const { app } = src_ui_state_js;
 const { onPost } = src_ui_post_js;
 const { listPane, markedWords } = src_ui_list_pane_js;
@@ -9955,7 +10064,7 @@ const { install, prepareInstall } = src_ui_install_js;
 const { drawRail } = src_ui_shell_js;
 const { titleOf } = src_ui_titles_js;
 const { icon } = src_ui_icons_js;
-const { el, fill, keepFocus, shown } = src_ui_dom_js;
+const { el, fill, keepFocus, narrow, shown } = src_ui_dom_js;
 const { openReport } = src_report_open_js;
 const { firstTime, startTour } = src_tour_tour_js;
 
@@ -9976,7 +10085,13 @@ const screen = () => {
 };
 
 let before = {}; // что было на экране до этого
-onChange(() => {
+onChange(part => {
+  if (part === 'detail') { // поменялась только правая половина
+    main.querySelector('.detail').replaceWith(detail());
+    shown();
+    before.focus = JSON.stringify(app.focus);
+    return;
+  }
   const { tab, inside } = app, focus = JSON.stringify(app.focus), sameTab = before.tab === tab, same = sameTab && before.focus === focus, opened = inside && !before.inside;
   const scroll = same && main.querySelector('.detail, .page')?.scrollTop;
   document.title = app.result ? `${titleOf(tab)}, Тазы` : 'Тазы';
@@ -9986,7 +10101,7 @@ onChange(() => {
   if (sameTab) keepFocus(main, show); else show();
   const page = main.querySelector('.detail, .page');
   if (scroll && page) page.scrollTop = scroll;
-  if (opened && matchMedia('(max-width: 759px)').matches) page?.focus({ preventScroll: true });
+  if (opened && narrow()) page?.focus({ preventScroll: true });
   before = { tab, focus, inside };
 });
 
@@ -9996,6 +10111,13 @@ onPost(() => {
 });
 
 window.addEventListener('popstate', event => openFromAddress(event.state));
+
+onLosingMarks(async () => {
+  const answer = await ask('Отметки сотрутся', `Отмечено: ${markedWords()}. В отчёт это ещё не попало.`,
+    [{ id: '', title: 'Отмена' }, { id: 'go', title: 'Продолжить без отчёта' }, { id: 'report', title: 'Сначала отчёт', main: true }]);
+  if (answer === 'report') openReport();
+  return answer === 'go';
+});
 
 // Отметки живут только в этой вкладке. Если они не попали в отчёт, перед закрытием браузер переспросит. С нашим примером терять нечего
 window.addEventListener('beforeunload', event => { if (app.marked.size && !app.saved && !app.example) event.preventDefault(); });

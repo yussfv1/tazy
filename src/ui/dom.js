@@ -55,6 +55,9 @@ export function drawing(markup, viewBox, style = 'svg.dog-art', props = {}) {
   return svg;
 }
 
+/** Телефон: список и дело стоят на экране по очереди. */
+export const narrow = () => matchMedia('(max-width: 759px)').matches;
+
 const waiting = [];
 /** Выполнить, когда экран уже стоит на странице и у него есть размеры. */
 export const whenShown = callback => { waiting.push(callback); };

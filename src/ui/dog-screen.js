@@ -55,7 +55,8 @@ function settings() {
   const loud = limit => {
     const count = cases.filter(item => item.score >= limit).length;
     value.textContent = String(limit);
-    heard.textContent = `В этом файле ${count === cases.length ? 'на все дела' : `на ${plural(count, 'дело', 'дела', 'дел')} из ${cases.length}`}`;
+    const all = cases.length > 1 && count === cases.length, loudOn = plural(count, 'дело', 'дела', 'дел');
+    heard.textContent = `В этом файле залает на ${all ? `все ${loudOn}` : `${loudOn} из ${cases.length}`}`;
   };
   const limit = el('input', { type: 'range', min: FROM, max: TO, value: post.limit, 'aria-label': 'С какой оценки лаять', oninput: () => { loud(Number(limit.value)); setLimit(Number(limit.value)); } });
   loud(post.limit);
@@ -74,7 +75,7 @@ function settings() {
       follow.set(post.watching);
       sound.set(post.sound);
       hide.set(post.hide);
-      share.textContent = post.looking ? 'Больше не показывать' : 'Показать окно';
+      share.textContent = post.looking ? 'Больше не показывать' : 'Выбрать окно';
     },
   };
 }

@@ -129,6 +129,8 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: .93
   .table-tools .search { width: 100%; }
   .table-tools .count { display: none; }
   .verdict { flex-direction: column; }
+  .page-head:has(> .controls) { flex-wrap: wrap; }
+  .page-head > .controls { flex: 1 1 100%; }
   .bars li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
   .bars .step { grid-column: 1 / 3; grid-row: 2; }
   .halves { grid-template-columns: minmax(0, 1fr); }

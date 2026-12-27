@@ -34,7 +34,7 @@ export function lesson({ own }) {
       quiet: () => running() && (started = true), done: () => started && !running(), act: () => { if (!running()) press('[data-tour=run]'); },
     },
     {
-      title: 'Кто это?', text: 'Про любой счёт можно узнать отдельно.', task: `Нажмите на ${middle}`, target: node,
+      title: 'Кто это?', text: 'Про любой счёт можно узнать отдельно.', task: `Нажмите на ${middle}`, target: node, around: '.board svg', alone: true,
       before: () => { openCase(); if (app.selected) select(null); },
       done: () => app.selected?.id === middle, act: () => select({ type: 'account', id: middle }),
     },

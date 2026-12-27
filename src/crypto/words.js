@@ -31,11 +31,11 @@ export function aboutMatch({ coin, row }) {
 
 /**
  * Продолжение следа для карточки и отчёта: текст до номера кошелька и после него.
- * Тенге при этом могут остаться на счёте: криптовалюту продаёт человек, он берёт тенге себе и отправляет монеты.
+ * stays: тенге ещё на счёте. Одно другому не мешает: криптовалюту продаёт другой человек, он берёт тенге себе, а монеты отправляет.
  */
-export function trace(links, bought = 'эти деньги') {
+export function trace(links, { bought = 'эти деньги', stays = false } = {}) {
   const [{ coin, delay }] = links;
-  const start = `Похоже, на ${bought} купили криптовалюту: `;
+  const start = stays ? 'Но криптовалюту за них, похоже, уже отдали: ' : `Похоже, на ${bought} купили криптовалюту: `;
   if (links.length === 1) return [`${start}${after(delay)} на кошелёк `, ` пришло почти столько же, ${money(coin.amount)}.`];
   const sum = money(total(links.map(link => link.coin)));
   return [`${start}на кошелёк `, ` пришло ${transfers(links.length)}, вместе ${sum}.`];

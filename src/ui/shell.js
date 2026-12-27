@@ -1,7 +1,7 @@
 // Каркас приложения: слева разделы, внизу обучение и открытый файл. На телефоне разделы стоят строкой снизу.
 import { number, transfers } from '../core/words.js';
 import { head } from '../dog/drawing.js';
-import { forgetFile, go, openCoinsExample } from './app.js';
+import { forgetFile, go, mayReplace, openCoinsExample } from './app.js';
 import { app } from './state.js';
 import { chooseCoins } from './coins-box.js';
 import { drawing, el, fill } from './dom.js';
@@ -41,7 +41,7 @@ const fileItems = () => [
   { title: 'Открыть другой файл', icon: 'file', onclick: () => chooseFile() },
   app.result && { title: app.crypto ? 'Заменить файл с кошельками' : 'Добавить файл с кошельками', note: 'куда деньги ушли из банка', icon: 'wallet', onclick: chooseCoins },
   app.result && !app.crypto && { title: 'Взять пример кошельков', note: 'учебный файл', icon: 'wallet', onclick: openCoinsExample },
-  app.result && { title: 'Закрыть файл', note: 'отметки тоже сотрутся', icon: 'close', onclick: forgetFile },
+  app.result && { title: 'Закрыть файл', icon: 'close', onclick: async () => { if (await mayReplace()) forgetFile(); } },
 ];
 
 function fileMenu() {

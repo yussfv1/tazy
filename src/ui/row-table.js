@@ -25,5 +25,8 @@ export const rowsTable = (rows, { memory, ...options }) => {
   if (!memory.sorted) Object.assign(memory, { sorted: COLUMNS[0], down: true });
   return dataTable({ columns: COLUMNS, rows, memory, ...options });
 };
-/** Таблица под делом: переводы по порядку, как шли деньги. */
-export const rowTable = (rows, options) => dataTable({ columns: COLUMNS, rows, pageSize: 25, ...options }).node;
+/** Таблица под делом: переводы по порядку, как шли деньги. Если причина у всех одна, она уже написана выше, и столбец не нужен. */
+export function rowTable(rows, options) {
+  const same = rows.length > 1 && rows.every(({ risk }) => risk.reasons[0].text === rows[0].risk.reasons[0].text);
+  return dataTable({ columns: COLUMNS.filter(({ name }) => !(same && name === 'why')), rows, pageSize: 25, ...options }).node;
+}

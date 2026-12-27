@@ -3,6 +3,7 @@
 import { levelOf } from '../core/score.js';
 import { clock, money, number } from '../core/words.js';
 import { curveLength, pointAt } from '../graph/curve.js';
+import { shortId } from '../graph/labels.js';
 import { PAW } from '../graph/paw.js';
 import { el } from '../ui/dom.js';
 
@@ -122,7 +123,7 @@ function stop({ id, score, name }, { x, y, r }, { here, grown, tag, tone }) {
     here && el('circle.halo', { r: n(r + 4) }),
     el('circle.body', { r: n(r) }),
     el('text.score', { y: n(r * 0.34), 'font-size': n(r * 0.98) }, String(score)),
-    tag && (name ? el('text.id', { y: n(r + 14 + (here ? 3 : 0)) }, name) : secret(id, 0, r + 14 + (here ? 3 : 0), 'id')));
+    tag && (name ? el('text.id', { y: n(r + 14 + (here ? 3 : 0)) }, name) : secret(shortId(id), 0, r + 14 + (here ? 3 : 0), 'id')));
 }
 
 /** Подпись перевода стоит над следом. dogNear: у дальнего кружка стоит пёс, отодвигаем её от его хвоста. */

@@ -30,10 +30,18 @@ test('до банкомата остаётся больше часа', () => {
   for (const { rows: trail } of withCash) assert.ok(trail.at(-1).time - trail[0].time >= 60 * MINUTE);
 });
 
-test('в спокойный перевод пёс не лает: за месяц не больше трёх раз в день', () => {
+test('в спокойный перевод пёс почти не лает: за месяц зря только один раз', () => {
   assert.ok(barks.size <= 90, `лаял ${barks.size} раз`);
   const suspicious = new Set(cases.flatMap(item => item.rows.map(row => row.id)));
-  assert.ok([...barks.keys()].filter(id => !suspicious.has(id)).length <= 5);
+  assert.deepEqual([...barks.keys()].filter(id => !suspicious.has(id)), ['T000357']); // крупная покупка: что это магазин, видно только по следующим дням
+});
+
+test('зарплата только началась: пёс ждёт, а не лает', () => {
+  const barksAt = (when, options) => new Duty([...usualLife('Аня'), ...usualLife('Болат')]).add([pay(when, 'фирма', 'Вера', 400_000, options)]).length;
+  assert.equal(barksAt('2026-11-10 11:00', { channel: 'web', age: 900 }), 0);
+  assert.equal(barksAt('2026-11-10 11:00', { channel: 'mobile', age: 900 }), 1, 'с телефона зарплату не платят');
+  assert.equal(barksAt('2026-11-10 11:00', { channel: 'web', age: 20 }), 1, 'новый счёт на фирму не похож');
+  assert.equal(barksAt('2026-11-10 23:30', { channel: 'web', age: 900 }), 1, 'ночью зарплату не платят');
 });
 
 test('след: откуда пришли деньги и где они сейчас', () => {

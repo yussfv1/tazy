@@ -1,6 +1,8 @@
 // Дежурство: переводы приходят один за другим, и пёс каждый раз знает только то, что уже случилось.
 import { analyze } from '../core/analyze.js';
+import { hour, usualAmount } from '../core/ledger.js';
 import { nextStep, trailTo, usualWait } from '../core/next.js';
+import { CALM } from '../core/nose.js';
 
 const MEMORY = 20_000; // сколько последних переводов помним, чтобы на больших файлах не тормозить
 
@@ -29,7 +31,7 @@ export class Duty {
     const spare = waits.length ? waits.reduce((sum, wait) => sum + wait) / waits.length : null;
 
     return cases
-      .filter(item => item.score >= this.threshold && item.rows.some(row => isNew.has(row.id)) && !item.rows.some(row => this.trusted.has(row.from)))
+      .filter(item => item.score >= this.threshold && item.rows.some(row => isNew.has(row.id)) && !item.rows.some(row => this.trusted.has(row.from)) && !mayBePayday(item, accounts))
       .map(item => {
         const row = item.rows.filter(({ id }) => isNew.has(id)).at(-1);
         const trail = MOVING.has(item.kind) ? trailTo(row, this.rows) : item.rows;
@@ -42,6 +44,16 @@ export class Duty {
 }
 
 const MOVING = new Set(['chain', 'amount']); // схемы, где деньги идут дальше и за ними можно успеть
+
+/**
+ * Давний счёт днём отправил с сайта крупную сумму, а сравнить её не с чем. Чаще всего так начинается зарплата, поэтому пёс ждёт следующих переводов.
+ * В списке дел такой перевод всё равно будет, а если деньги пойдут дальше, пёс залает на цепочку.
+ */
+function mayBePayday({ kind, rows: [row] }, accounts) {
+  const { age, from, to } = CALM.salary;
+  const office = row.channel === 'web' && row.age >= age && hour(row.time) >= from && hour(row.time) < to;
+  return office && kind === 'amount' && usualAmount(accounts.get(row.from), row) === null;
+}
 
 /** Оценки пишутся прямо в перевод, поэтому работаем с копиями: на экранах приложения ничего не поменяется. */
 const copy = ({ id, time, from, to, amount, channel, city, age }) => ({ id, time, from, to, amount, channel, city, age });

@@ -10,9 +10,10 @@ const MONTHS = ['январь', 'февраль', 'март', 'апрель', '�
 const WEEK = [/^воскресен/, /^понедельник/, /^вторник/, /^сред[ауы]$/, /^четверг/, /^пятниц/, /^суббот/];
 const NOUNS = { account: /^(сч[её]т[а-я]{0,3}|клиент[а-я]{0,2}|acc|асс)$/, row: /^(перевод[а-я]{0,2}|операци[а-я]{0,2}|транзакци[а-я]{0,2}|плат[её]ж[а-я]{0,2})$/,
   case: /^(дел[оауе]|делом|случа[йяюе]|случаем)$/, group: /^групп[ауые]$/ };
-const UNIT = /^(миллион|млн|лям|тыс|к$)/;
+const UNIT = /^(миллион|млн|лям|тыс|к$)/, MEASURE = /^(тенге|тг|руб|доллар|евро|процент|раз|минут|час|дн[яей]|день|год|лет|человек|перевод|операци)/;
 const KINDS = {
-  chain: /^цепоч/, ring: /^(кольц|колец)/, diamond: /^ромб/, collector: /^сборщик/, split: /^дробл/, fan: /^веер/, night: /^ночн\p{L}+$/u, teleport: /^телепорт/,
+  chain: /^цепоч/, ring: /^(кольц|колец)/, diamond: /^ромб/, collector: /^сборщик/, split: /^дробл/, fan: /^веер/, night: /^ночн\p{L}+$/u,
+  teleport: /^телепорт/,
 };
 const MORE = /^(больше|свыше|выше|дороже|крупнее|более|от|минимум)$/, LESS = /^(меньше|дешевле|менее|ниже|до)$/;
 
@@ -31,6 +32,7 @@ export function askedAbout(text, result) {
   for (const type of Object.keys(NOUNS)) for (const number of numbersNear(words, NOUNS[type])) spoken[type].add(number);
   // в вопросе одно число и всё: короткое это номер дела, длинное это счёт
   if (words.length === 1 && /^\d{1,4}$/.test(words[0])) spoken[Number(words[0]) > cases.length ? 'account' : 'case'].add(Number(words[0]));
+  else if (!Object.values(spoken).some(({ size }) => size) && tails(result).accounts.get(lonely(words))) spoken.account.add(lonely(words));
 
   for (const id of [...tail(words, result), ...[...spoken.account].map(number => tails(result).accounts.get(number))]) if (id) accounts.add(id);
   if (!found.rows.length) for (const number of spoken.row) { const row = tails(result).rows.get(number); if (row) rows.add(row); }
@@ -74,6 +76,12 @@ function numbersNear(words, noun) {
     for (const back of [3, 2, 1]) { const before = numberAt(words, i - back); if (before?.size === back) return found.push(before.value); }
   });
   return found;
+}
+/** «Объясни ещё 162»: вместо «счёт» браузер может услышать «ещё». Одно длинное число без единиц это номер счёта. Но не 102: туда звонят. */
+function lonely(words) {
+  const places = words.flatMap((word, i) => (/^\d+$/.test(word) ? [i] : [])), [i] = places, before = words[i - 1] ?? '', after = words[i + 1] ?? '';
+  if (places.length !== 1 || !/^\d{3,4}$/.test(words[i]) || /^(101|102|103|112)$/.test(words[i])) return null;
+  return MORE.test(before) || LESS.test(before) || UNIT.test(after) || MEASURE.test(after) || monthAt(after) >= 0 ? null : Number(words[i]);
 }
 const isDate = (words, i) => /^числ/.test(words[i] ?? '') || monthAt(words[i]) >= 0;
 

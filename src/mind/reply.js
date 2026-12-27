@@ -70,7 +70,9 @@ function choose([best, ...rest], asked, { result }) {
   const named = asked.one || asked.accounts.length || asked.cases.length;
   if (asked.strangers.length && !named && (best.share < 0.6 || ONE.has(best.topic))) return 'missing';
   if (asked.bare && named) return 'about';
-  const loose = ['summary', 'parts', 'other', 'count', ...(asked.one?.type === 'row' ? ['biggest'] : [])]; // назвали номер, а тема про всё сразу
+  // назвали номер, а тема про всё сразу
+  const loose = ['summary', 'parts', 'other', 'count', 'more', ...(asked.one?.type === 'row' ? ['biggest'] : [])];
+  if (named && best.topic === 'risk') return 'why';
   if (best.share >= SURE) return result && named && loose.includes(best.topic) ? 'about' : best.topic;
   if (named) return [best, ...rest.slice(0, 2)].find(({ topic }) => ONE.has(topic))?.topic ?? 'about';
   if (asked.period) return 'date';

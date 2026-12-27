@@ -3,7 +3,7 @@
 import { ABOUT_APP } from './about-app.js';
 import { ABOUT_BANK } from './about-bank.js';
 import { ABOUT_FILE, itemOf } from './about-file.js';
-import { ABOUT_MOST } from './about-most.js';
+import { ABOUT_MOST, COMPARE } from './about-most.js';
 import { ABOUT_ONE } from './about-one.js';
 import { ABOUT_ROWS } from './about-rows.js';
 import { NOTHING, askedAbout } from './asked.js';
@@ -14,42 +14,60 @@ import { NET } from './weights.js';
 
 const SURE = 0.3;    // уверена меньше: сначала смотрим, назвали ли счёт, день или город
 const HINT = 0.12;   // такую тему ещё предложим кнопкой, если не поняли
-const HELLO = new RegExp('^(?:(?:приветик|привет|здравствуйте|здравствуй|здрасьте|салем|сәлем|салам|добрый день|добрый вечер|доброе утро'
+const HELLO = new RegExp(
+  '^(?:(?:приветик|привет|здравствуйте|здравствуй|здрасьте|салем|сәлем|салам|добрый день|добрый вечер|доброе утро'
   + '|как дела|как жизнь)(?!\\p{L})[\\s,.!?]*(?:тазы(?!\\p{L})[\\s,.!?]*)?)+', 'iu');
 const ANSWERS = { ...ABOUT_FILE, ...ABOUT_ROWS, ...ABOUT_MOST, ...ABOUT_ONE, ...ABOUT_APP, ...ABOUT_BANK };
-const NEED_FILE = new Set([...Object.keys(ABOUT_FILE), ...Object.keys(ABOUT_ROWS), ...Object.keys(ABOUT_MOST), ...Object.keys(ABOUT_ONE)]);
+const NEED_FILE = new Set([
+  ...Object.keys(ABOUT_FILE), ...Object.keys(ABOUT_ROWS), ...Object.keys(ABOUT_MOST), ...Object.keys(ABOUT_ONE),
+]);
 const ONE = new Set(Object.keys(ABOUT_ONE)), LISTS = new Set(['danger', 'biggest', 'night', 'cash', 'city', 'date']);
-const LOUD = /ла[йяе]|гав|трево|буди|беспоко|порог|планк|чувствит|границ|сигнал/; // просят лаять чаще или реже, а не спрашивают про оценку
+// просят лаять чаще или реже, а не спрашивают про оценку
+const LOUD = /ла[йяе]|гав|трево|буди|беспоко|порог|планк|чувствит|границ|сигнал/;
 
 // «не отмечай», «сними отметку» и другие просьбы чего-то не делать
 const NOT = /(?<!\p{L})(?:не (?:(?:надо|нужно|стоит) )?(?:\p{L}+ )?(?:отмеча|помеча|добавля|открыва|пуска|запуска|показыва|пиш|писать)|(?:сними|снять|убери|убрать|отмени) )/u;
-const MARKS = /(?:отмет|отмеч|помет|помеч|отч[её]т)/, DOES = new Set(['mark', 'open', 'run', 'letter', 'danger', 'report']);
+const NO_MARK = /(?<!\p{L})не (?:(?:надо|нужно|стоит) )?(?:став\p{L}*|дела\p{L}+) (?:\p{L}+ )?(?:отмет|помет)/u;
+const MARKS = /(?:отмет|отмеч|помет|помеч|отч[её]т)/;
+const DOES = new Set(['mark', 'open', 'run', 'letter', 'danger', 'report']);
 
 /** Как спросить о каждой теме. Эти же слова стоят на кнопках, когда пёс не уверен. */
 export const QUESTIONS = {
-  today: 'Что нового сегодня?', summary: 'Что нашлось в файле?', danger: 'Покажи опасные переводы', first: 'С чего начать?',
+  today: 'Что нового сегодня?', summary: 'Что нашлось в файле?', danger: 'Покажи опасные переводы',
+  first: 'С чего начать?',
   why: 'Почему такой риск?', about: 'Расскажи об этом подробнее',
-  where: 'Где сейчас деньги?', todo: 'Что с ним делать?', call: 'О чём спросить владельца?', victims: 'Кто мог пострадать?',
+  where: 'Где сейчас деньги?', todo: 'Что с ним делать?', call: 'О чём спросить владельца?',
+  victims: 'Кто мог пострадать?',
   top: 'Кто самый опасный?', groups: 'Есть связанные дела?',
-  wallets: 'Ушли ли деньги в крипту?', biggest: 'Самый крупный перевод', night: 'Что было ночью?', cash: 'Кто снимал наличные?',
+  wallets: 'Ушли ли деньги в крипту?', biggest: 'Самый крупный перевод', night: 'Что было ночью?',
+  cash: 'Кто снимал наличные?',
   kinds: 'Какие схемы нашлись?', city: 'В каком городе больше опасных?',
-  leaders: 'Кто получил больше всех?', way: 'Чем чаще платят?', hours: 'В какие часы больше опасных?', banks: 'Какие банки в файле?',
+  leaders: 'Кто получил больше всех?', way: 'Чем чаще платят?', hours: 'В какие часы больше опасных?',
+  banks: 'Какие банки в файле?',
   power: 'Можешь перевести деньги?', price: 'Это бесплатно?',
-  date: 'Самый опасный день', count: 'Сколько всего переводов?', marked: 'Что я отметил?', next: 'Сколько времени осталось?',
+  date: 'Самый опасный день', count: 'Сколько всего переводов?', marked: 'Что я отметил?',
+  next: 'Сколько времени осталось?',
   safe: 'Можно ли доверять этому счёту?', open: 'Открой это дело',
-  run: 'Пусти пса по следу', mark: 'Отметь это для проверки', letter: 'Напиши письмо об этом', more: 'Покажи ещё', who: 'Что ты умеешь?',
+  run: 'Пусти пса по следу', mark: 'Отметь это для проверки', letter: 'Напиши письмо об этом', more: 'Покажи ещё',
+  who: 'Что ты умеешь?',
   mood: 'Как дела?', ai: 'Ты искусственный интеллект?',
-  wrong: 'Ты ошибся', duty: 'Как включить дежурство?', above: 'Как поставить тебя поверх окон?', hush: 'Отвечай вслух', hide: 'Спрячь суммы',
+  wrong: 'Ты ошибся', duty: 'Как включить дежурство?', above: 'Как поставить тебя поверх окон?', hush: 'Отвечай вслух',
+  hide: 'Спрячь суммы',
   forget: 'Забудь всё', tour: 'Как пользоваться приложением?',
-  report: 'Сделай отчёт', file: 'Как открыть свой файл?', install: 'Как установить приложение на телефон?', parts: 'Какие есть разделы?',
+  report: 'Сделай отчёт', file: 'Как открыть свой файл?', install: 'Как установить приложение на телефон?',
+  parts: 'Какие есть разделы?',
   risk: 'Как ты считаешь риск?', voice: 'Можно спросить тебя голосом?',
-  privacy: 'Мои данные куда-нибудь уходят?', mail: 'Ты работаешь ночью?', accuracy: 'Насколько ты точный?', fox: 'Кто такая лиса?',
+  privacy: 'Мои данные куда-нибудь уходят?', mail: 'Ты работаешь ночью?', accuracy: 'Насколько ты точный?',
+  fox: 'Кто такая лиса?',
   tazy: 'Почему тебя зовут Тазы?', connect: 'Можно подключить Kaspi?',
-  limit: 'Когда ты лаешь?', block: 'Можешь заблокировать счёт?', graph: 'Что значат кружки и стрелки?', scheme: 'Какие бывают схемы?',
+  limit: 'Когда ты лаешь?', block: 'Можешь заблокировать счёт?', graph: 'Что значат кружки и стрелки?',
+  scheme: 'Какие бывают схемы?',
   mule: 'Кто такой дроппер?', scammed: 'Меня обманули мошенники',
-  caller: 'Мне звонят из банка', stranger: 'Мне пришли чужие деньги', cancel: 'Как отменить перевод?', iban: 'Что такое IBAN?',
+  caller: 'Мне звонят из банка', stranger: 'Мне пришли чужие деньги', cancel: 'Как отменить перевод?',
+  iban: 'Что такое IBAN?',
   transfer: 'Что такое транзакция?', credit: 'На меня взяли кредит',
-  protect: 'Как защититься от мошенников?', crypto: 'Что такое криптокошелёк?', frozen: 'Почему банк держит мой перевод?',
+  protect: 'Как защититься от мошенников?', crypto: 'Что такое криптокошелёк?',
+  frozen: 'Почему банк держит мой перевод?',
   laundering: 'Что такое отмывание денег?', hello: 'Привет', bark: 'Погавкай',
 };
 
@@ -57,9 +75,11 @@ let net = null; // сеть распаковываем при первом во�
 
 /**
  * @param question что спросил человек
- * @param world что пёс знает сейчас: { result, crypto, file, now, subject, marked, shown, watching, waiting, above, looking, hide,
+ * @param world что пёс знает сейчас: { result, crypto, file, now, subject, marked, coins, shown, watching,
+ * waiting, above, looking, hide,
  *   speaking, limit, eyes, can }
- *   subject: { type, id } о чём говорили или что открыто на экране; shown: сколько карточек прошлого ответа уже видно, и сами карточки
+ * subject: { type, id } о чём говорили или что открыто на экране; shown: сколько карточек прошлого ответа уже
+ * видно, и сами карточки
  * @returns {{ topic, say, more: string[], items: object[], buttons: object[], chips: string[], subject, now, draft }}
  *   say произносят вслух и пишут в облачко, more видно только в чате, now надо сделать сразу
  */
@@ -70,7 +90,10 @@ export function reply(question, world) {
   const topic = choose(guesses, asked, world, text.toLowerCase()), subject = asked.one ?? world.subject ?? null;
   const answer = answerFor(topic, { ...world, asked, subject, text, guesses });
   return {
-    topic, subject: null, now: null, draft: null, ...answer, more: list(answer.more), items: list(answer.items), buttons: list(answer.buttons),
+    // назвали дело или счёт: дальше «он» и «это дело» значат уже их
+    topic, subject: ONE.has(topic) ? asked.one : null, now: null, draft: null, ...answer, more: list(answer.more),
+    items: list(answer.items),
+    buttons: list(answer.buttons),
     chips: list(answer.chips).slice(0, 3),
   };
 }
@@ -84,23 +107,36 @@ function understand(text) {
   return main[0].share > whole[0].share ? main : whole;
 }
 
-/** Тема вопроса. Нейросеть видит слова, но не знает, есть ли такой счёт в файле, поэтому последнее слово за найденным номером. */
+/**
+ * Тема вопроса. Нейросеть видит слова, но не знает, есть ли такой счёт в файле, поэтому последнее слово за
+ * найденным номером.
+ */
 function choose([best, ...rest], asked, { result, subject }, text) {
   const named = asked.one || asked.accounts.length || asked.cases.length;
   if (asked.strangers.length && !named && (best.share < 0.6 || ONE.has(best.topic))) return 'missing';
   if (asked.bare && named) return 'about';
-  if (NOT.test(text)) {
-    if (MARKS.test(text)) return 'unmark';
+  if (NOT.test(text) || NO_MARK.test(text)) {
+    if (MARKS.test(text) && !/не (?:открыва|показыва|пиш)/.test(text)) return 'unmark';
     if (DOES.has(best.topic)) return 'refrain';
   }
-  if (asked.accounts.length === 2 && /(связ|знаком|общ|между|друг|вместе|плат|перевод)/.test(text)) return 'pair';
-  if ((asked.kind || /странност/.test(text)) && !named && /что (это )?(такое|значит|за)|как работает/.test(text)) return 'scheme';
+  if (
+    asked.accounts.length === 2
+      && (/(связ|знаком|общ|между|друг|вместе|плат|перевод)/.test(text) || COMPARE.test(text)))
+    return 'pair';
+  if ((asked.kind || /странност/.test(text)) && !named && /что (это )?(такое|значит|за)|как работает/.test(text))
+    return 'scheme';
   if (best.topic === 'limit' && !LOUD.test(text)) return named || subject ? 'why' : 'risk';
   // назвали номер из файла, а тема про всё сразу или совсем про другое
-  const loose = ['summary', 'parts', 'other', 'count', 'more', 'iban', 'hello', 'mood', ...(asked.one?.type === 'row' ? ['biggest'] : [])];
+  const loose = [
+    'summary', 'parts', 'other', 'count', 'more', 'iban', 'hello', 'mood', 'top', 'leaders',
+    ...(asked.one?.type === 'row' ? ['biggest'] : [])
+  ];
   if (best.topic === 'count' && asked.period && !named) return 'date';
+  if (best.topic === 'date' && !asked.period && (asked.min > 0 || asked.max < Infinity)) return 'biggest';
   if (best.topic === 'kinds' && asked.night && !asked.kind) return 'night';
-  if (named && best.topic === 'risk') return 'why';
+  if (best.topic === 'hours' && asked.night) return /опасн|подозр/.test(text) ? 'danger' : 'night';
+  if (named && (best.topic === 'risk' || best.topic === 'scheme' || (best.topic === 'safe' && /риск|оценк/.test(text))))
+    return 'why';
   if (best.share >= SURE) return result && named && loose.includes(best.topic) ? 'about' : best.topic;
   if (named) return [best, ...rest.slice(0, 2)].find(({ topic }) => ONE.has(topic))?.topic ?? 'about';
   if (asked.period) return 'date';
@@ -133,7 +169,7 @@ function answerFor(topic, world) {
     };
   }
   if (topic === 'missing') return {
-    say: `В файле нет такого номера: ${asked.strangers[0]}. Это не значит, что он чистый, я его просто не знаю.`,
+    say: `В файле нет такого номера: ${asked.strangers[0]}. Это не значит, что там всё чисто: я его просто не знаю.`,
     chips: ['Кто самый опасный?', 'Как защититься от мошенников?'],
   };
   if (topic === 'more') return shown?.items.length > shown?.count
@@ -142,7 +178,8 @@ function answerFor(topic, world) {
   if (NEED_FILE.has(topic) && !result) {
     return {
       say: 'Сначала откройте файл с переводами, и я отвечу.',
-      buttons: [button('Открыть файл', 'file', { main: true }), button('Взять пример', 'example')], chips: ['Какой нужен файл?', 'Что ты умеешь?'],
+      buttons: [button('Открыть файл', 'file', { main: true }), button('Взять пример', 'example')],
+      chips: ['Какой нужен файл?', 'Что ты умеешь?'],
     };
   }
   // файл поменялся, и того счёта в нём больше нет
@@ -151,4 +188,5 @@ function answerFor(topic, world) {
 }
 
 /** «Опасные в Караганде» это опасные с условием, а «что было в Караганде» это рассказ про город. */
-const listTopic = (topic, { city, period }) => (topic === 'date' && !period && city ? 'city' : topic === 'city' && !city && period ? 'date' : topic);
+const listTopic = (topic, { city, period }) => (
+  topic === 'date' && !period && city ? 'city' : topic === 'city' && !city && period ? 'date' : topic);

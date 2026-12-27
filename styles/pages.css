@@ -115,8 +115,10 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: .93
 .feed li + li { border-top: 1px solid var(--line); }
 .feed button { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto 26px; gap: 8px; width: 100%; min-height: 36px; padding: 4px 6px; border: 0; border-radius: 6px; font-weight: 400; font-variant-numeric: tabular-nums; text-align: left; }
 .feed time { color: var(--mute); }
-.feed span:not(.score) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.feed button > span:not(.score) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .feed b { font-weight: 600; }
+.feed[data-hide] .secret { border-radius: 6px; background: #d5dce4; color: transparent; }
+.feed[data-hide] button:is(:hover, :focus-visible) .secret { background: none; color: inherit; }
 .feed .score { text-align: right; }
 .feed .barked button { background: var(--high-soft); }
 .rights { display: grid; gap: 26px; }

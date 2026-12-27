@@ -2,10 +2,13 @@
 import { DAY } from './words.js';
 import { CALM, NOSE } from './nose.js';
 
+const LARGE = 0.75; // заметная сумма больше трёх четвертей переводов
+
 export function buildLedger(rows) {
   const accounts = new Map();
   const open = id => {
-    if (!accounts.has(id)) accounts.set(id, { id, in: [], out: [], age: null, shop: false, hub: false, once: false, sorted: null });
+    if (!accounts.has(id))
+      accounts.set(id, { id, in: [], out: [], age: null, shop: false, hub: false, once: false, sorted: null });
     return accounts.get(id);
   };
   for (const row of rows) {
@@ -22,19 +25,29 @@ export function buildLedger(rows) {
     account.hub = looksLikeHub(account);
   }
 
-  const people = rows.filter(row => !accounts.get(row.to).shop), largeOf = list => {
-    const personal = list.map(row => row.amount).sort((a, b) => a - b);
-    return { personal, large: personal[Math.floor(personal.length * 0.75)] ?? 0 };
-  };
-  const { personal, large } = largeOf(people), scale = scaleOf(personal);
+  const toPeople = row => !accounts.get(row.to).shop;
+  const personal = rows.filter(toPeople).map(row => row.amount).sort((a, b) => a - b), scale = scaleOf(personal);
   return {
     rows, accounts, scale,
-    typicalLarge: large, // заметная сумма для этого файла
+    typicalLarge: personal[Math.floor(personal.length * LARGE)] ?? 0, // заметная сумма для этого файла
     /** То же без переводов этого счёта: в небольшом файле его крупные суммы подняли бы планку сами себе. */
-    largeWithout: id => largeOf(people.filter(row => row.from !== id)).large,
+    largeWithout: id => largeWithout(personal, accounts.get(id).out.filter(toPeople).map(row => row.amount)),
     scaled: limit => limit * scale, // граница в тенге для этого файла
     get: id => accounts.get(id),
   };
+}
+
+/**
+ * Заметная сумма, если вынуть из общего списка суммы own. Сам список не пересобираем: в большом файле это
+ * очень долго.
+ */
+function largeWithout(personal, own) {
+  let place = Math.floor((personal.length - own.length) * LARGE), same = 0;
+  own.sort((a, b) => a - b).forEach((amount, i) => {
+    same = amount === own[i - 1] ? same + 1 : 0;
+    if (lowerBound(personal, amount, value => value) + same <= place) place++;
+  });
+  return personal[place] ?? 0;
 }
 
 /**

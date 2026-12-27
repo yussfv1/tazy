@@ -1,4 +1,5 @@
-// Разговор голосом. Слушаем только после нажатия на микрофон. Ответив вслух, пёс ждёт ещё один вопрос, а если тихо, сам перестаёт.
+// Разговор голосом. Слушаем только после нажатия на микрофон. Ответив вслух, пёс ждёт ещё один вопрос, а если
+// тихо, сам перестаёт.
 import { canHear, hearsHere, listen } from '../dog/ears.js';
 import { aloud, canSpeak, hush, speak } from '../dog/speech.js';
 import { ask } from './ask.js';
@@ -16,24 +17,28 @@ const set = next => { Object.assign(voice, next); for (const callback of listene
 /** Что человек разрешает. Пишем прямо, куда уходит запись: файл и ответы остаются здесь в любом случае. */
 export const permission = () => ({
   title: 'Можно вас послушать?',
-  text: hearsHere() ? 'Слушаю, только когда вы нажали на микрофон. Слова распознаются прямо здесь, запись никуда не уходит.'
-    : 'Слушаю, только когда вы нажали на микрофон. Речь распознаёт браузер, запись голоса может уйти на его сервер. Ваш файл никуда не уходит.',
+  text: 'Слушаю, когда вы нажали на микрофон, и ещё немного после своего ответа: вдруг вы спросите дальше. '
+    + (hearsHere() ? 'Слова распознаются прямо здесь, запись никуда не уходит.'
+      : 'Речь распознаёт браузер, запись голоса может уйти на его сервер. Ваш файл никуда не уходит.'),
 });
 
 const permitted = async () => {
   const { title, text } = permission();
-  return await ask(title, text, [{ id: '', title: 'Не надо' }, { id: 'yes', title: 'Разрешить', main: true }]) === 'yes';
+  return await ask(title, text, [
+    { id: '', title: 'Не надо' }, { id: 'yes', title: 'Разрешить', main: true },
+  ]) === 'yes';
 };
 
 /** Человек разрешил микрофон. Отвечаем тоже вслух: выключить голос можно рядом. */
-export const allowVoice = () => allow({ mic: true, speak: canSpeak() });
+export const allowVoice = () => allow({ mic: true, micHere: hearsHere(), speak: canSpeak() });
 
 /** Нажали микрофон. Второе нажатие значит «я договорил». onQuestion(слова) зовём, когда услышали вопрос. */
 export async function hear(onQuestion) {
   if (voice.listening) return stop();
   if (!canHear()) return set({ trouble: 'Этот браузер не умеет слушать. Напишите вопрос.' });
   quiet();
-  if (!post.mic) {
+  // разрешили, пока слова распознавались на компьютере, а теперь их распознаёт сервер: спрашиваем заново
+  if (!post.mic || (post.micHere && !hearsHere())) {
     if (!(await permitted())) return;
     allowVoice();
   }

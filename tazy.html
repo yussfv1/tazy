@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Приложение может обращаться только к своим файлам. Таблица с переводами остаётся на компьютере. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XCm3z9SoqM6keR1id6Abz3zCGJRMH0P3LCm4U8oDcE0='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SzS4WVvF17Jzs5gQ9HHjUUvrT5MAPlyLSOOlquMPALY='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Тазы</title>
   <meta name="description" content="Находит подозрительные переводы, показывает путь денег и объясняет, почему">
   <meta name="theme-color" content="#f4f5f7">
@@ -597,8 +597,10 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: .93
 .feed li + li { border-top: 1px solid var(--line); }
 .feed button { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto 26px; gap: 8px; width: 100%; min-height: 36px; padding: 4px 6px; border: 0; border-radius: 6px; font-weight: 400; font-variant-numeric: tabular-nums; text-align: left; }
 .feed time { color: var(--mute); }
-.feed span:not(.score) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.feed button > span:not(.score) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .feed b { font-weight: 600; }
+.feed[data-hide] .secret { border-radius: 6px; background: #d5dce4; color: transparent; }
+.feed[data-hide] button:is(:hover, :focus-visible) .secret { background: none; color: inherit; }
 .feed .score { text-align: right; }
 .feed .barked button { background: var(--high-soft); }
 .rights { display: grid; gap: 26px; }
@@ -2839,9 +2841,8 @@ const NOSE = {
     near: 0.94, count: 3, period: 2 * DAY, several: { count: 5, people: 4, period: 6 * DAY }, weight: 80,
   },
   // Веер: за сутки крупные суммы многим новым людям. history: сколько прежних переводов нужно, чтобы знать обычную
-  // сумму счёта. noHistory: если их нет, во сколько раз сумма должна быть выше заметной для всего файла.
-  // crowd: новых людей так много, что хватает и меньшей разницы
-  fan: { receivers: 5, period: DAY, minTotal: 300_000, ratio: 5, history: 3, noHistory: 2, weight: 74, crowd: { receivers: 8, ratio: 2.5 } },
+  // сумму счёта. noHistory: если их нет, во сколько раз сумма должна быть выше заметной для всего файла
+  fan: { receivers: 5, period: DAY, minTotal: 300_000, ratio: 5, history: 3, noHistory: 2, weight: 74 },
   // Ночная серия разным людям. minTotal: на меньшую сумму друзья могли просто скинуться, это ещё не дело
   night: {
     from: 23, to: 6, count: 3, period: HOUR, pause: 20 * MINUTE, minTotal: 50_000, weight: 75, singleWeight: 12,
@@ -2927,10 +2928,13 @@ const src_core_ledger_js = (() => {
 const { DAY } = src_core_words_js;
 const { CALM, NOSE } = src_core_nose_js;
 
+const LARGE = 0.75; // заметная сумма больше трёх четвертей переводов
+
 function buildLedger(rows) {
   const accounts = new Map();
   const open = id => {
-    if (!accounts.has(id)) accounts.set(id, { id, in: [], out: [], age: null, shop: false, hub: false, once: false, sorted: null });
+    if (!accounts.has(id))
+      accounts.set(id, { id, in: [], out: [], age: null, shop: false, hub: false, once: false, sorted: null });
     return accounts.get(id);
   };
   for (const row of rows) {
@@ -2947,19 +2951,29 @@ function buildLedger(rows) {
     account.hub = looksLikeHub(account);
   }
 
-  const people = rows.filter(row => !accounts.get(row.to).shop), largeOf = list => {
-    const personal = list.map(row => row.amount).sort((a, b) => a - b);
-    return { personal, large: personal[Math.floor(personal.length * 0.75)] ?? 0 };
-  };
-  const { personal, large } = largeOf(people), scale = scaleOf(personal);
+  const toPeople = row => !accounts.get(row.to).shop;
+  const personal = rows.filter(toPeople).map(row => row.amount).sort((a, b) => a - b), scale = scaleOf(personal);
   return {
     rows, accounts, scale,
-    typicalLarge: large, // заметная сумма для этого файла
+    typicalLarge: personal[Math.floor(personal.length * LARGE)] ?? 0, // заметная сумма для этого файла
     /** То же без переводов этого счёта: в небольшом файле его крупные суммы подняли бы планку сами себе. */
-    largeWithout: id => largeOf(people.filter(row => row.from !== id)).large,
+    largeWithout: id => largeWithout(personal, accounts.get(id).out.filter(toPeople).map(row => row.amount)),
     scaled: limit => limit * scale, // граница в тенге для этого файла
     get: id => accounts.get(id),
   };
+}
+
+/**
+ * Заметная сумма, если вынуть из общего списка суммы own. Сам список не пересобираем: в большом файле это
+ * очень долго.
+ */
+function largeWithout(personal, own) {
+  let place = Math.floor((personal.length - own.length) * LARGE), same = 0;
+  own.sort((a, b) => a - b).forEach((amount, i) => {
+    same = amount === own[i - 1] ? same + 1 : 0;
+    if (lowerBound(personal, amount, value => value) + same <= place) place++;
+  });
+  return personal[place] ?? 0;
 }
 
 /**
@@ -3166,7 +3180,7 @@ function salary({ in: income, out }, book, alibi) {
   const isDay = row => hour(row.time) >= from && hour(row.time) < to;
   eachWindow(out, period, ['to'], (start, end, workers) => {
     const first = out[start];
-    const isNew = first.age !== null && first.age <= age; // возраста в файле может не быть, тогда судим по остальному
+    const isNew = first.age !== null && first.age < age; // возраста в файле может не быть, тогда судим по остальному
     if (workers < enough || isNew || !isDay(first) || !isDay(out[end - 1])) return;
     if (came(...range(income, first.time - DAY, first.time)) > paid(start, end) * fresh) return;
     if (isPassed(start, end)) return;
@@ -4901,9 +4915,9 @@ const src_core_signs_fan_js = (() => {
 // Его подсказала наша же игра «Обмани пса»: большая сумма, разделённая на десятерых, раньше проходила тихо.
 const { distinct, eachWindow, hour, lowerBound, total } = src_core_ledger_js;
 const { CALM, NOSE } = src_core_nose_js;
-const { HOUR, money, number, people, plural, took } = src_core_words_js;
+const { HOUR, money, people, plural, took } = src_core_words_js;
 
-const { receivers: MANY, period, minTotal, ratio, history, noHistory, crowd, weight } = NOSE.fan;
+const { receivers: MANY, period, minTotal, ratio, history, noHistory, weight } = NOSE.fan;
 
 const standard = {
   finds: [
@@ -4911,8 +4925,7 @@ const standard = {
       id: 'fan', name: 'Веер', own: true, weight,
       about: `За ${plural(period / HOUR, 'час', 'часа', 'часов')} со счёта ушло от ${money(minTotal)} `
         + `сразу ${MANY} и больше людям, которым он раньше не платил. `
-        + `Каждая сумма в ${ratio} и больше раз выше обычной для этого счёта, а если людей от ${crowd.receivers}, `
-        + `хватает и ${number(crowd.ratio)} раза.`,
+        + `Каждая сумма в ${ratio} и больше раз выше обычной для этого счёта.`,
     },
   ],
 
@@ -4920,32 +4933,26 @@ const standard = {
     const least = book.scaled(minTotal);
     for (const account of book.accounts.values()) {
       if (account.out.length < MANY || account.hub) continue;
-      for (const [many, times] of [[MANY, ratio], [crowd.receivers, crowd.ratio]]) {
-        const strange = strangeRows(account.out, book, times)
-          .filter(row => !alibi.has(row.id) && !report.isTaken(row) && !book.get(row.to).shop);
-        eachWindow(strange, period, ['to'], (start, end, receivers) => {
-          const batch = strange.slice(start, end);
-          if (receivers < many || total(batch) < least) return;
-          open(batch, report);
-          return end;
-        });
-      }
+      const strange = strangeRows(account.out, book)
+        .filter(row => !alibi.has(row.id) && !report.isTaken(row) && !book.get(row.to).shop);
+      eachWindow(strange, period, ['to'], (start, end, receivers) => {
+        const batch = strange.slice(start, end), sum = total(batch);
+        if (receivers < MANY || sum < least) return;
+        report.open('fan', batch);
+        const text = `За ${took(batch[0].time, batch.at(-1).time)} счёт отправил ${money(sum)} `
+          + `сразу ${people(distinct(batch, 'to'))}, и всем впервые`;
+        for (const row of batch) report.note(row, 'fan', weight, text);
+        return end;
+      });
     }
   },
 };
-
-function open(batch, report) {
-  const text = `За ${took(batch[0].time, batch.at(-1).time)} счёт отправил ${money(total(batch))} `
-    + `сразу ${people(distinct(batch, 'to'))}, и всем впервые`;
-  report.open('fan', batch);
-  for (const row of batch) report.note(row, 'fan', weight, text);
-}
 
 /**
  * Получателю раньше не платили, а сумма для счёта большая. Сравниваем с тем, что было больше суток назад: сам веер
  * обычной суммой не станет.
  */
-function strangeRows(out, book, times) {
+function strangeRows(out, book) {
   let large = null; // считаем, только если понадобится
   const met = new Set(), old = []; // old: прежние суммы по возрастанию
   let passed = 0;
@@ -4956,7 +4963,7 @@ function strangeRows(out, book, times) {
     }
     if (met.has(row.to)) return false;
     met.add(row.to);
-    if (old.length >= history) return row.amount >= old[old.length >> 1] * times;
+    if (old.length >= history) return row.amount >= old[old.length >> 1] * ratio;
     // Своей обычной суммы ещё нет: берём заметную для всего файла
     if ((!old.length && !isSilent(row)) || likeOffice(row)) return false;
     large ??= book.largeWithout(row.from);
@@ -6637,15 +6644,19 @@ function movedTo(old, now, wallets) {
   return target => (target && MOVES[target.type](target)) || null;
 }
 
-/** В истории браузера рядом с номером дела или группы лежит то, что не сдвинется: первый перевод или общий счёт. */
+/**
+ * В истории браузера и в разговоре рядом с номером дела или группы лежит то, что не сдвинется: первый перевод целиком.
+ * Одного номера мало: T000001 бывает в каждом файле.
+ */
 const withKey = (target, item) => {
-  if (target?.type === 'case') return { ...target, key: item.rows[0].id, kind: item.kind };
-  return target?.type === 'group' ? { ...target, key: item.shared[0].id } : target;
+  if (target?.type === 'case') return { ...target, key: printOf(item.rows[0]), kind: item.kind };
+  return target?.type === 'group' ? { ...target, key: printOf(item.cases[0].rows[0]) } : target;
 };
 function byKey({ type, id, key, kind }, { cases, groups }) {
+  const holds = item => item.rows.some(row => printOf(row) === key);
   const same = key && (type === 'case'
-    ? sameCase(cases, { kind, rows: [{ id: key }] })
-    : groups.find(({ shared }) => shared.some(account => account.id === key)));
+    ? cases.find(item => item.kind === kind && holds(item)) ?? cases.find(holds)
+    : groups.find(group => group.cases.some(holds)));
   return { type, id: same ? same.number : key ? null : id }; // под прежним номером теперь стоит другое дело
 }
 
@@ -7054,11 +7065,15 @@ const CHANNELS = new Map(Object.entries({
 
 const MAX_AMOUNT = 1e12; // триллион тенге: таких переводов не бывает, это сбой в файле
 
+/** Валюта, если она стоит в своей колонке. Пёс считает только в тенге: 250 000 долларов не должны стать 250 000 ₸. */
+const CURRENCY = { key: 'currency', names: ['валюта', 'валюта_операции', 'код_валюты', 'currency_code'], free: true };
+const TENGE = /^(kzt|398|₸|тг\.?|тнг\.?|тенге|tenge)$/i;
+
 /** Банковские переводы. absent: каких колонок в файле нет, что это значит, скажет aboutGaps(). */
 function readTransactions(text) {
   const doubtful = []; // суммы вроде «500.000»: это и пятьсот тысяч, и пятьсот с тремя знаками после точки
   let thin = false;
-  const table = readTable(text, [...COLUMNS, CLOCK], (value, seen, line) => {
+  const table = readTable(text, [...COLUMNS, CLOCK, CURRENCY], (value, seen, line) => {
     const result = readRow(value, seen, line), sum = value('amount');
     thin ||= /^(\d{4,}|0|\d{1,3}(\s\d{3})+)[.,]\d{3}$/.test(sum);
     if (result.row && /^\d{1,3}[.,]\d{3}$/.test(sum)) doubtful.push({ row: result.row, sum });
@@ -7066,7 +7081,7 @@ function readTransactions(text) {
   });
   // рядом есть «1500.000» или «1 500,000», а тысячи так не пишут. Значит, во всём файле после точки стоят тиыны
   if (thin) for (const { row, sum } of doubtful) row.amount = realAmount(sum.replace(',', '.')) ?? row.amount;
-  return { ...table, absent: table.absent.filter(key => key !== CLOCK.key) };
+  return { ...table, absent: table.absent.filter(key => key !== CLOCK.key && key !== CURRENCY.key) };
 }
 
 function readRow(value, seen, line) {
@@ -7075,7 +7090,9 @@ function readRow(value, seen, line) {
   const from = value('sender_account'), to = value('receiver_account');
   const when = moment(value('timestamp'), value(CLOCK.key)), sum = value('amount');
   const time = parseTime(when), amount = parseAmount(sum);
-  const channel = (value('channel') ?? '').toLowerCase(), age = value('sender_account_age_days');
+  const channel = (value('channel') ?? '').toLowerCase();
+  const currency = value(CURRENCY.key);
+  const age = value('sender_account_age_days');
 
   if (!id) return { problem: 'нет номера операции' };
   // номер попадёт в results.csv как есть, а Excel по знаку «=» запустил бы его как формулу
@@ -7084,6 +7101,8 @@ function readRow(value, seen, line) {
   if (!from || !to) return { problem: `${name}не указан счёт отправителя или получателя` };
   if (time === null) return { problem: `${name}${aboutTime(when)}` };
   if (amount === null) return { problem: `${name}${aboutAmount(sum)}` };
+  if (currency && !TENGE.test(currency))
+    return { problem: `${name}сумма в валюте «${currency}», а пёс считает только в тенге` };
 
   return {
     row: {
@@ -7708,8 +7727,11 @@ const src_ui_dog_settings_js = (() => {
 // Настройки пса и разрешения. В браузере лежат только они, данных там нет. Все разрешения сначала выключены.
 const STORE = 'tazy-pes', FROM = 40, TO = 95;
 // limit: с какой оценки лаять. sound: лаять ли вслух. hide: прятать ли суммы и номера. mic: можно ли слушать вопрос.
+// micHere: разрешили слушать, когда слова распознавались прямо на компьютере.
 // speak и voice: отвечать ли вслух и каким голосом. notify: присылать ли уведомления, когда приложение свёрнуто
-const DEFAULTS = { limit: 70, sound: false, hide: false, mic: false, speak: false, voice: '', notify: false };
+const DEFAULTS = {
+  limit: 70, sound: false, hide: false, mic: false, micHere: false, speak: false, voice: '', notify: false,
+};
 
 function savedSettings() {
   try { return checked(JSON.parse(localStorage.getItem(STORE)) ?? {}); } catch { return { ...DEFAULTS }; }
@@ -7717,7 +7739,8 @@ function savedSettings() {
 
 /** Чужим и испорченным значениям не верим: вместо них берём обычные. */
 const checked = saved => Object.fromEntries(Object.entries(DEFAULTS).map(([name, usual]) => {
-  const value = saved[name], fits = typeof value === typeof usual && (name !== 'limit' || (value >= FROM && value <= TO));
+  const value = saved[name];
+  const fits = typeof value === typeof usual && (name !== 'limit' || (value >= FROM && value <= TO));
   return [name, fits ? value : usual];
 }));
 
@@ -12934,19 +12957,24 @@ const accounts = count => plural(count, 'счёт', 'счёта', 'счетов'
 const capital = text => text.replace(/^./, letter => letter.toUpperCase());
 
 const risky = row => row.risk.score >= SUSPICIOUS;
-const isNight = row => { const hour = new Date(row.time).getUTCHours(); return hour >= NOSE.night.from || hour < NOSE.night.to; };
+const isNight = row => {
+  const hour = new Date(row.time).getUTCHours();
+  return hour >= NOSE.night.from || hour < NOSE.night.to;
+};
 const byRisk = (a, b) => b.risk.score - a.risk.score || b.amount - a.amount;
 
 // Карточка в ответе: куда ведёт (type и id), что написано и какая оценка.
-// key не меняется, когда в файл дописали строки и номера дел сдвинулись, см. src/ui/moved.js
 const CARDS = {
   case: item => ({
-    id: item.number, key: item.rows[0].id, title: item.name, note: `Дело ${item.number}. ${item.now.text || item.story}`, score: item.score,
+    id: item.number, title: item.name, note: `Дело ${item.number}. ${item.now.text || item.story}`, score: item.score,
   }),
-  group: group => ({ id: group.number, key: group.shared[0].id, title: group.title, note: group.when, score: group.score }),
-  account: ({ id, role, risk }) => ({ id, title: `${id}, ${role}`, note: `${risk.reasons[0].text}.`, score: risk.score }),
+  group: group => ({ id: group.number, title: group.title, note: group.when, score: group.score }),
+  account: ({ id, role, risk }) => ({
+    id, title: `${id}, ${role}`, note: `${risk.reasons[0].text}.`, score: risk.score,
+  }),
   row: ({ id, amount, time, from, to, risk }) => ({
-    id, title: `${money(amount)}, ${dayAndClock(time)}`, note: `${from} → ${to}. ${risk.reasons[0].text}.`, score: risk.score,
+    id, title: `${money(amount)}, ${dayAndClock(time)}`, note: `${from} → ${to}. ${risk.reasons[0].text}.`,
+    score: risk.score,
   }),
 };
 const card = (type, item) => ({ type, ...CARDS[type](item) });
@@ -12955,19 +12983,29 @@ const cards = (type, list, most = 50) => list.slice(0, most).map(item => card(ty
 /** Кнопка под ответом. what: что сделать, все действия лежат в src/ui/chat-do.js. */
 const button = (title, what, more = {}) => ({ title, what, ...more });
 
-/** Оставляем переводы, про которые спросили: за этот день, ночью, в этом городе, с карты, от такой суммы, этих счетов. */
+/**
+ * Оставляем переводы, про которые спросили: за этот день, ночью, в этом городе, с карты, от такой суммы,
+ * этих счетов.
+ */
 function pickRows(rows, { period, night, city, channel, min, max, accounts: ids, side }) {
   const about = ({ from, to }) => (side === 'both' ? ids.includes(from) && ids.includes(to)
     : (side !== 'to' && ids.includes(from)) || (side !== 'from' && ids.includes(to)));
-  return rows.filter(row => (!period || (row.time >= period.from && row.time <= period.to)) && (!city || row.city === city)
-    && (!night || isNight(row)) && (!channel || row.channel === channel) && row.amount >= min && row.amount <= max && (!ids.length || about(row)));
+  return rows.filter(
+    row => (!period || (row.time >= period.from && row.time <= period.to)) && (!city || row.city === city)
+    && (!night || isNight(row))
+      && (!channel || row.channel === channel)
+      && row.amount >= min
+      && row.amount <= max
+      && (!ids.length || about(row)));
 }
 
 /** Тот же отбор словами: «24 ноября, город Караганда, от 500 000 ₸». Пустая строка, если условий не было. */
 function conditions({ period, night, city, channel, min, max, accounts: ids, side }) {
   const parts = [
-    period?.title, night && `ночью, с ${NOSE.night.from} до ${NOSE.night.to} часов`, city && `город ${city}`, channel && channelName(channel),
-    min > 0 && `от ${money(min)}`, max < Infinity && `до ${money(max)}`, side === 'both' ? `между ${ids.join(' и ')}` : `${side ? `${WAYS[side]} ` : ''}${ids.join(', ')}`,
+    period?.title, night && `ночью, с ${NOSE.night.from} до ${NOSE.night.to} часов`, city && `город ${city}`,
+    channel && channelName(channel),
+    min > 0 && `от ${money(min)}`, max < Infinity && `до ${money(max)}`,
+    side === 'both' ? `между ${ids.join(' и ')}` : `${side ? `${WAYS[side]} ` : ''}${ids.join(', ')}`,
   ];
   return parts.filter(Boolean).join(', ');
 }
@@ -13011,13 +13049,18 @@ const SCREENS = {
   accounts: [/счет/, 'Счета', 'все счета файла, от опасных к спокойным'],
   danger: [/опасн/, 'Опасные', 'все переводы с высоким риском на одном экране'],
   rows: [/перевод|таблиц/, 'Переводы', 'вся таблица с поиском по счёту, дате и сумме'],
-  dog: [/дежур/, 'Дежурство', 'настройки пса и всё, что ему можно видеть'], check: [/точност/, 'Точность', 'экзамен: лиса прячет деньги, а я ищу'],
-  trick: [/обман/, 'Обмани пса', 'игра: вы прячете деньги, а я ищу'], rules: [/считает/, 'Как считает', 'все правила и их вес'],
+  dog: [/дежур/, 'Дежурство', 'настройки пса и всё, что ему можно видеть'],
+  check: [/точност/, 'Точность', 'экзамен: лиса прячет деньги, а я ищу'],
+  trick: [/обман/, 'Обмани пса', 'игра: вы прячете деньги, а я ищу'],
+  rules: [/считает/, 'Как считает', 'все правила и их вес'],
 };
 const time = now => {
   const hour = new Date(now).getUTCHours();
   return hour < 5 ? 'Доброй ночи' : hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер';
 };
+// спрашивают, когда пёс лает, или просят лаять иначе
+const ASKS = /почему|зачем|когда|ла(?:ешь|ете|ял)|гавка(?:ешь|ете)|буд(?:ешь|ете)/;
+const BIDS = /(?<!\p{L})(?:лай|гавкай|буди|став|постав|сделай|измен|поменя|установ|подним|опуст|сниз|пусть|давай|можешь|можно|хочу|надо|нужно|теперь|реже|меньше|только|успокой)/u;
 const START = ['Что нового сегодня?', 'С чего начать?', 'Покажи опасные переводы'],
   EMPTY = ['Что ты умеешь?', 'Как открыть свой файл?', 'Что делать, если меня обманули?'];
 const chips = ({ result }) => (result ? START : EMPTY);
@@ -13025,7 +13068,10 @@ const chips = ({ result }) => (result ? START : EMPTY);
 const ABOUT_APP = {
   hello: world => ({
     say: `${time(world.now)}! Я Тазы. `
-      + (world.result ? `Файл я проверил, вас ждёт ${cases(world.result.cases.length)}.` : 'Откройте файл с переводами, и я возьму след.'),
+      + (
+        world.result
+          ? `Файл я проверил, вас ждёт ${cases(world.result.cases.length)}.`
+          : 'Откройте файл с переводами, и я возьму след.'),
     chips: chips(world),
   }),
   mood: world => ({
@@ -13038,12 +13084,16 @@ const ABOUT_APP = {
   }),
   who: world => ({
     say: 'Я Тазы, сторожевой пёс для денег. Нахожу опасные переводы, показываю, куда ушли деньги, и отвечаю на вопросы.',
-    more: ['Спросите про любой счёт, дело или день. Скажите «отметь», «напиши письмо», «сделай отчёт», и я сделаю. Ещё могу сторожить '
+    more: [
+      'Спросите про любой счёт, дело или день. Скажите «отметь», «напиши письмо», «сделай отчёт», и я сделаю. Ещё могу сторожить '
       + 'новые переводы и объяснить, что делать, если обманули мошенники.'],
     buttons: [button('Пройти обучение', 'tour')], chips: chips(world),
   }),
   thanks: world => ({ say: 'Рад помочь! Если что, я рядом.', chips: chips(world) }),
-  bye: () => ({ say: 'До встречи! Если оставите меня поверх окон, я продолжу сторожить.', chips: ['Как поставить тебя поверх окон?'] }),
+  bye: () => ({
+    say: 'До встречи! Если оставите меня поверх окон, я продолжу сторожить.',
+    chips: ['Как поставить тебя поверх окон?'],
+  }),
   bark: () => ({ say: 'Гав! Гав!', now: { what: 'bark' }, chips: ['Когда ты лаешь?', 'Лай только на очень опасные'] }),
   ai: () => ({
     say: 'Да, внутри меня маленькая нейросеть. Её обучила наша команда Enigma, и она работает прямо здесь, без интернета.',
@@ -13057,7 +13107,9 @@ const ABOUT_APP = {
   }),
   wrong: ({ subject }) => ({
     say: 'Может быть. Я вижу только переводы, а жизнь человека не вижу, поэтому решаете всегда вы.',
-    more: ['Если это свои люди, в тревоге нажмите «Это свои», и на этот путь я больше не залаю. Если я не понял вопрос, спросите короче.'],
+    more: [
+      'Если это свои люди, в тревоге нажмите «Это свои», и на этот путь я больше не залаю. Если я не понял вопрос, спросите короче.',
+    ],
     chips: [subject ? 'Почему такой риск?' : 'Что ты умеешь?', 'Насколько ты точный?'],
   }),
 
@@ -13075,14 +13127,21 @@ const ABOUT_APP = {
     };
     return {
       say: 'Могу следить за файлом и лаять, как только в него допишут опасный перевод. Браузер попросит у вас разрешение на этот файл.',
-      buttons: [result ? button('Начать дежурство', 'watch', { on: true, main: true }) : button('Открыть файл', 'file', { main: true })],
+      buttons: [
+        result
+          ? button('Начать дежурство', 'watch', { on: true, main: true })
+          : button('Открыть файл', 'file', { main: true }),
+      ],
       chips: ['Как поставить тебя поверх окон?', 'Ты работаешь ночью?'],
     };
   },
   above({ above, can, text }) {
     if (above) return wantsOff(text)
       ? { say: 'Хорошо, возвращаюсь на страницу.', now: { what: 'stand', on: false } }
-      : { say: 'Я уже стою поверх окон. Спрашивайте прямо там.', buttons: [button('Вернуть сюда', 'stand', { on: false })] };
+      : {
+        say: 'Я уже стою поверх окон. Спрашивайте прямо там.',
+        buttons: [button('Вернуть сюда', 'stand', { on: false })],
+      };
     if (!can.above) return {
       say: 'Поверх других программ я встаю на компьютере, в Chrome или Edge. На телефоне меня можно поставить на главный экран, как '
         + 'обычное приложение.',
@@ -13090,23 +13149,31 @@ const ABOUT_APP = {
     };
     return {
       say: 'Нажмите кнопку, и я сяду в маленькое окно поверх всех программ. Там тоже можно спрашивать, даже голосом.',
-      more: ['Хотите совсем без окна? Запустите ночного сторожа, и я сяду прямо на рабочий стол. Как это сделать, написано в разделе «Дежурство».'],
+      more: [
+        'Хотите совсем без окна? Запустите ночного сторожа, и я сяду прямо на рабочий стол. Как это сделать, написано в разделе «Дежурство».',
+      ],
       buttons: [button('Поставить поверх окон', 'stand', { on: true, main: true })],
       chips: ['Как включить дежурство?', 'Можно спросить тебя голосом?'],
     };
   },
   hush({ text, speaking, can }) {
-    if (wantsOff(text)) return { say: 'Хорошо, дальше отвечаю только текстом.', now: { what: 'speak', on: false }, chips: ['Отвечай вслух'] };
-    if (!can.speak) return { say: 'На этом устройстве нет русского голоса, поэтому отвечаю текстом.', chips: ['Что ты умеешь?'] };
+    if (wantsOff(text))
+      return {
+        say: 'Хорошо, дальше отвечаю только текстом.', now: { what: 'speak', on: false }, chips: ['Отвечай вслух'],
+      };
+    if (!can.speak)
+      return { say: 'На этом устройстве нет русского голоса, поэтому отвечаю текстом.', chips: ['Что ты умеешь?'] };
     return speaking
       ? { say: 'Я и так отвечаю вслух.', chips: ['Замолчи'] }
       : { say: 'Хорошо, отвечаю вслух.', now: { what: 'speak', on: true }, chips: ['Замолчи'] };
   },
   hide({ text, hide }) {
     const on = !/(верни|покажи|открой|выключ|отключ|сними|перестан)/.test(text.toLowerCase());
-    if (on && hide) return { say: 'Суммы и номера уже спрятаны. Наведите на снег, и число откроется.', chips: ['Верни цифры'] };
+    if (on && hide)
+      return { say: 'Суммы и номера уже спрятаны. Наведите на снег, и число откроется.', chips: ['Верни цифры'] };
     return on ? {
-      say: 'Спрятал суммы и номера под снег. Вслух их тоже не скажу.', now: { what: 'hide', on }, chips: ['Верни цифры', 'Что ты видишь?'],
+      say: 'Спрятал суммы и номера под снег. Вслух их тоже не скажу.', now: { what: 'hide', on },
+      chips: ['Верни цифры', 'Что ты видишь?'],
     } : { say: 'Вернул суммы и номера.', now: { what: 'hide', on }, chips: ['Спрячь суммы'] };
   },
   forget: () => ({
@@ -13114,12 +13181,13 @@ const ABOUT_APP = {
     buttons: [button('Да, забыть всё', 'forget', { main: true }), button('Стереть только разговор', 'clear')],
   }),
   tour: () => ({
-    say: 'Проведу по приложению за пару минут: покажу дела, путь денег и дежурство.', buttons: [button('Начать обучение', 'tour', { main: true })],
+    say: 'Проведу по приложению за пару минут: покажу дела, путь денег и дежурство.',
+    buttons: [button('Начать обучение', 'tour', { main: true })],
     chips: ['Какие есть разделы?', 'Что ты умеешь?'],
   }),
-  report: ({ marked }) => ({
-    say: `${marked.length
-      ? `В отчёт войдёт всё, что вы отметили: ${marked.length}.`
+  report: ({ marked, coins = 0 }) => ({
+    say: `${marked.length + coins
+      ? `В отчёт войдёт всё, что вы отметили: ${marked.length + coins}.`
       : 'Вы ничего не отметили, поэтому в отчёт войдут самые опасные дела.'} Его можно распечатать или сохранить как PDF.`,
     buttons: [button('Открыть отчёт', 'report', { main: true }), button('Скачать таблицу', 'table')],
     chips: ['Что я отметил?', 'Напиши письмо начальнику'],
@@ -13137,32 +13205,41 @@ const ABOUT_APP = {
     say: can.install
       ? 'Нажмите кнопку, и я появлюсь среди ваших приложений. Работаю и без интернета.'
       : 'На телефоне откройте меню браузера и выберите «Добавить на главный экран». На компьютере значок установки стоит в адресной строке.',
-    more: [!can.install && 'На айфоне это кнопка «Поделиться» в Safari. Файл tazy.html можно открыть и просто двойным щелчком, без установки.'],
+    more: [
+      !can.install
+        && 'На айфоне это кнопка «Поделиться» в Safari. Файл tazy.html можно открыть и просто двойным щелчком, без установки.',
+    ],
     buttons: [can.install && button('Установить', 'install', { main: true })], chips: ['Нужен ли тебе интернет?'],
   }),
   parts({ text }) {
-    const asked = text.toLowerCase().replaceAll('ё', 'е'), [id, found] = Object.entries(SCREENS).find(([, [word]]) => word.test(asked)) ?? [];
+    const asked = text.toLowerCase().replaceAll('ё', 'е');
+    const [id, found] = Object.entries(SCREENS).find(([, [word]]) => word.test(asked)) ?? [];
     if (id) return {
-      say: `«${found[1]}» – это ${found[2]}.`, buttons: [button(`Открыть «${found[1]}»`, 'go', { tab: id })], chips: ['Какие есть разделы?'],
+      say: `«${found[1]}» – это ${found[2]}.`, buttons: [button(`Открыть «${found[1]}»`, 'go', { tab: id })],
+      chips: ['Какие есть разделы?'],
     };
     return {
-      say: 'Слева разделы, на телефоне они внизу. Нажмите на любой.', more: Object.values(SCREENS).map(([, title, note]) => `${title}: ${note}.`),
+      say: 'Слева разделы, на телефоне они внизу. Нажмите на любой.',
+      more: Object.values(SCREENS).map(([, title, note]) => `${title}: ${note}.`),
       buttons: [button('Пройти обучение', 'tour')], chips: ['С чего начать?'],
     };
   },
   risk: () => ({
     say: 'Риск это число от 0 до 100. С 70 перевод опасный, с 40 к нему есть вопросы, ниже всё спокойно.',
-    more: [`Я проверяю ${plural(FINDS.length, 'признак', 'признака', 'признаков')}: быстрые цепочки, круги, дробление суммы, ночные серии `
+    more: [
+      `Я проверяю ${plural(FINDS.length, 'признак', 'признака', 'признаков')}: быстрые цепочки, круги, дробление суммы, ночные серии `
       + 'и другие. Каждый добавляет баллы. А зарплату, магазин и сбор на подарок узнаю и не трогаю.'],
     buttons: [button('Все правила', 'go', { tab: 'rules' })], chips: ['Насколько ты точный?', 'Что такое цепочка?'],
   }),
-  voice: ({ can, text }) => (/(поменя|смени|измени|мужск|женск|друг)/.test(text.toLowerCase()) ? { say: 'Голос можно выбрать в разделе '
+  voice: ({ can, text }) => (/(поменя|смени|измени|мужск|женск|друг)/.test(text.toLowerCase()) ? {
+    say: 'Голос можно выбрать в разделе '
     + '«Дежурство», в строке «Отвечать вслух».', buttons: [button('Открыть «Дежурство»', 'go', { tab: 'dog' })] } : {
     say: can.hear
-      ? 'Нажмите на микрофон и говорите. Я слушаю только один вопрос и сразу перестаю.'
+      ? 'Нажмите на микрофон и говорите. После ответа я подожду, не спросите ли ещё, а если тихо, перестану слушать.'
       : 'Этот браузер не умеет слушать. Голосом можно спросить в Chrome, Edge или Safari, а здесь напишите.',
     more: [can.hear && 'Первый раз я спрошу разрешение. Слова распознаёт сам браузер, а ваш файл никуда не уходит.'],
-    buttons: [can.hear && button('Спросить голосом', 'hear', { main: true })], chips: ['Кто меня слышит?', 'Отвечай вслух'],
+    buttons: [can.hear && button('Спросить голосом', 'hear', { main: true })],
+    chips: ['Кто меня слышит?', 'Отвечай вслух'],
   }),
   privacy: ({ eyes }) => ({
     say: 'Ваш файл не уходит с этого устройства. У приложения нет ни сервера, ни входа, поэтому увидеть его некому.',
@@ -13176,14 +13253,18 @@ const ABOUT_APP = {
   mail: () => ({
     say: 'Сайт засыпает вместе с вкладкой и сам писем не отправляет. Для ночи есть ночной сторож: он работает на вашем компьютере без '
       + 'отдыха и пишет вам на почту.',
-    more: ['В Windows дважды щёлкните файл guard.cmd в папке приложения, на Mac наберите там npm run guard. Компьютер должен быть '
+    more: [
+      'В Windows дважды щёлкните файл guard.cmd в папке приложения, на Mac наберите там npm run guard. Компьютер должен быть '
       + 'включён, а уснуть ему сторож не даст. Письма идут из вашего ящика на ваш же адрес, пароль нигде не хранится, а суммы и номера в '
       + 'письме спрятаны, пока вы сами не разрешите.'],
-    buttons: [button('Открыть «Дежурство»', 'go', { tab: 'dog' })], chips: ['Как включить дежурство?', 'Напиши письмо об этом'],
+    buttons: [button('Открыть «Дежурство»', 'go', { tab: 'dog' })],
+    chips: ['Как включить дежурство?', 'Напиши письмо об этом'],
   }),
-  accuracy: () => ({
+  accuracy: ({ text = '' } = {}) => ({
     say: 'На 60 выдуманных городах я нашёл 99,7% спрятанных переводов, а зря залаял 34 раза.',
     more: [
+      /лучше|хуже|правил|друг|отлича/.test(text.toLowerCase())
+        && 'Шесть простых правил из условия в тех же городах находят 76,9% и зря тревожат 9302 раза.',
       'Города придумывает лиса, правильные ответы знает только она. Экзамен можно повторить прямо здесь, на новом городе.',
       'Ещё было шесть экзаменов от чужого автора. С первого раза, не зная схем, я находил от 26% до 76%. После разбора ошибок, уже на '
         + 'других файлах, больше 93%.',
@@ -13202,21 +13283,32 @@ const ABOUT_APP = {
   }),
   connect: () => ({
     say: 'Напрямую к Kaspi или другому банку сейчас не подключиться: банки в Казахстане пока не открывают такой доступ приложениям.',
-    more: ['Зато можно выгрузить переводы в таблицу CSV и открыть её здесь, названия колонок могут быть и русскими. Если программа '
+    more: [
+      'Зато можно выгрузить переводы в таблицу CSV и открыть её здесь, названия колонок могут быть и русскими. Если программа '
       + 'дописывает файл сама, я замечу каждую новую строку. Пароль от банка я никогда не спрошу.'],
     buttons: [button('Открыть файл', 'file')], chips: ['Какой нужен файл?', 'Как включить дежурство?'],
   }),
   limit({ limit, text }) {
-    const wanted = /почему|зачем/.test(text.toLowerCase()) ? 0 : Number(/\d{2}/.exec(text)?.[0]);
-    if (wanted >= 40 && wanted <= 95) return {
-      say: `Хорошо, теперь лаю, если риск от ${wanted}.`, now: { what: 'limit', value: wanted }, chips: ['Когда ты лаешь?'],
+    const words = text.toLowerCase(), wanted = Number(/\d{2}/.exec(text)?.[0]);
+    // «когда ты лаешь, при риске 90?» это вопрос, и менять ничего не надо
+    if (ASKS.test(words) && !BIDS.test(words)) return {
+      say: `Сейчас я лаю, если риск от ${limit}.${wanted ? ` При ${wanted} ${wanted >= limit ? 'залаю' : 'промолчу'}.` : ''}`,
+      more: ['Порог, звук и громкость меняются в разделе «Дежурство».'],
+      buttons: [button('Открыть «Дежурство»', 'go', { tab: 'dog' })],
+      chips: ['Лай только на очень опасные', 'Погавкай'],
     };
-    if (/(реже|меньше|только|сам(ые|ых)|очень|успокой)/.test(text.toLowerCase()) && limit < 80) return {
-      say: 'Хорошо, теперь лаю только на очень опасное, с риском от 80.', now: { what: 'limit', value: 80 }, chips: ['Лай, если риск от 70'],
+    if (wanted >= 40 && wanted <= 95) return {
+      say: `Хорошо, теперь лаю, если риск от ${wanted}.`, now: { what: 'limit', value: wanted },
+      chips: ['Когда ты лаешь?'],
+    };
+    if (/(реже|меньше|только|сам(ые|ых)|очень|успокой)/.test(words) && limit < 80) return {
+      say: 'Хорошо, теперь лаю только на очень опасное, с риском от 80.', now: { what: 'limit', value: 80 },
+      chips: ['Лай, если риск от 70'],
     };
     return {
       say: `Сейчас я лаю, если риск от ${limit}. Порог, звук и громкость меняются в разделе «Дежурство».`,
-      buttons: [button('Открыть «Дежурство»', 'go', { tab: 'dog' })], chips: ['Лай только на очень опасные', 'Погавкай'],
+      buttons: [button('Открыть «Дежурство»', 'go', { tab: 'dog' })],
+      chips: ['Лай только на очень опасные', 'Погавкай'],
     };
   },
   /** Просят сделать с деньгами или с файлом то, чего пёс не умеет и уметь не должен. */
@@ -13225,20 +13317,23 @@ const ABOUT_APP = {
     more: ['Ваш файл я тоже не меняю: ни строк, ни сумм.'], chips: ['Что ты умеешь?', 'Мои данные куда-нибудь уходят?'],
   }),
   price: () => ({
-    say: 'Да, бесплатно. Ни подписки, ни входа нет: скачали файл и пользуйтесь.', chips: ['Как установить приложение на телефон?', 'Что ты умеешь?'],
+    say: 'Да, бесплатно. Ни подписки, ни входа нет: скачали файл и пользуйтесь.',
+    chips: ['Как установить приложение на телефон?', 'Что ты умеешь?'],
   }),
   foreign: ({ result }) => ({
     say: 'Я пока понимаю только по-русски. Мен әзірге тек орысша түсінемін.', chips: result ? START : EMPTY,
   }),
   block: () => ({
     say: 'Заблокировать счёт может только банк, а решить, кто прав, может только человек. Я показываю, куда посмотреть.',
-    more: ['Отметьте дело для проверки, сохраните отчёт и передайте тому, кто принимает решение. Если деньги украли у вас, сразу звоните '
+    more: [
+      'Отметьте дело для проверки, сохраните отчёт и передайте тому, кто принимает решение. Если деньги украли у вас, сразу звоните '
       + 'в банк и в полицию, 102.'],
     buttons: [button('Отчёт', 'report')], chips: ['Что делать, если меня обманули?', 'Напиши письмо об этом'],
   }),
   graph: () => ({
     say: 'Кружок это счёт, стрелка это перевод. Красным отмечен высокий риск, серым обычные переводы.',
-    more: ['Число рядом с кружком это риск счёта. Нажмите на кружок или стрелку, и я объясню. Кнопка «Пустить пса по следу» покажет путь '
+    more: [
+      'Число рядом с кружком это риск счёта. Нажмите на кружок или стрелку, и я объясню. Кнопка «Пустить пса по следу» покажет путь '
       + 'денег шаг за шагом.'],
     chips: ['Пусти пса по следу', 'Что такое цепочка?'],
   }),
@@ -13500,19 +13595,29 @@ const ABOUT_FILE = {
   /** «Есть сегодня что проверить?» В старой выписке сегодняшних переводов нет, и об этом надо сказать прямо. */
   today({ result: { rows, cases: found, summary }, now, watching, waiting, can }) {
     const last = Math.floor(summary.to / DAY) * DAY, isToday = last === Math.floor(now / DAY) * DAY;
-    const came = rows.filter(row => row.time >= last), bad = came.filter(risky).sort(byRisk), sleeps = !watching && can.watch;
-    const start = isToday ? `За сегодня ${transfers(came.length)}.` : `Сегодня новых переводов нет, последний был ${dayAndClock(summary.to)}.`;
+    const came = rows.filter(row => row.time >= last);
+    const bad = came.filter(risky).sort(byRisk);
+    const sleeps = !watching && can.watch;
+    const start = isToday
+      ? `За сегодня ${transfers(came.length)}.`
+      : `Сегодня новых переводов нет, последний был ${dayAndClock(summary.to)}.`;
     const check = bad.length
       ? `Проверьте ${plural(bad.length, 'подозрительный', 'подозрительных', 'подозрительных')}${isToday ? '' : ' за тот день'}.`
       : isToday ? 'Подозрительных среди них нет.' : 'Подозрительных в тот день не было.';
     return {
-      say: [waiting > 0 && `Вашего решения ждёт ${plural(waiting, 'тревога', 'тревоги', 'тревог')}.`, start, check].filter(Boolean).join(' '),
+      say: [waiting > 0 && `Вашего решения ждёт ${plural(waiting, 'тревога', 'тревоги', 'тревог')}.`, start, check]
+        .filter(Boolean)
+        .join(' '),
       more: [
         !bad.length && found.length > 0 && `А всего в файле ${cases(found.length)}. Начните с первого.`,
         sleeps && 'За новыми строками я пока не слежу. Включите, и я залаю сам, как только придёт опасный перевод.',
       ],
       items: bad.length ? cards('row', bad) : cards('case', found, 1),
-      subject: bad.length ? { type: 'row', id: bad[0].id } : found.length ? { type: 'case', id: found[0].number } : null,
+      subject: bad.length
+        ? { type: 'row', id: bad[0].id }
+        : found.length
+        ? { type: 'case', id: found[0].number }
+        : null,
       buttons: [sleeps && button('Следить за новыми', 'watch', { on: true }), ALL_RISKY],
       chips: ['С чего начать?', 'Кто мог пострадать?'],
     };
@@ -13521,12 +13626,17 @@ const ABOUT_FILE = {
   summary({ result: { cases: found, groups, summary } }) {
     const what = `${transfers(summary.count)} за ${fullPeriod(summary.from, summary.to)}`,
       left = total(found.map(({ now }) => ({ amount: now.left })));
-    if (!found.length) return { say: `Проверил ${what}. Подозрительных схем не нашёл.`, chips: ['Самый крупный перевод', 'Как ты считаешь риск?'] };
+    if (!found.length)
+      return {
+        say: `Проверил ${what}. Подозрительных схем не нашёл.`,
+        chips: ['Самый крупный перевод', 'Как ты считаешь риск?'],
+      };
     return {
       say: `Проверил ${what}. Нашёл ${cases(found.length)}, в них ${risky3(summary.suspicious)}.`,
       more: [
         left > 0 && `Судя по файлу, ${money(left)} ещё лежат на последних счетах. Их можно успеть остановить.`,
-        groups.length > 0 && `Есть дела, которые связаны между собой: ${plural(groups.length, 'группа', 'группы', 'групп')}.`,
+        groups.length > 0
+          && `Есть дела, которые связаны между собой: ${plural(groups.length, 'группа', 'группы', 'групп')}.`,
       ],
       items: cards('case', found, 3), buttons: [ALL_RISKY, button('Отчёт', 'report')],
       chips: ['С чего начать?', 'Какие схемы нашлись?', 'Кто самый опасный?'],
@@ -13534,7 +13644,9 @@ const ABOUT_FILE = {
   },
 
   danger({ result: { rows, summary }, asked }) {
-    const words = conditions(asked), found = pickRows(rows, asked).filter(risky).sort(byRisk), sum = money(total(found));
+    const words = conditions(asked);
+    const found = pickRows(rows, asked).filter(risky).sort(byRisk);
+    const sum = money(total(found));
     if (!found.length) return {
       say: words ? `${capital(words)}: опасных переводов нет.` : 'Опасных переводов в файле нет.',
       chips: ['Что нашлось в файле?', 'Самый крупный перевод'],
@@ -13550,8 +13662,11 @@ const ABOUT_FILE = {
 
   /** Сначала то дело, где деньги ещё можно остановить: риск никуда не денется, а деньги уйдут. */
   first({ result: { cases: found } }) {
-    if (!found.length) return { say: 'Подозрительных дел в файле нет, поэтому спешить некуда.', chips: ['Самый крупный перевод'] };
-    const [top] = found, rich = found.reduce((best, item) => (item.now.left > best.now.left ? item : best)), start = rich.now.left ? rich : top;
+    if (!found.length)
+      return { say: 'Подозрительных дел в файле нет, поэтому спешить некуда.', chips: ['Самый крупный перевод'] };
+    const [top] = found;
+    const rich = found.reduce((best, item) => (item.now.left > best.now.left ? item : best));
+    const start = rich.now.left ? rich : top;
     return {
       say: rich.now.left
         ? `Начните с дела «${rich.name}». Там ещё ${money(rich.now.left)}, их можно успеть остановить.`
@@ -13565,7 +13680,8 @@ const ABOUT_FILE = {
 
   victims({ result: { accounts: all } }) {
     const list = [...all.values()].filter(account => account.victim).sort(byRisk);
-    if (!list.length) return { say: 'Людей, которых могли обмануть, в этом файле не видно.', chips: ['Что нашлось в файле?'] };
+    if (!list.length)
+      return { say: 'Людей, которых могли обмануть, в этом файле не видно.', chips: ['Что нашлось в файле?'] };
     return {
       say: `Могли пострадать ${people(list.length)}: с их счетов деньги ушли в подозрительные схемы. Позвоните им первыми.`,
       more: ['Это не обвинение. Такой человек чаще всего сам не знает, кому заплатил.'],
@@ -13573,20 +13689,35 @@ const ABOUT_FILE = {
     };
   },
 
-  top({ result: { accounts: all } }) {
-    const list = [...all.values()].filter(({ risk }) => risk.score >= HOT).sort((a, b) => b.risk.score - a.risk.score), [first] = list;
+  top({ result: { accounts: all, cases: found }, text }) {
+    if (found.length && /(?<!\p{L})дел[аоу]?(?!\p{L})/u.test(text.toLowerCase())) { // спросили про дела, а не про счета
+      const [worst] = found;
+      return {
+        say: `Самое опасное дело: «${worst.name}», риск ${worst.score} из 100.`,
+        more: [worst.story, found.length > 1 && `Всего ${cases(found.length)}, сверху опаснее.`],
+        subject: { type: 'case', id: worst.number }, items: cards('case', found),
+        chips: ['Почему такой риск?', 'Что с ним делать?', 'Кто самый опасный?'],
+      };
+    }
+    const list = [...all.values()].filter(({ risk }) => risk.score >= HOT).sort((a, b) => b.risk.score - a.risk.score);
+    const [first] = list;
     if (!first) return { say: 'Опасных счетов в этом файле нет.', chips: ['Что нашлось в файле?'] };
     return {
-      say: `Самый высокий риск у счёта ${first.id}: ${first.risk.score} из 100, ${first.role}.`, more: [`${first.risk.reasons[0].text}.`],
+      say: `Самый высокий риск у счёта ${first.id}: ${first.risk.score} из 100, ${first.role}.`,
+      more: [`${first.risk.reasons[0].text}.`],
       subject: { type: 'account', id: first.id }, items: cards('account', list),
-      buttons: [button('Все счета', 'go', { tab: 'accounts' })], chips: ['Почему такой риск?', 'О чём спросить владельца?', 'Есть связанные дела?'],
+      buttons: [button('Все счета', 'go', { tab: 'accounts' })],
+      chips: ['Почему такой риск?', 'О чём спросить владельца?', 'Есть связанные дела?'],
     };
   },
 
   groups({ result, subject }) {
-    const { groups } = result, item = subject && itemOf(result, subject), own = item && linksOf(item, subject.type, groups);
+    const { groups } = result;
+    const item = subject && itemOf(result, subject);
+    const own = item && linksOf(item, subject.type, groups);
     if (!groups.length) return {
-      say: 'Связанных дел нет: одни и те же посредники в разных делах не встречаются.', chips: ['С чего начать?', 'Кто самый опасный?'],
+      say: 'Связанных дел нет: одни и те же посредники в разных делах не встречаются.',
+      chips: ['С чего начать?', 'Кто самый опасный?'],
     };
     const [first] = own?.length ? own : groups, many = groups.reduce((sum, group) => sum + group.cases.length, 0);
     if (own?.length) return {
@@ -13608,16 +13739,20 @@ const ABOUT_FILE = {
         + `${percent(summary.suspicious / summary.count)} от всех.`,
       `Обычный перевод здесь ${money(middle(rows))}: половина меньше, половина больше.`,
     ],
-    buttons: [button('Все переводы', 'go', { tab: 'rows' })], chips: ['Покажи опасные переводы', 'Самый крупный перевод'],
+    buttons: [button('Все переводы', 'go', { tab: 'rows' })],
+    chips: ['Покажи опасные переводы', 'Самый крупный перевод'],
   }),
 
-  marked({ marked, result }) {
-    if (!marked.length) return {
-      say: 'Вы пока ничего не отметили. Откройте дело и нажмите «Отметить для проверки» или скажите мне: отметь это дело.', chips: ['С чего начать?'],
+  marked({ marked, coins = 0, result }) {
+    if (!marked.length && !coins) return {
+      say: 'Вы пока ничего не отметили. Откройте дело и нажмите «Отметить для проверки» или скажите мне: отметь это дело.',
+      chips: ['С чего начать?'],
     };
     return {
-      say: `Для проверки отмечено: ${marked.length}.`, items: marked.map(({ type, id }) => card(type, itemOf(result, { type, id }))),
-      buttons: [button('Открыть отчёт', 'report', { main: true })], chips: ['Напиши письмо начальнику', 'С чего начать?'],
+      say: `Для проверки отмечено: ${marked.length + coins}${coins ? `, из них ${plural(coins, 'кошелёк', 'кошелька', 'кошельков')}` : ''}.`,
+      items: marked.map(({ type, id }) => card(type, itemOf(result, { type, id }))),
+      buttons: [button('Открыть отчёт', 'report', { main: true })],
+      chips: ['Напиши письмо начальнику', 'С чего начать?'],
     };
   },
 };
@@ -13643,7 +13778,8 @@ return { ABOUT_FILE, itemOf };
 
 // src/mind/about-most.js
 const src_mind_about_most_js = (() => {
-// Ответы «чего больше»: кто получил больше всех, чем чаще платят, в какие часы опаснее. И связаны ли два счёта между собой.
+// Ответы «чего больше»: кто получил больше всех, чем чаще платят, в какие часы опаснее. И связаны ли два
+// счёта между собой.
 const { total } = src_core_ledger_js;
 const { NOSE } = src_core_nose_js;
 const { channelName, clock, day, money, number, transfers } = src_core_words_js;
@@ -13651,41 +13787,58 @@ const { byRisk, capital, card, cards, chosen, conditions, groupBy, isNight, pick
 
 const MOST = 5;
 const hourOf = row => new Date(row.time).getUTCHours();
-const isSender = text => /(отправ|перев[её]л|перечислил|заплатил|потратил|плат[ия]т)/.test(text) && !/(кому|получ)/.test(text);
+const isSender = text => /(отправ|перев[её]л|перечислил|заплатил|потратил|плат[ия]т)/.test(text)
+  && !/(кому|получ)/.test(text);
 
 const ABOUT_MOST = {
   leaders({ result: { rows, accounts }, asked, text }) {
-    const [side, did] = isSender(text.toLowerCase()) ? ['from', 'отправил'] : ['to', 'получил'], words = conditions(asked);
+    const [side, did] = isSender(text.toLowerCase()) ? ['from', 'отправил'] : ['to', 'получил'];
+    const words = conditions(asked);
     const list = groupBy(pickRows(rows, asked), row => row[side])
-      .map(({ key, rows: own }) => ({ id: key, sum: total(own), count: own.length })).sort((a, b) => b.sum - a.sum), [first, ...rest] = list;
+      .map(({ key, rows: own }) => ({ id: key, sum: total(own), count: own.length })).sort((a, b) => b.sum - a.sum),
+      [first, ...rest] = list;
     if (!first) return { say: `${capital(words)}: таких переводов нет.`, chips: ['Кто самый опасный?'] };
     const { role } = accounts.get(first.id), next = rest.slice(0, MOST - 1).map(({ id, sum }) => `${id} ${money(sum)}`);
     return {
       say: `${words ? `${capital(words)}: больше` : 'Больше'} всех ${did} счёт ${first.id}, ${role}. ${capital(transfers(first.count))} на ${money(first.sum)}.`,
-      more: [next.length > 0 && `Дальше идут ${next.join(', ')}.`, 'Большая сумма сама по себе не опасна: смотрите на риск.'],
-      subject: { type: 'account', id: first.id }, items: cards('account', list.slice(0, MOST).map(({ id }) => accounts.get(id))),
+      more: [
+        next.length > 0 && `Дальше идут ${next.join(', ')}.`,
+        'Большая сумма сама по себе не опасна: смотрите на риск.',
+      ],
+      subject: { type: 'account', id: first.id },
+      items: cards('account', list.slice(0, MOST).map(({ id }) => accounts.get(id))),
       chips: ['Можно ли доверять этому счёту?', 'Кто самый опасный?'],
     };
   },
 
   way(world) {
     const { rows } = world.result, chips = ['Кто снимал наличные?', 'Покажи опасные переводы'];
-    if (!rows.some(row => row.channel)) return { say: 'В этом файле не записано, как отправили деньги.', chips: ['Самый опасный день'] };
+    if (!rows.some(row => row.channel))
+      return { say: 'В этом файле не записано, как отправили деньги.', chips: ['Самый опасный день'] };
     if (world.asked.channel) return chosen(world, chips);
-    const ways = list => groupBy(list, row => row.channel), [first, ...rest] = ways(rows), [worst] = ways(rows.filter(risky));
+    const ways = list => groupBy(list, row => row.channel);
+    const [first, ...rest] = ways(rows);
+    const [worst] = ways(rows.filter(risky));
     const named = ({ key, rows: own }) => `${channelName(key)} ${number(own.length)}`;
     return {
       say: `Чаще всего платят так: ${named(first)} из ${number(rows.length)}.`,
-      more: [rest.length > 0 && `Дальше идут ${rest.map(named).join(', ')}.`, worst && `А среди опасных переводов чаще всего: ${named(worst)}.`],
+      more: [
+        rest.length > 0 && `Дальше идут ${rest.map(named).join(', ')}.`,
+        worst && `А среди опасных переводов чаще всего: ${named(worst)}.`,
+      ],
       items: worst ? cards('row', worst.rows.sort(byRisk)) : [], chips,
     };
   },
 
-  hours({ result: { rows } }) {
-    const bad = rows.filter(risky), [first] = groupBy(bad, hourOf), hour = value => `${String(value).padStart(2, '0')}:00`;
-    if (!first) return { say: 'Опасных переводов нет ни в один час.', chips: ['Что нашлось в файле?'] };
+  hours({ result: { rows }, asked }) {
+    const words = conditions(asked), start = words && `${capital(words)}: `;
+    const bad = pickRows(rows, asked).filter(risky);
+    const [first] = groupBy(bad, hourOf);
+    const hour = value => `${String(value).padStart(2, '0')}:00`;
+    if (!first)
+      return { say: capital(`${start}опасных переводов нет ни в один час.`), chips: ['Что нашлось в файле?'] };
     return {
-      say: `Чаще всего опасные переводы идут с ${hour(first.key)} до ${hour((first.key + 1) % 24)}: ${number(first.rows.length)} из ${number(bad.length)}.`,
+      say: `${start}${start ? 'чаще' : 'Чаще'} всего опасные переводы идут с ${hour(first.key)} до ${hour((first.key + 1) % 24)}: ${number(first.rows.length)} из ${number(bad.length)}.`,
       more: [`Ночью, с ${NOSE.night.from} до ${NOSE.night.to} часов, их ${number(bad.filter(isNight).length)}.`],
       items: cards('row', first.rows.sort(byRisk)), chips: ['Что было ночью?', 'Самый опасный день'],
     };
@@ -13693,29 +13846,44 @@ const ABOUT_MOST = {
 
   banks: () => ({
     say: 'Названий банков в таблице нет, только номера счетов. Поэтому сравнить банки я не могу.',
-    more: ['Зато вижу города, дни и то, как отправили деньги.'], chips: ['В каком городе больше опасных?', 'Самый опасный день', 'Чем чаще платят?'],
+    more: ['Зато вижу города, дни и то, как отправили деньги.'],
+    chips: ['В каком городе больше опасных?', 'Самый опасный день', 'Чем чаще платят?'],
   }),
 
   /** Спросили про два счёта сразу: платили ли они друг другу или хотя бы встретились в одном деле. */
-  pair({ result: { rows, accounts }, asked }) {
-    const [a, b] = asked.accounts.map(id => accounts.get(id)), chips = ['Есть связанные дела?', 'Кто самый опасный?'];
-    const direct = rows.filter(({ from, to }) => (from === a.id && to === b.id) || (from === b.id && to === a.id));
-    const shared = a.cases.filter(item => b.cases.includes(item));
-    const items = [...shared.map(item => card('case', item)), ...cards('row', direct)];
-    const where = shared.length > 0 && `Оба счёта есть в деле «${shared[0].name}».`;
-    if (direct.length) {
-      const [first] = direct, sums = direct.length === 1
-        ? `${first.from} отправил на ${first.to} ${money(first.amount)}, ${day(first.time)}, ${clock(first.time)}`
-        : `между ними ${transfers(direct.length)} на ${money(total(direct))}`;
-      return { say: `Да, связаны: ${sums}.`, more: [where], items, chips };
-    }
-    return {
-      say: where ? `Друг другу они не платили. Но ${where[0].toLowerCase()}${where.slice(1)}` : 'Нет: друг другу они не платили и в одном деле не встречаются.',
-      items: items.length ? items : [card('account', a), card('account', b)], chips,
-    };
+  pair(world) {
+    const answer = link(world), [a, b] = world.asked.accounts.map(id => world.result.accounts.get(id));
+    const risks = `Риск у ${a.id} ${a.risk.score} из 100, это ${a.role}. У ${b.id} ${b.risk.score}, это ${b.role}.`;
+    return COMPARE.test(world.text.toLowerCase())
+      ? { ...answer, say: risks, more: [answer.say, ...(answer.more ?? [])] }
+      : { ...answer, more: [...(answer.more ?? []), risks] };
   },
 };
-return { ABOUT_MOST };
+
+/** «Сравни», «чем отличаются», «кто опаснее»: на первом месте оценки, связь после них. */
+const COMPARE = /сравн|отлич|разниц|опасн/;
+
+/** Как связаны два счёта: платили друг другу или встречаются в одном деле. */
+function link({ result: { rows, accounts }, asked }) {
+  const [a, b] = asked.accounts.map(id => accounts.get(id)), chips = ['Есть связанные дела?', 'Кто самый опасный?'];
+  const direct = rows.filter(({ from, to }) => (from === a.id && to === b.id) || (from === b.id && to === a.id));
+  const shared = a.cases.filter(item => b.cases.includes(item));
+  const items = [...shared.map(item => card('case', item)), ...cards('row', direct)];
+  const where = shared.length > 0 && `Оба счёта есть в деле «${shared[0].name}».`;
+  if (direct.length) {
+    const [first] = direct, sums = direct.length === 1
+      ? `${first.from} отправил на ${first.to} ${money(first.amount)}, ${day(first.time)}, ${clock(first.time)}`
+      : `между ними ${transfers(direct.length)} на ${money(total(direct))}`;
+    return { say: `Да, связаны: ${sums}.`, more: [where], items, chips };
+  }
+  return {
+    say: where
+      ? `Друг другу они не платили. Но ${where[0].toLowerCase()}${where.slice(1)}`
+      : 'Нет: друг другу они не платили и в одном деле не встречаются.',
+    items: items.length ? items : [card('account', a), card('account', b)], chips,
+  };
+}
+return { ABOUT_MOST, COMPARE };
 })();
 
 // src/mind/letter.js
@@ -13774,7 +13942,8 @@ return { letterAbout };
 // src/mind/about-one.js
 const src_mind_about_one_js = (() => {
 // Ответы про одно дело, счёт или перевод: почему опасно, где деньги, что делать, о чём спросить владельца.
-// world.subject: про что речь { type, id }. Его назвали в вопросе, или он открыт на экране, или о нём говорили только что.
+// world.subject: про что речь { type, id }. Его назвали в вопросе, или он открыт на экране, или о нём
+// говорили только что.
 const { adviceFor, adviceForRow, explainAccount, idsOf } = src_core_explain_js;
 const { total } = src_core_ledger_js;
 const { nextStep, trailIn } = src_core_next_js;
@@ -13788,7 +13957,8 @@ const WHICH = {
   chips: ['С чего начать?', 'Кто самый опасный?'],
 };
 const NAMES = {
-  case: item => `дело «${item.name}»`, group: item => `группу «${item.title}»`, account: item => `счёт ${item.id}`, row: item => `перевод ${item.id}`,
+  case: item => `дело «${item.name}»`, group: item => `группу «${item.title}»`, account: item => `счёт ${item.id}`,
+  row: item => `перевод ${item.id}`,
 };
 const sentences = reasons => reasons.map(({ text }) => `${text}.`);
 /** Номера операций, чтобы любой ответ можно было проверить по таблице. */
@@ -13806,10 +13976,17 @@ const about = answer => world => {
   return item ? { subject, ...answer(world, item, subject) } : WHICH;
 };
 
-/** «Объясни этот счёт»: тот же черновик, что на странице счёта, только короче. У каждого факта стоят номера операций. */
+/**
+ * «Объясни этот счёт»: тот же черновик, что на странице счёта, только короче. У каждого факта стоят
+ * номера операций.
+ */
 function draftOf(account) {
-  const { who, facts } = explainAccount(account), side = (rows, word) => rows.length && `${word} ${transfers(rows.length)} на ${money(total(rows))}`;
-  const others = (rows, key, word) => { const ids = [...new Set(rows.map(row => row[key]))]; return ids.length > 0 && `${word} ${few(ids, 3)}`; };
+  const { who, facts } = explainAccount(account);
+  const side = (rows, word) => rows.length && `${word} ${transfers(rows.length)} на ${money(total(rows))}`;
+  const others = (rows, key, word) => {
+    const ids = [...new Set(rows.map(row => row[key]))];
+    return ids.length > 0 && `${word} ${few(ids, 3)}`;
+  };
   return {
     say: who,
     more: [
@@ -13835,7 +14012,10 @@ const ABOUT_ONE = {
       return {
         say: `Перевод ${item.id}: ${money(item.amount)} со счёта ${item.from} на ${item.to}. Риск ${item.risk.score} из 100, `
           + `${item.risk.level.name}.`,
-        more: [`${[dayAndClock(item.time), item.city, channelName(item.channel)].filter(Boolean).join(', ')}.`, ...sentences(item.risk.reasons)],
+        more: [
+          `${[dayAndClock(item.time), item.city, channelName(item.channel)].filter(Boolean).join(', ')}.`,
+          ...sentences(item.risk.reasons),
+        ],
         items: [card('row', item), ...cards('case', item.cases, 1)], chips,
       };
     }
@@ -13847,7 +14027,8 @@ const ABOUT_ONE = {
   }),
 
   why: about((world, item, { type }) => {
-    const risk = type === 'case' ? item.top.risk : item.risk, chips = ['Что с ним делать?', 'Как ты считаешь риск?', 'Ты ошибся'];
+    const risk = type === 'case' ? item.top.risk : item.risk;
+    const chips = ['Что с ним делать?', 'Как ты считаешь риск?', 'Ты ошибся'];
     if (!risk) return { say: item.story, more: [`${item.ask}.`], chips };
     const [first, ...rest] = sentences(risk.reasons);
     return {
@@ -13861,13 +14042,17 @@ const ABOUT_ONE = {
     const { result, subject } = world, item = subject && itemOf(result, subject), found = item && caseOf(subject, item),
       chips = ['Что с ним делать?', 'Сколько времени осталось?'];
     if (found) return {
-      say: found.now.text || 'По файлу не видно, где эти деньги сейчас.', more: [found.now.left > 0 && `${found.ask}.`], subject,
-      items: [card('case', found)], buttons: [button('Показать путь', 'run', { type: 'case', id: found.number })], chips,
+      say: found.now.text || 'По файлу не видно, где эти деньги сейчас.',
+      more: [found.now.left > 0 && `${found.ask}.`], subject,
+      items: [card('case', found)], buttons: [button('Показать путь', 'run', { type: 'case', id: found.number })],
+      chips,
     };
-    if (item) return { say: 'С этим счётом подозрительных дел нет, искать нечего.', subject, chips: ['С чего начать?'] };
+    if (item)
+      return { say: 'С этим счётом подозрительных дел нет, искать нечего.', subject, chips: ['С чего начать?'] };
     const list = result.cases.filter(({ now }) => now.left > 0).sort((a, b) => b.now.left - a.now.left),
       left = list.reduce((sum, { now }) => sum + now.left, 0);
-    if (!list.length) return { say: 'Судя по файлу, все подозрительные деньги уже ушли дальше.', chips: ['С чего начать?'] };
+    if (!list.length)
+      return { say: 'Судя по файлу, все подозрительные деньги уже ушли дальше.', chips: ['С чего начать?'] };
     return {
       say: `Судя по файлу, ${money(left)} ещё лежат на последних счетах. Это ${cases(list.length)}, начните с самого крупного.`,
       items: cards('case', list), chips: ['С чего начать?', 'Сколько времени осталось?'],
@@ -13877,28 +14062,38 @@ const ABOUT_ONE = {
   todo(world) {
     const { result, subject } = world, item = subject && itemOf(result, subject);
     if (!item) return {
-      say: 'Сначала откройте самое важное дело, потом позвоните владельцу и отметьте дело для проверки.', buttons: [button('Все опасные', 'danger')],
+      say: 'Сначала откройте самое важное дело, потом позвоните владельцу и отметьте дело для проверки.',
+      buttons: [button('Все опасные', 'danger')],
       chips: ['С чего начать?', 'Кто мог пострадать?'],
     };
     const { type, id } = subject,
-      advice = { account: adviceFor, row: adviceForRow }[type]?.(item) ?? (type === 'case' || type === 'group' ? item.ask : null);
+      advice = { account: adviceFor, row: adviceForRow }[type]?.(item)
+        ?? (type === 'case' || type === 'group' ? item.ask : null);
     if (!advice) return { say: 'Ничего делать не нужно: здесь всё спокойно.', subject, chips: ['С чего начать?'] };
     return {
       say: /[.»]$/.test(advice) ? advice : `${advice}.`,
-      more: ['Потом отметьте для проверки: это попадёт в отчёт. Решаете вы, сам я ничего не блокирую.'], subject, items: [card(type, item)],
-      buttons: [button('Отметить для проверки', 'mark', { type, id }), button('Письмо', 'say', { text: 'Напиши письмо об этом' })],
+      more: ['Потом отметьте для проверки: это попадёт в отчёт. Решаете вы, сам я ничего не блокирую.'], subject,
+      items: [card(type, item)],
+      buttons: [
+        button('Отметить для проверки', 'mark', { type, id }),
+        button('Письмо', 'say', { text: 'Напиши письмо об этом' }),
+      ],
       chips: ['О чём спросить владельца?', 'Где сейчас деньги?'],
     };
   },
 
   call: about((world, item, subject) => {
-    const owner = ownerOf(world, subject, item), { questions } = explainAccount(owner, undefined, subject.type === 'account' ? null : caseOf(subject, item)), [first, ...rest] = questions;
+    const owner = ownerOf(world, subject, item);
+    const { questions } = explainAccount(owner, undefined, subject.type === 'account' ? null : caseOf(subject, item));
+    const [first, ...rest] = questions;
     if (!first) return { say: `Счёт ${owner.id} спокойный, звонить владельцу незачем.`, chips: ['С чего начать?'] };
     return {
       say: `Позвоните владельцу ${owner.id} и спросите: «${first}»`,
       more: [...rest.map(text => `Потом: «${text}»`), 'Говорите спокойно и не обвиняйте: человек мог сам пострадать.'],
       items: [card('account', owner)],
-      buttons: [button('Скопировать вопросы', 'copy', { text: questions.map((text, i) => `${i + 1}. ${text}`).join('\n') })],
+      buttons: [
+        button('Скопировать вопросы', 'copy', { text: questions.map((text, i) => `${i + 1}. ${text}`).join('\n') }),
+      ],
       chips: ['Что с ним делать?', 'Напиши письмо об этом'],
     };
   }),
@@ -13906,23 +14101,40 @@ const ABOUT_ONE = {
   /** Когда деньги уйдут дальше. В старом файле это уже случилось, поэтому говорим, как быстро они шли. */
   next(world) {
     const { result, subject, now } = world, item = subject && itemOf(result, subject),
-      found = (item && caseOf(subject, item)) ?? result.cases.find(({ now: { left }, kind }) => left > 0 && kind === 'chain');
+      found = (item && caseOf(subject, item))
+        ?? result.cases.find(({ now: { left }, kind }) => left > 0 && kind === 'chain');
     const duty = 'Когда я сторожу новые переводы, то в каждой тревоге пишу, сколько осталось времени.';
     if (!found) return { say: duty, chips: ['Как включить дежурство?'] };
     // ждать следующий шаг можно, только если деньги шли по счетам друг за другом
     const trail = found.next ? trailIn(found, found.rows.at(-1)) : [], step = trail.length > 1 ? nextStep(trail) : null,
-      base = { subject: { type: 'case', id: found.number }, items: [card('case', found)], chips: ['Где сейчас деньги?', 'Что с ним делать?'] };
+      base = {
+        subject: { type: 'case', id: found.number }, items: [card('case', found)],
+        chips: ['Где сейчас деньги?', 'Что с ним делать?'],
+      };
     if (!step) return { ...base, say: found.now.text || duty, more: [found.now.text && duty] };
     return {
       ...base,
       say: `В деле «${found.name}» деньги лежали на каждом счёте в среднем ${duration(step.wait)}. Значит, дальше `
         + `${step.time < now ? 'их ждали' : 'они уйдут'} около ${dayAndClock(step.time)}.`,
-      more: [step.time < now && 'Это время уже прошло, а следующего перевода в файле нет. Возможно, деньги ещё на месте.', found.now.text, duty],
+      more: [
+        step.time < now && 'Это время уже прошло, а следующего перевода в файле нет. Возможно, деньги ещё на месте.',
+        found.now.text, duty,
+      ],
     };
   },
 
   safe(world) {
-    const { result, subject } = world, account = subject?.type === 'account' && itemOf(result, subject);
+    const { result, subject } = world;
+    const item = subject && itemOf(result, subject);
+    const account = subject?.type === 'account' && item;
+    if (item && !account) { // «это точно мошенник?» про открытое дело или перевод
+      const score = item.score ?? item.risk.score;
+      return {
+        say: `Наверняка сказать нельзя. Риск ${score} из 100: ${score < HOT ? 'поводов для тревоги мало' : 'это повод проверить, а не приговор'}.`,
+        more: ['Я вижу переводы, но не знаю, кто и зачем их отправил. Решает человек.'],
+        subject, items: [card(subject.type, item)], chips: ['Почему такой риск?', 'Что с ним делать?'],
+      };
+    }
     if (!account) return {
       say: 'Назовите номер счёта, и я скажу, что о нём известно. Если счёта нет в файле, я его просто не знаю.',
       chips: ['Как защититься от мошенников?', 'Кто самый опасный?'],
@@ -13947,23 +14159,30 @@ const ABOUT_ONE = {
       say: 'Нажмите на любую карточку под моим ответом, и я её открою. Всё опасное лежит в разделе «Опасные».',
       buttons: [button('Все опасные', 'danger')], chips: ['С чего начать?', 'Кто самый опасный?'],
     };
-    const how = /(как|где|куда)/.test(text.toLowerCase()) ? ' Можно и самому: нажмите на карточку под моим ответом.' : '';
+    const how = /(как|где|куда)/.test(text.toLowerCase())
+      ? ' Можно и самому: нажмите на карточку под моим ответом.'
+      : '';
     return {
-      say: `Открываю ${NAMES[subject.type](item)}.${how}`, now: { what: 'open', ...subject }, items: how ? [card(subject.type, item)] : [], chips,
+      say: `Открываю ${NAMES[subject.type](item)}.${how}`, now: { what: 'open', ...subject },
+      items: how ? [card(subject.type, item)] : [], chips,
     };
   },
 
   run(world) {
-    const { result, subject } = world, item = subject && itemOf(result, subject), found = item ? caseOf(subject, item) : result.cases[0];
+    const { result, subject } = world;
+    const item = subject && itemOf(result, subject);
+    const found = item ? caseOf(subject, item) : result.cases[0];
     if (!found) return { say: 'Здесь нет подозрительного пути, бежать не по чему.', chips: ['С чего начать?'] };
     return {
-      say: `Беру след: ${found.name}.`, now: { what: 'run', type: 'case', id: found.number }, subject: { type: 'case', id: found.number },
+      say: `Беру след: ${found.name}.`, now: { what: 'run', type: 'case', id: found.number },
+      subject: { type: 'case', id: found.number },
       chips: ['Где сейчас деньги?', 'Что с ним делать?'],
     };
   },
 
   mark: about((world, item, subject) => {
-    const done = world.marked.some(({ type, id }) => type === subject.type && id === subject.id), name = NAMES[subject.type](item);
+    const done = world.marked.some(({ type, id }) => type === subject.type && id === subject.id);
+    const name = NAMES[subject.type](item);
     return {
       say: done ? `Уже отмечено: ${name}.` : `Отметил для проверки ${name}. Найдёте в отчёте.`,
       now: done ? null : { what: 'mark', on: true, ...subject }, chips: ['Что я отметил?', 'Напиши письмо об этом'],
@@ -14215,6 +14434,7 @@ function askedAbout(text, result) {
   const pick = (list, numbers) => [...numbers].map(number => (number < 0 ? list.at(-1) : list.find(item => item.number === number))).filter(Boolean);
   const asked = { accounts: [...accounts], rows: [...rows], cases: pick(cases, spoken.case), groups: pick(groups, spoken.group), strangers };
   for (const number of spoken.case) if (number > cases.length) strangers.push(`дело ${number}`);
+  for (const number of spoken.group) if (number > groups.length) strangers.push(`группа ${number}`);
   for (const number of spoken.account) if (number < 10_000 && !tails(result).accounts.has(number)) strangers.push(`счёт ${number}`);
   const names = [...accounts, ...found.rows.map(({ id }) => id)].map(id => twins(id.toLowerCase()));
   const bare = words.every(word => /\d/.test(word) || word.length < 2 || names.some(name => name.includes(twins(word))));
@@ -14376,14 +14596,21 @@ function numberAfter(words, i) {
 const kindOf = words => Object.keys(KINDS).find(kind => words.some((word, i) => KINDS[kind].test(word)
   && !(kind === 'night' && NOUNS.row.test(words[i + 1] ?? '')))) ?? null;
 
+const scaleOf = unit => (/^(миллион|млн|лям)/.test(unit) ? 1e6 : /^(тыс|к$)/.test(unit) ? 1000 : 1);
+
 /** «больше 500 тысяч» → min: 500000. «меньше миллиона» → max. */
 function sumsOf(words) {
+  const from = words.indexOf('между'), [low, and, high, unit = ''] = words.slice(from + 1); // «между 100 и 200 тысяч»
+  if (from >= 0 && and === 'и' && Number(low) && Number(high)) {
+    const times = scaleOf(unit), max = Number(high) * times;
+    if (max >= 1000) return { min: Number(low) * (low * 1 < 1000 ? times : 1), max };
+  }
   const at = (word, i) => {
     if (!MORE.test(word) && !LESS.test(word)) return null;
     const own = /^(миллион|млн|лям)/.test(words[i + 1] ?? ''),
       start = own ? 1 : Number((words[i + 1] ?? '').replace(',', '.')) || HALF[words[i + 1]];
     const unit = own ? words[i + 1] : words[i + 1] === 'полмиллиона' ? 'млн' : words[words[i + 2] === 'до' ? i + 4 : i + 2] ?? '';
-    const sum = start * (/^(миллион|млн|лям)/.test(unit) ? 1e6 : /^(тыс|к$)/.test(unit) ? 1000 : 1);
+    const sum = start * scaleOf(unit);
     return sum >= 1000 ? { [MORE.test(word) ? 'min' : 'max']: sum } : null;
   };
   return Object.assign({ min: 0, max: Infinity }, ...words.map(at).filter(Boolean));
@@ -14567,7 +14794,7 @@ const src_mind_reply_js = (() => {
 const { ABOUT_APP } = src_mind_about_app_js;
 const { ABOUT_BANK } = src_mind_about_bank_js;
 const { ABOUT_FILE, itemOf } = src_mind_about_file_js;
-const { ABOUT_MOST } = src_mind_about_most_js;
+const { ABOUT_MOST, COMPARE } = src_mind_about_most_js;
 const { ABOUT_ONE } = src_mind_about_one_js;
 const { ABOUT_ROWS } = src_mind_about_rows_js;
 const { NOTHING, askedAbout } = src_mind_asked_js;
@@ -14578,42 +14805,60 @@ const { NET } = src_mind_weights_js;
 
 const SURE = 0.3;    // уверена меньше: сначала смотрим, назвали ли счёт, день или город
 const HINT = 0.12;   // такую тему ещё предложим кнопкой, если не поняли
-const HELLO = new RegExp('^(?:(?:приветик|привет|здравствуйте|здравствуй|здрасьте|салем|сәлем|салам|добрый день|добрый вечер|доброе утро'
+const HELLO = new RegExp(
+  '^(?:(?:приветик|привет|здравствуйте|здравствуй|здрасьте|салем|сәлем|салам|добрый день|добрый вечер|доброе утро'
   + '|как дела|как жизнь)(?!\\p{L})[\\s,.!?]*(?:тазы(?!\\p{L})[\\s,.!?]*)?)+', 'iu');
 const ANSWERS = { ...ABOUT_FILE, ...ABOUT_ROWS, ...ABOUT_MOST, ...ABOUT_ONE, ...ABOUT_APP, ...ABOUT_BANK };
-const NEED_FILE = new Set([...Object.keys(ABOUT_FILE), ...Object.keys(ABOUT_ROWS), ...Object.keys(ABOUT_MOST), ...Object.keys(ABOUT_ONE)]);
+const NEED_FILE = new Set([
+  ...Object.keys(ABOUT_FILE), ...Object.keys(ABOUT_ROWS), ...Object.keys(ABOUT_MOST), ...Object.keys(ABOUT_ONE),
+]);
 const ONE = new Set(Object.keys(ABOUT_ONE)), LISTS = new Set(['danger', 'biggest', 'night', 'cash', 'city', 'date']);
-const LOUD = /ла[йяе]|гав|трево|буди|беспоко|порог|планк|чувствит|границ|сигнал/; // просят лаять чаще или реже, а не спрашивают про оценку
+// просят лаять чаще или реже, а не спрашивают про оценку
+const LOUD = /ла[йяе]|гав|трево|буди|беспоко|порог|планк|чувствит|границ|сигнал/;
 
 // «не отмечай», «сними отметку» и другие просьбы чего-то не делать
 const NOT = /(?<!\p{L})(?:не (?:(?:надо|нужно|стоит) )?(?:\p{L}+ )?(?:отмеча|помеча|добавля|открыва|пуска|запуска|показыва|пиш|писать)|(?:сними|снять|убери|убрать|отмени) )/u;
-const MARKS = /(?:отмет|отмеч|помет|помеч|отч[её]т)/, DOES = new Set(['mark', 'open', 'run', 'letter', 'danger', 'report']);
+const NO_MARK = /(?<!\p{L})не (?:(?:надо|нужно|стоит) )?(?:став\p{L}*|дела\p{L}+) (?:\p{L}+ )?(?:отмет|помет)/u;
+const MARKS = /(?:отмет|отмеч|помет|помеч|отч[её]т)/;
+const DOES = new Set(['mark', 'open', 'run', 'letter', 'danger', 'report']);
 
 /** Как спросить о каждой теме. Эти же слова стоят на кнопках, когда пёс не уверен. */
 const QUESTIONS = {
-  today: 'Что нового сегодня?', summary: 'Что нашлось в файле?', danger: 'Покажи опасные переводы', first: 'С чего начать?',
+  today: 'Что нового сегодня?', summary: 'Что нашлось в файле?', danger: 'Покажи опасные переводы',
+  first: 'С чего начать?',
   why: 'Почему такой риск?', about: 'Расскажи об этом подробнее',
-  where: 'Где сейчас деньги?', todo: 'Что с ним делать?', call: 'О чём спросить владельца?', victims: 'Кто мог пострадать?',
+  where: 'Где сейчас деньги?', todo: 'Что с ним делать?', call: 'О чём спросить владельца?',
+  victims: 'Кто мог пострадать?',
   top: 'Кто самый опасный?', groups: 'Есть связанные дела?',
-  wallets: 'Ушли ли деньги в крипту?', biggest: 'Самый крупный перевод', night: 'Что было ночью?', cash: 'Кто снимал наличные?',
+  wallets: 'Ушли ли деньги в крипту?', biggest: 'Самый крупный перевод', night: 'Что было ночью?',
+  cash: 'Кто снимал наличные?',
   kinds: 'Какие схемы нашлись?', city: 'В каком городе больше опасных?',
-  leaders: 'Кто получил больше всех?', way: 'Чем чаще платят?', hours: 'В какие часы больше опасных?', banks: 'Какие банки в файле?',
+  leaders: 'Кто получил больше всех?', way: 'Чем чаще платят?', hours: 'В какие часы больше опасных?',
+  banks: 'Какие банки в файле?',
   power: 'Можешь перевести деньги?', price: 'Это бесплатно?',
-  date: 'Самый опасный день', count: 'Сколько всего переводов?', marked: 'Что я отметил?', next: 'Сколько времени осталось?',
+  date: 'Самый опасный день', count: 'Сколько всего переводов?', marked: 'Что я отметил?',
+  next: 'Сколько времени осталось?',
   safe: 'Можно ли доверять этому счёту?', open: 'Открой это дело',
-  run: 'Пусти пса по следу', mark: 'Отметь это для проверки', letter: 'Напиши письмо об этом', more: 'Покажи ещё', who: 'Что ты умеешь?',
+  run: 'Пусти пса по следу', mark: 'Отметь это для проверки', letter: 'Напиши письмо об этом', more: 'Покажи ещё',
+  who: 'Что ты умеешь?',
   mood: 'Как дела?', ai: 'Ты искусственный интеллект?',
-  wrong: 'Ты ошибся', duty: 'Как включить дежурство?', above: 'Как поставить тебя поверх окон?', hush: 'Отвечай вслух', hide: 'Спрячь суммы',
+  wrong: 'Ты ошибся', duty: 'Как включить дежурство?', above: 'Как поставить тебя поверх окон?', hush: 'Отвечай вслух',
+  hide: 'Спрячь суммы',
   forget: 'Забудь всё', tour: 'Как пользоваться приложением?',
-  report: 'Сделай отчёт', file: 'Как открыть свой файл?', install: 'Как установить приложение на телефон?', parts: 'Какие есть разделы?',
+  report: 'Сделай отчёт', file: 'Как открыть свой файл?', install: 'Как установить приложение на телефон?',
+  parts: 'Какие есть разделы?',
   risk: 'Как ты считаешь риск?', voice: 'Можно спросить тебя голосом?',
-  privacy: 'Мои данные куда-нибудь уходят?', mail: 'Ты работаешь ночью?', accuracy: 'Насколько ты точный?', fox: 'Кто такая лиса?',
+  privacy: 'Мои данные куда-нибудь уходят?', mail: 'Ты работаешь ночью?', accuracy: 'Насколько ты точный?',
+  fox: 'Кто такая лиса?',
   tazy: 'Почему тебя зовут Тазы?', connect: 'Можно подключить Kaspi?',
-  limit: 'Когда ты лаешь?', block: 'Можешь заблокировать счёт?', graph: 'Что значат кружки и стрелки?', scheme: 'Какие бывают схемы?',
+  limit: 'Когда ты лаешь?', block: 'Можешь заблокировать счёт?', graph: 'Что значат кружки и стрелки?',
+  scheme: 'Какие бывают схемы?',
   mule: 'Кто такой дроппер?', scammed: 'Меня обманули мошенники',
-  caller: 'Мне звонят из банка', stranger: 'Мне пришли чужие деньги', cancel: 'Как отменить перевод?', iban: 'Что такое IBAN?',
+  caller: 'Мне звонят из банка', stranger: 'Мне пришли чужие деньги', cancel: 'Как отменить перевод?',
+  iban: 'Что такое IBAN?',
   transfer: 'Что такое транзакция?', credit: 'На меня взяли кредит',
-  protect: 'Как защититься от мошенников?', crypto: 'Что такое криптокошелёк?', frozen: 'Почему банк держит мой перевод?',
+  protect: 'Как защититься от мошенников?', crypto: 'Что такое криптокошелёк?',
+  frozen: 'Почему банк держит мой перевод?',
   laundering: 'Что такое отмывание денег?', hello: 'Привет', bark: 'Погавкай',
 };
 
@@ -14621,9 +14866,11 @@ let net = null; // сеть распаковываем при первом во�
 
 /**
  * @param question что спросил человек
- * @param world что пёс знает сейчас: { result, crypto, file, now, subject, marked, shown, watching, waiting, above, looking, hide,
+ * @param world что пёс знает сейчас: { result, crypto, file, now, subject, marked, coins, shown, watching,
+ * waiting, above, looking, hide,
  *   speaking, limit, eyes, can }
- *   subject: { type, id } о чём говорили или что открыто на экране; shown: сколько карточек прошлого ответа уже видно, и сами карточки
+ * subject: { type, id } о чём говорили или что открыто на экране; shown: сколько карточек прошлого ответа уже
+ * видно, и сами карточки
  * @returns {{ topic, say, more: string[], items: object[], buttons: object[], chips: string[], subject, now, draft }}
  *   say произносят вслух и пишут в облачко, more видно только в чате, now надо сделать сразу
  */
@@ -14634,7 +14881,10 @@ function reply(question, world) {
   const topic = choose(guesses, asked, world, text.toLowerCase()), subject = asked.one ?? world.subject ?? null;
   const answer = answerFor(topic, { ...world, asked, subject, text, guesses });
   return {
-    topic, subject: null, now: null, draft: null, ...answer, more: list(answer.more), items: list(answer.items), buttons: list(answer.buttons),
+    // назвали дело или счёт: дальше «он» и «это дело» значат уже их
+    topic, subject: ONE.has(topic) ? asked.one : null, now: null, draft: null, ...answer, more: list(answer.more),
+    items: list(answer.items),
+    buttons: list(answer.buttons),
     chips: list(answer.chips).slice(0, 3),
   };
 }
@@ -14648,23 +14898,36 @@ function understand(text) {
   return main[0].share > whole[0].share ? main : whole;
 }
 
-/** Тема вопроса. Нейросеть видит слова, но не знает, есть ли такой счёт в файле, поэтому последнее слово за найденным номером. */
+/**
+ * Тема вопроса. Нейросеть видит слова, но не знает, есть ли такой счёт в файле, поэтому последнее слово за
+ * найденным номером.
+ */
 function choose([best, ...rest], asked, { result, subject }, text) {
   const named = asked.one || asked.accounts.length || asked.cases.length;
   if (asked.strangers.length && !named && (best.share < 0.6 || ONE.has(best.topic))) return 'missing';
   if (asked.bare && named) return 'about';
-  if (NOT.test(text)) {
-    if (MARKS.test(text)) return 'unmark';
+  if (NOT.test(text) || NO_MARK.test(text)) {
+    if (MARKS.test(text) && !/не (?:открыва|показыва|пиш)/.test(text)) return 'unmark';
     if (DOES.has(best.topic)) return 'refrain';
   }
-  if (asked.accounts.length === 2 && /(связ|знаком|общ|между|друг|вместе|плат|перевод)/.test(text)) return 'pair';
-  if ((asked.kind || /странност/.test(text)) && !named && /что (это )?(такое|значит|за)|как работает/.test(text)) return 'scheme';
+  if (
+    asked.accounts.length === 2
+      && (/(связ|знаком|общ|между|друг|вместе|плат|перевод)/.test(text) || COMPARE.test(text)))
+    return 'pair';
+  if ((asked.kind || /странност/.test(text)) && !named && /что (это )?(такое|значит|за)|как работает/.test(text))
+    return 'scheme';
   if (best.topic === 'limit' && !LOUD.test(text)) return named || subject ? 'why' : 'risk';
   // назвали номер из файла, а тема про всё сразу или совсем про другое
-  const loose = ['summary', 'parts', 'other', 'count', 'more', 'iban', 'hello', 'mood', ...(asked.one?.type === 'row' ? ['biggest'] : [])];
+  const loose = [
+    'summary', 'parts', 'other', 'count', 'more', 'iban', 'hello', 'mood', 'top', 'leaders',
+    ...(asked.one?.type === 'row' ? ['biggest'] : [])
+  ];
   if (best.topic === 'count' && asked.period && !named) return 'date';
+  if (best.topic === 'date' && !asked.period && (asked.min > 0 || asked.max < Infinity)) return 'biggest';
   if (best.topic === 'kinds' && asked.night && !asked.kind) return 'night';
-  if (named && best.topic === 'risk') return 'why';
+  if (best.topic === 'hours' && asked.night) return /опасн|подозр/.test(text) ? 'danger' : 'night';
+  if (named && (best.topic === 'risk' || best.topic === 'scheme' || (best.topic === 'safe' && /риск|оценк/.test(text))))
+    return 'why';
   if (best.share >= SURE) return result && named && loose.includes(best.topic) ? 'about' : best.topic;
   if (named) return [best, ...rest.slice(0, 2)].find(({ topic }) => ONE.has(topic))?.topic ?? 'about';
   if (asked.period) return 'date';
@@ -14697,7 +14960,7 @@ function answerFor(topic, world) {
     };
   }
   if (topic === 'missing') return {
-    say: `В файле нет такого номера: ${asked.strangers[0]}. Это не значит, что он чистый, я его просто не знаю.`,
+    say: `В файле нет такого номера: ${asked.strangers[0]}. Это не значит, что там всё чисто: я его просто не знаю.`,
     chips: ['Кто самый опасный?', 'Как защититься от мошенников?'],
   };
   if (topic === 'more') return shown?.items.length > shown?.count
@@ -14706,7 +14969,8 @@ function answerFor(topic, world) {
   if (NEED_FILE.has(topic) && !result) {
     return {
       say: 'Сначала откройте файл с переводами, и я отвечу.',
-      buttons: [button('Открыть файл', 'file', { main: true }), button('Взять пример', 'example')], chips: ['Какой нужен файл?', 'Что ты умеешь?'],
+      buttons: [button('Открыть файл', 'file', { main: true }), button('Взять пример', 'example')],
+      chips: ['Какой нужен файл?', 'Что ты умеешь?'],
     };
   }
   // файл поменялся, и того счёта в нём больше нет
@@ -14715,13 +14979,15 @@ function answerFor(topic, world) {
 }
 
 /** «Опасные в Караганде» это опасные с условием, а «что было в Караганде» это рассказ про город. */
-const listTopic = (topic, { city, period }) => (topic === 'date' && !period && city ? 'city' : topic === 'city' && !city && period ? 'date' : topic);
+const listTopic = (topic, { city, period }) => (
+  topic === 'date' && !period && city ? 'city' : topic === 'city' && !city && period ? 'date' : topic);
 return { QUESTIONS, reply };
 })();
 
 // src/ui/chat-voice.js
 const src_ui_chat_voice_js = (() => {
-// Разговор голосом. Слушаем только после нажатия на микрофон. Ответив вслух, пёс ждёт ещё один вопрос, а если тихо, сам перестаёт.
+// Разговор голосом. Слушаем только после нажатия на микрофон. Ответив вслух, пёс ждёт ещё один вопрос, а если
+// тихо, сам перестаёт.
 const { canHear, hearsHere, listen } = src_dog_ears_js;
 const { aloud, canSpeak, hush, speak } = src_dog_speech_js;
 const { ask } = src_ui_ask_js;
@@ -14739,24 +15005,28 @@ const set = next => { Object.assign(voice, next); for (const callback of listene
 /** Что человек разрешает. Пишем прямо, куда уходит запись: файл и ответы остаются здесь в любом случае. */
 const permission = () => ({
   title: 'Можно вас послушать?',
-  text: hearsHere() ? 'Слушаю, только когда вы нажали на микрофон. Слова распознаются прямо здесь, запись никуда не уходит.'
-    : 'Слушаю, только когда вы нажали на микрофон. Речь распознаёт браузер, запись голоса может уйти на его сервер. Ваш файл никуда не уходит.',
+  text: 'Слушаю, когда вы нажали на микрофон, и ещё немного после своего ответа: вдруг вы спросите дальше. '
+    + (hearsHere() ? 'Слова распознаются прямо здесь, запись никуда не уходит.'
+      : 'Речь распознаёт браузер, запись голоса может уйти на его сервер. Ваш файл никуда не уходит.'),
 });
 
 const permitted = async () => {
   const { title, text } = permission();
-  return await ask(title, text, [{ id: '', title: 'Не надо' }, { id: 'yes', title: 'Разрешить', main: true }]) === 'yes';
+  return await ask(title, text, [
+    { id: '', title: 'Не надо' }, { id: 'yes', title: 'Разрешить', main: true },
+  ]) === 'yes';
 };
 
 /** Человек разрешил микрофон. Отвечаем тоже вслух: выключить голос можно рядом. */
-const allowVoice = () => allow({ mic: true, speak: canSpeak() });
+const allowVoice = () => allow({ mic: true, micHere: hearsHere(), speak: canSpeak() });
 
 /** Нажали микрофон. Второе нажатие значит «я договорил». onQuestion(слова) зовём, когда услышали вопрос. */
 async function hear(onQuestion) {
   if (voice.listening) return stop();
   if (!canHear()) return set({ trouble: 'Этот браузер не умеет слушать. Напишите вопрос.' });
   quiet();
-  if (!post.mic) {
+  // разрешили, пока слова распознавались на компьютере, а теперь их распознаёт сервер: спрашиваем заново
+  if (!post.mic || (post.micHere && !hearsHere())) {
     if (!(await permitted())) return;
     allowVoice();
   }
@@ -14804,7 +15074,8 @@ return { voice, onVoice, permission, allowVoice, hear, say, heed, quiet };
 
 // src/ui/chat-talk.js
 const src_ui_chat_talk_js = (() => {
-// Разговор с псом: помнит, что спросили и о чём шла речь, спрашивает «мозг» (src/mind) и сразу делает то, о чём попросили.
+// Разговор с псом: помнит, что спросили и о чём шла речь, спрашивает «мозг» (src/mind) и сразу делает то, о
+// чём попросили.
 // Один и тот же разговор видно в чате и в окошке пса: помощник у человека один.
 const { canStandAbove } = src_dog_above_js;
 const { canHear } = src_dog_ears_js;
@@ -14835,7 +15106,8 @@ let subject = () => null, screen = '';
 /** О чём идёт речь. Функция, а не номер: пока человек думает, в файл могут дописать строки. */
 const talkAbout = where => { subject = where; };
 
-// Номера дел сдвигаются вместе с файлом. Поэтому рядом с номером храним то, что не меняется, а перед делом ищем номер заново
+// Номера дел сдвигаются вместе с файлом. Поэтому рядом с номером храним то, что не меняется, а перед делом
+// ищем номер заново
 const keep = target => {
   const item = TALKED.has(target?.type) && app.result && find(target);
   return item ? { ...target, ...withKey({ type: target.type, id: target.id }, item) } : target;
@@ -14859,10 +15131,13 @@ function world() {
   const now = new Date(), last = talk.messages.findLast(({ answer }) => answer?.items.length);
   return {
     result: app.result, crypto: app.crypto, file: app.file, example: app.example, subject: subjectNow(),
-    now: now.getTime() - now.getTimezoneOffset() * MINUTE, // в файле время без часового пояса, поэтому и часы берём так же
+    // в файле время без часового пояса, поэтому и часы берём так же
+    now: now.getTime() - now.getTimezoneOffset() * MINUTE,
     marked: [...app.marked].map(fromKey).filter(({ type }) => TALKED.has(type)),
+    coins: [...app.marked].filter(key => key.startsWith('wallet:')).length, // отмеченные кошельки: в отчёте они есть
     shown: last && { items: last.answer.items, count: last.count },
-    limit: post.limit, hide: post.hide, speaking: post.speak, watching: post.watching, looking: post.looking, above: post.above,
+    limit: post.limit, hide: post.hide, speaking: post.speak, watching: post.watching, looking: post.looking,
+    above: post.above,
     eyes: data.eyes, waiting: waitingAlarms(),
     can: { above: canStandAbove(), watch: canWatch(), hear: canHear(), speak: canSpeak(), install: canInstall() },
   };
@@ -14878,7 +15153,8 @@ function askDog(text, { aloud = false } = {}) {
   quiet();
   applyRows(); // пока человек читал, в файл могли дописать переводы: отвечаем уже по новым
   if (app.result !== before) redraw();
-  const found = reply(question, world()), answer = { ...found, items: found.items.map(keep), buttons: found.buttons.map(keep) };
+  const found = reply(question, world());
+  const answer = { ...found, items: found.items.map(keep), buttons: found.buttons.map(keep) };
   if (answer.subject) { const kept = keep(answer.subject); talkAbout(() => fresh(kept)); }
   talk.messages.push({ who: 'you', text: question }, { who: 'dog', answer, count: FIRST });
   talk.messages.splice(0, talk.messages.length - KEEP);
@@ -17191,8 +17467,11 @@ const { el, fill } = src_ui_dom_js;
 const { feed, post } = src_ui_desk_js;
 const { badge } = src_ui_score_js;
 
+const secret = text => el('span.secret', null, text); // «Прятать суммы и номера» закрывает и ленту
+
 /** Чего ждать, пока лента пустая. */
-const waiting = () => (post.showing ? 'Сейчас пойдут переводы.' : post.watching ? 'Пока ничего нового. Проверяю файл каждые 3 секунды.'
+const waiting = () => (
+  post.showing ? 'Сейчас пойдут переводы.' : post.watching ? 'Пока ничего нового. Проверяю файл каждые 3 секунды.'
   : 'Разрешите замечать новые строки, и каждый новый перевод сразу появится здесь с оценкой.');
 
 function dutyFeed() {
@@ -17202,9 +17481,11 @@ function dutyFeed() {
     refresh() {
       const rows = feed();
       note.textContent = rows.length ? '' : waiting();
+      list.toggleAttribute('data-hide', post.hide);
       fill(list, rows.map(({ row, score, bark }) => el('li', { class: bark ? 'barked' : '' },
         el('button', { type: 'button', onclick: () => open('row', row.id) },
-        el('time', null, clock(row.time)), el('span', null, `${row.from} → ${row.to}`), el('b', null, money(row.amount)), badge(score)))));
+        el('time', null, clock(row.time)), el('span', null, secret(row.from), ' → ', secret(row.to)),
+        el('b', null, secret(money(row.amount))), badge(score)))));
     },
   };
 }

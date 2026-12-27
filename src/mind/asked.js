@@ -43,6 +43,7 @@ export function askedAbout(text, result) {
   const pick = (list, numbers) => [...numbers].map(number => (number < 0 ? list.at(-1) : list.find(item => item.number === number))).filter(Boolean);
   const asked = { accounts: [...accounts], rows: [...rows], cases: pick(cases, spoken.case), groups: pick(groups, spoken.group), strangers };
   for (const number of spoken.case) if (number > cases.length) strangers.push(`дело ${number}`);
+  for (const number of spoken.group) if (number > groups.length) strangers.push(`группа ${number}`);
   for (const number of spoken.account) if (number < 10_000 && !tails(result).accounts.has(number)) strangers.push(`счёт ${number}`);
   const names = [...accounts, ...found.rows.map(({ id }) => id)].map(id => twins(id.toLowerCase()));
   const bare = words.every(word => /\d/.test(word) || word.length < 2 || names.some(name => name.includes(twins(word))));
@@ -204,14 +205,21 @@ function numberAfter(words, i) {
 const kindOf = words => Object.keys(KINDS).find(kind => words.some((word, i) => KINDS[kind].test(word)
   && !(kind === 'night' && NOUNS.row.test(words[i + 1] ?? '')))) ?? null;
 
+const scaleOf = unit => (/^(миллион|млн|лям)/.test(unit) ? 1e6 : /^(тыс|к$)/.test(unit) ? 1000 : 1);
+
 /** «больше 500 тысяч» → min: 500000. «меньше миллиона» → max. */
 function sumsOf(words) {
+  const from = words.indexOf('между'), [low, and, high, unit = ''] = words.slice(from + 1); // «между 100 и 200 тысяч»
+  if (from >= 0 && and === 'и' && Number(low) && Number(high)) {
+    const times = scaleOf(unit), max = Number(high) * times;
+    if (max >= 1000) return { min: Number(low) * (low * 1 < 1000 ? times : 1), max };
+  }
   const at = (word, i) => {
     if (!MORE.test(word) && !LESS.test(word)) return null;
     const own = /^(миллион|млн|лям)/.test(words[i + 1] ?? ''),
       start = own ? 1 : Number((words[i + 1] ?? '').replace(',', '.')) || HALF[words[i + 1]];
     const unit = own ? words[i + 1] : words[i + 1] === 'полмиллиона' ? 'млн' : words[words[i + 2] === 'до' ? i + 4 : i + 2] ?? '';
-    const sum = start * (/^(миллион|млн|лям)/.test(unit) ? 1e6 : /^(тыс|к$)/.test(unit) ? 1000 : 1);
+    const sum = start * scaleOf(unit);
     return sum >= 1000 ? { [MORE.test(word) ? 'min' : 'max']: sum } : null;
   };
   return Object.assign({ min: 0, max: Infinity }, ...words.map(at).filter(Boolean));

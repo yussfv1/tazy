@@ -30,15 +30,19 @@ export function movedTo(old, now, wallets) {
   return target => (target && MOVES[target.type](target)) || null;
 }
 
-/** В истории браузера рядом с номером дела или группы лежит то, что не сдвинется: первый перевод или общий счёт. */
+/**
+ * В истории браузера и в разговоре рядом с номером дела или группы лежит то, что не сдвинется: первый перевод целиком.
+ * Одного номера мало: T000001 бывает в каждом файле.
+ */
 export const withKey = (target, item) => {
-  if (target?.type === 'case') return { ...target, key: item.rows[0].id, kind: item.kind };
-  return target?.type === 'group' ? { ...target, key: item.shared[0].id } : target;
+  if (target?.type === 'case') return { ...target, key: printOf(item.rows[0]), kind: item.kind };
+  return target?.type === 'group' ? { ...target, key: printOf(item.cases[0].rows[0]) } : target;
 };
 export function byKey({ type, id, key, kind }, { cases, groups }) {
+  const holds = item => item.rows.some(row => printOf(row) === key);
   const same = key && (type === 'case'
-    ? sameCase(cases, { kind, rows: [{ id: key }] })
-    : groups.find(({ shared }) => shared.some(account => account.id === key)));
+    ? cases.find(item => item.kind === kind && holds(item)) ?? cases.find(holds)
+    : groups.find(group => group.cases.some(holds)));
   return { type, id: same ? same.number : key ? null : id }; // под прежним номером теперь стоит другое дело
 }
 

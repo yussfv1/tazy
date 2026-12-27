@@ -11,19 +11,24 @@ export const accounts = count => plural(count, 'счёт', 'счёта', 'сче
 export const capital = text => text.replace(/^./, letter => letter.toUpperCase());
 
 export const risky = row => row.risk.score >= SUSPICIOUS;
-export const isNight = row => { const hour = new Date(row.time).getUTCHours(); return hour >= NOSE.night.from || hour < NOSE.night.to; };
+export const isNight = row => {
+  const hour = new Date(row.time).getUTCHours();
+  return hour >= NOSE.night.from || hour < NOSE.night.to;
+};
 export const byRisk = (a, b) => b.risk.score - a.risk.score || b.amount - a.amount;
 
 // Карточка в ответе: куда ведёт (type и id), что написано и какая оценка.
-// key не меняется, когда в файл дописали строки и номера дел сдвинулись, см. src/ui/moved.js
 const CARDS = {
   case: item => ({
-    id: item.number, key: item.rows[0].id, title: item.name, note: `Дело ${item.number}. ${item.now.text || item.story}`, score: item.score,
+    id: item.number, title: item.name, note: `Дело ${item.number}. ${item.now.text || item.story}`, score: item.score,
   }),
-  group: group => ({ id: group.number, key: group.shared[0].id, title: group.title, note: group.when, score: group.score }),
-  account: ({ id, role, risk }) => ({ id, title: `${id}, ${role}`, note: `${risk.reasons[0].text}.`, score: risk.score }),
+  group: group => ({ id: group.number, title: group.title, note: group.when, score: group.score }),
+  account: ({ id, role, risk }) => ({
+    id, title: `${id}, ${role}`, note: `${risk.reasons[0].text}.`, score: risk.score,
+  }),
   row: ({ id, amount, time, from, to, risk }) => ({
-    id, title: `${money(amount)}, ${dayAndClock(time)}`, note: `${from} → ${to}. ${risk.reasons[0].text}.`, score: risk.score,
+    id, title: `${money(amount)}, ${dayAndClock(time)}`, note: `${from} → ${to}. ${risk.reasons[0].text}.`,
+    score: risk.score,
   }),
 };
 export const card = (type, item) => ({ type, ...CARDS[type](item) });
@@ -32,19 +37,29 @@ export const cards = (type, list, most = 50) => list.slice(0, most).map(item => 
 /** Кнопка под ответом. what: что сделать, все действия лежат в src/ui/chat-do.js. */
 export const button = (title, what, more = {}) => ({ title, what, ...more });
 
-/** Оставляем переводы, про которые спросили: за этот день, ночью, в этом городе, с карты, от такой суммы, этих счетов. */
+/**
+ * Оставляем переводы, про которые спросили: за этот день, ночью, в этом городе, с карты, от такой суммы,
+ * этих счетов.
+ */
 export function pickRows(rows, { period, night, city, channel, min, max, accounts: ids, side }) {
   const about = ({ from, to }) => (side === 'both' ? ids.includes(from) && ids.includes(to)
     : (side !== 'to' && ids.includes(from)) || (side !== 'from' && ids.includes(to)));
-  return rows.filter(row => (!period || (row.time >= period.from && row.time <= period.to)) && (!city || row.city === city)
-    && (!night || isNight(row)) && (!channel || row.channel === channel) && row.amount >= min && row.amount <= max && (!ids.length || about(row)));
+  return rows.filter(
+    row => (!period || (row.time >= period.from && row.time <= period.to)) && (!city || row.city === city)
+    && (!night || isNight(row))
+      && (!channel || row.channel === channel)
+      && row.amount >= min
+      && row.amount <= max
+      && (!ids.length || about(row)));
 }
 
 /** Тот же отбор словами: «24 ноября, город Караганда, от 500 000 ₸». Пустая строка, если условий не было. */
 export function conditions({ period, night, city, channel, min, max, accounts: ids, side }) {
   const parts = [
-    period?.title, night && `ночью, с ${NOSE.night.from} до ${NOSE.night.to} часов`, city && `город ${city}`, channel && channelName(channel),
-    min > 0 && `от ${money(min)}`, max < Infinity && `до ${money(max)}`, side === 'both' ? `между ${ids.join(' и ')}` : `${side ? `${WAYS[side]} ` : ''}${ids.join(', ')}`,
+    period?.title, night && `ночью, с ${NOSE.night.from} до ${NOSE.night.to} часов`, city && `город ${city}`,
+    channel && channelName(channel),
+    min > 0 && `от ${money(min)}`, max < Infinity && `до ${money(max)}`,
+    side === 'both' ? `между ${ids.join(' и ')}` : `${side ? `${WAYS[side]} ` : ''}${ids.join(', ')}`,
   ];
   return parts.filter(Boolean).join(', ');
 }

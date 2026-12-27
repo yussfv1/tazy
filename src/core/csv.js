@@ -47,11 +47,15 @@ const CHANNELS = new Map(Object.entries({
 
 const MAX_AMOUNT = 1e12; // триллион тенге: таких переводов не бывает, это сбой в файле
 
+/** Валюта, если она стоит в своей колонке. Пёс считает только в тенге: 250 000 долларов не должны стать 250 000 ₸. */
+const CURRENCY = { key: 'currency', names: ['валюта', 'валюта_операции', 'код_валюты', 'currency_code'], free: true };
+const TENGE = /^(kzt|398|₸|тг\.?|тнг\.?|тенге|tenge)$/i;
+
 /** Банковские переводы. absent: каких колонок в файле нет, что это значит, скажет aboutGaps(). */
 export function readTransactions(text) {
   const doubtful = []; // суммы вроде «500.000»: это и пятьсот тысяч, и пятьсот с тремя знаками после точки
   let thin = false;
-  const table = readTable(text, [...COLUMNS, CLOCK], (value, seen, line) => {
+  const table = readTable(text, [...COLUMNS, CLOCK, CURRENCY], (value, seen, line) => {
     const result = readRow(value, seen, line), sum = value('amount');
     thin ||= /^(\d{4,}|0|\d{1,3}(\s\d{3})+)[.,]\d{3}$/.test(sum);
     if (result.row && /^\d{1,3}[.,]\d{3}$/.test(sum)) doubtful.push({ row: result.row, sum });
@@ -59,7 +63,7 @@ export function readTransactions(text) {
   });
   // рядом есть «1500.000» или «1 500,000», а тысячи так не пишут. Значит, во всём файле после точки стоят тиыны
   if (thin) for (const { row, sum } of doubtful) row.amount = realAmount(sum.replace(',', '.')) ?? row.amount;
-  return { ...table, absent: table.absent.filter(key => key !== CLOCK.key) };
+  return { ...table, absent: table.absent.filter(key => key !== CLOCK.key && key !== CURRENCY.key) };
 }
 
 function readRow(value, seen, line) {
@@ -68,7 +72,9 @@ function readRow(value, seen, line) {
   const from = value('sender_account'), to = value('receiver_account');
   const when = moment(value('timestamp'), value(CLOCK.key)), sum = value('amount');
   const time = parseTime(when), amount = parseAmount(sum);
-  const channel = (value('channel') ?? '').toLowerCase(), age = value('sender_account_age_days');
+  const channel = (value('channel') ?? '').toLowerCase();
+  const currency = value(CURRENCY.key);
+  const age = value('sender_account_age_days');
 
   if (!id) return { problem: 'нет номера операции' };
   // номер попадёт в results.csv как есть, а Excel по знаку «=» запустил бы его как формулу
@@ -77,6 +83,8 @@ function readRow(value, seen, line) {
   if (!from || !to) return { problem: `${name}не указан счёт отправителя или получателя` };
   if (time === null) return { problem: `${name}${aboutTime(when)}` };
   if (amount === null) return { problem: `${name}${aboutAmount(sum)}` };
+  if (currency && !TENGE.test(currency))
+    return { problem: `${name}сумма в валюте «${currency}», а пёс считает только в тенге` };
 
   return {
     row: {

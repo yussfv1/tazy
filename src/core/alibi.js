@@ -24,7 +24,7 @@ function salary({ in: income, out }, book, alibi) {
   const isDay = row => hour(row.time) >= from && hour(row.time) < to;
   eachWindow(out, period, ['to'], (start, end, workers) => {
     const first = out[start];
-    const isNew = first.age !== null && first.age <= age; // возраста в файле может не быть, тогда судим по остальному
+    const isNew = first.age !== null && first.age < age; // возраста в файле может не быть, тогда судим по остальному
     if (workers < enough || isNew || !isDay(first) || !isDay(out[end - 1])) return;
     if (came(...range(income, first.time - DAY, first.time)) > paid(start, end) * fresh) return;
     if (isPassed(start, end)) return;

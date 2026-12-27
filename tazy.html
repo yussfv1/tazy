@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Приложение может обращаться только к своим файлам. Таблица с переводами остаётся на компьютере. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-EbqnJk9HqHybW7BkBVrvXfJlbKA4pR4McRH6c5mSi4I='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AfXYHxiW0wKQVmFi8YWxf9K2yFZefAfJO0A7awWAuIA='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Тазы</title>
   <meta name="description" content="Находит подозрительные переводы, показывает путь денег и объясняет, почему">
   <meta name="theme-color" content="#f4f5f7">
@@ -11737,6 +11737,100 @@ function startBubble() {
 return { startBubble };
 })();
 
+// src/dog/bridge.js
+const src_dog_bridge_js = (() => {
+// Мостик к ночному сторожу (tools/guard.mjs). Он сам открывает приложение, и тогда таблицу мы берём у него, а не просим выбрать файл.
+// Всё это внутри компьютера: адрес 127.0.0.1, в интернет ничего не уходит.
+const KEY = 'tazy-post', HOME = '127.0.0.1';
+
+/** Приложение открыл сторож? Тогда { handle, want, listen, say }, иначе null. want: что показать сразу, { do, row }. */
+function guardBridge() {
+  if (location.hostname !== HOME) return null;
+  const [, key, what, row] = location.hash.match(/^#post=([\w-]{24})&(\w+)=(.*)$/) ?? [];
+  if (key) { sessionStorage.setItem(KEY, key); history.replaceState(null, '', location.pathname); } // ключ в адресной строке ни к чему
+  const secret = key ?? sessionStorage.getItem(KEY), at = path => `/post/${secret}/${path}`;
+  if (!secret) return null;
+  let last = null, queue = Promise.resolve(), waiting = 0;
+  return {
+    want: { do: what, row: decodeURIComponent(row ?? '') },
+
+    /** Притворяется файлом на диске, поэтому открыть его и сторожить умеет тот же код. */
+    handle: {
+      name: 'таблица сторожа',
+      async getFile() {
+        const answer = await fetch(`${at('table')}?v=${last?.lastModified ?? ''}`);
+        if (answer.status === 204) return last;
+        if (!answer.ok) { sessionStorage.removeItem(KEY); throw new DOMException('Сторож ушёл', 'NotFoundError'); }
+        this.name = decodeURIComponent(answer.headers.get('X-Name'));
+        last = new File([await answer.blob()], this.name, { lastModified: Number(answer.headers.get('X-Version')) });
+        return last;
+      },
+    },
+
+    /** Сторож просит что-то сделать: показать путь, послушать, открыть чат. */
+    listen(callback) { new EventSource(at('news')).onmessage = ({ data }) => callback(JSON.parse(data)); },
+
+    /** Что сказать псу на рабочем столе. Говорим по порядку. must: false, если это мелочь и её можно пропустить, пока не дошло прежнее. */
+    say(news, must = true) {
+      if (waiting && !must) return;
+      waiting++;
+      queue = queue.then(() => fetch(at('say'), { method: 'POST', body: JSON.stringify(news) })).catch(() => {}).then(() => { waiting--; });
+    },
+  };
+}
+return { guardBridge };
+})();
+
+// src/ui/guard-link.js
+const src_ui_guard_link_js = (() => {
+// Приложение открыл ночной сторож. Показываем его таблицу, а пёс на рабочем столе говорит то же, что пёс в чате.
+const { guardBridge } = src_dog_bridge_js;
+const { isNumber, splitSecrets } = src_dog_talk_js;
+const { applyRows, open, openHandle } = src_ui_app_js;
+const { openChat, talkNow } = src_ui_chat_js;
+const { hearDog, onTalk } = src_ui_chat_talk_js;
+const { onVoice, voice } = src_ui_chat_voice_js;
+const { post, watch } = src_ui_post_js;
+const { app, find } = src_ui_state_js;
+
+const READ = { least: 7000, letter: 75 }; // сколько облачко стоит на столе: чем длиннее ответ, тем дольше его читать, мс
+
+/** Суммы и номера спрятаны? Тогда и на рабочем столе вместо них точки. */
+const safe = text => (post.hide ? splitSecrets(text, word => isNumber(word, app.result)).map(part => (part.secret ? '•••' : part.text)).join('') : text);
+
+/** Возвращает true, если нас и правда открыл сторож. */
+async function joinGuard() {
+  const bridge = guardBridge();
+  if (!bridge) return false;
+  const answers = {
+    show: row => { applyRows(); if (app.result && find({ type: 'row', id: row })) open('row', row); },
+    chat: () => openChat(),
+    listen: () => {
+      if (post.mic) return hearDog();
+      bridge.say({ title: 'Сначала разрешите микрофон', text: 'Вопрос об этом уже в приложении.', front: true });
+      talkNow();
+    },
+  };
+  const obey = ({ do: what, row }) => answers[what]?.(row);
+
+  await openHandle(bridge.handle, 'cases');
+  if (!app.result) return true;
+  await watch(true);
+  onTalk(answer => answer && bridge.say({ title: safe(answer.say), text: safe(answer.more[0] ?? ''), ms: READ.least + answer.say.length * READ.letter }));
+  let heard = false; // слушал ли пёс только что
+  onVoice(() => {
+    if (voice.listening) bridge.say({ title: 'Слушаю вас', text: voice.heard || 'Спросите, например: есть опасные переводы?', ms: 60_000 }, false);
+    else if (heard && voice.trouble) bridge.say({ title: 'Не расслышал', text: voice.trouble });
+    else if (heard && !voice.speaking) bridge.say({ calm: true });
+    heard = voice.listening;
+  });
+  bridge.listen(obey);
+  obey(bridge.want);
+  return true;
+}
+return { joinGuard };
+})();
+
 // src/tour/coach.js
 const src_tour_coach_js = (() => {
 // Ведёт по настоящему экрану: подсвечивает одно место, рядом ставит карточку с псом и не даёт нажать мимо.
@@ -12366,6 +12460,7 @@ const { onChat, refreshChat } = src_ui_chat_js;
 const { setDoors } = src_ui_chat_do_js;
 const { onVoice, voice } = src_ui_chat_voice_js;
 const { startBubble } = src_ui_chat_bubble_js;
+const { joinGuard } = src_ui_guard_link_js;
 const { prepareEars } = src_dog_ears_js;
 const { icon } = src_ui_icons_js;
 const { el, fill, keepFocus, narrow, shown } = src_ui_dom_js;
@@ -12452,7 +12547,7 @@ setDoors({ tour: startTour, install });
 prepareEars();
 prepareInstall(redraw);
 openFromAddress(history.state);
-if (firstTime()) startTour();
+joinGuard().then(joined => { if (!joined && firstTime()) startTour(); });
 return {  };
 })();
 </script>

@@ -15,6 +15,7 @@
     "check": "node tools/check.mjs",
     "limits": "node tools/limits.mjs",
     "duty": "node tools/duty.mjs",
+    "guard": "node tools/guard.mjs",
     "live": "node tools/live.mjs",
     "coins": "node tools/coins.mjs"
   },

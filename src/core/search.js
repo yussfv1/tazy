@@ -21,7 +21,9 @@ function simplify(text) {
 }
 const date = (day, month) => `${two(Number(day))}.${two(Number(month))}`;
 
-const texts = new WeakMap(); // текст для поиска собираем один раз, на большом файле это заметно
+let texts = new WeakMap(); // текст для поиска собираем один раз, на большом файле это заметно
+/** Открыли второй файл: у дел появились кошельки, и искать надо по новому тексту. */
+export const forgetTexts = () => { texts = new WeakMap(); };
 
 /** partsOf(item): кусочки текста, по которым этот предмет можно найти. */
 export function search(list, query, partsOf) {

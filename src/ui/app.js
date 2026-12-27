@@ -1,10 +1,12 @@
 // Переходы между экранами и открытие файлов.
 // Номера счетов в адресную строку не пишем: выбор лежит в памяти вкладки, поэтому «Назад» работает, а в истории браузера чисто.
 import { analyze } from '../core/analyze.js';
-import { decodeFile, readTransactions } from '../core/csv.js';
+import { COLUMNS, decodeFile, readTransactions } from '../core/csv.js';
+import { printOf } from '../core/ledger.js';
+import { forgetTexts } from '../core/search.js';
 import { findWallets, walletsFrom } from '../crypto/match.js';
-import { looksLikeCoins, readCoins } from '../crypto/read.js';
-import { fromKey, movedTo } from './moved.js';
+import { COIN_COLUMNS, looksLikeCoins, readCoins } from '../crypto/read.js';
+import { byKey, fromKey, movedTo, withKey } from './moved.js';
 import { ownFile } from './own-file.js';
 import { app, EMPTY, find, TABS } from './state.js';
 
@@ -16,8 +18,11 @@ let draw = () => {};
 const openers = [], opened = () => { for (const callback of openers) callback(); };
 let fresh = null; // строки, которые дописали в файл, а на экранах их ещё нет
 export const onChange = callback => { draw = callback; };
+const covered = () => Boolean(document.querySelector('.report')); // экран закрыт отчётом: менять под ним ничего не надо
 /** Отметку поставили из окошка пса: обновляем экран, если на нём её видно. */
-export const redraw = () => { if (app.tab !== 'dog') draw(); };
+export const redraw = () => { if (app.tab !== 'dog' && !covered()) draw(); };
+/** Закрыли сообщение об ошибке. */
+export const closeError = () => { app.error = null; draw(); };
 /** Открыли другой файл или всё забыли. */
 export const onOpen = callback => { openers.push(callback); };
 
@@ -28,13 +33,18 @@ export const onLosingMarks = callback => { permit = callback; };
 export const mayReplace = async () => !app.marked.size || app.saved || app.example || permit();
 
 const place = () => ({ tab: app.tab, list: app.list, focus: app.focus, selected: app.selected, inside: app.inside });
+/** То же для истории браузера: «Назад» должно открыть то же дело, даже если его номер сдвинулся. */
+const record = () => {
+  const keep = step => ({ ...step, focus: withKey(step.focus, step.focus && app.result && find(step.focus)) });
+  return { ...keep(place()), path: app.path.map(keep) };
+};
 
 /** Открыть экран и, если нужно, поменять выбор. */
 export function go(tab, changes = {}) {
   Object.assign(app, { path: [], inside: false, error: null }, changes, { tab });
   applyRows();
   settle(changes.list);
-  history.pushState({ ...place(), path: app.path }, '', `#${tab}`);
+  history.pushState(record(), '', `#${tab}`);
   draw();
 }
 
@@ -57,7 +67,7 @@ function first(tab) {
 export function follow(type, id) {
   Object.assign(app, { focus: { type, id }, selected: null, path: [] });
   app.last[app.tab] = app.focus;
-  history.replaceState({ ...place(), path: [] }, '', `#${app.tab}`);
+  history.replaceState(record(), '', `#${app.tab}`);
   draw('detail');
 }
 
@@ -85,19 +95,36 @@ export function graphTarget(type, id) {
 
 export function openFromAddress(state) {
   const tab = state?.tab ?? location.hash.slice(1);
-  const alive = target => (target && app.result && find(target) ? target : null); // дело могло исчезнуть, если файл уже другой
+  applyRows();
+  const alive = target => { // дело могло исчезнуть, если файл уже другой
+    const now = target && app.result && byKey(target, app.result);
+    return now && find(now) ? now : null;
+  };
   Object.assign(app, {
     tab: (app.result ? TABS : FREE).includes(tab) ? tab : 'cases',
     focus: alive(state?.focus), selected: alive(state?.selected), inside: Boolean(state?.inside),
-    path: (state?.path ?? []).filter(step => app.result && (!step.focus || alive(step.focus))),
+    path: (state?.path ?? []).filter(step => app.result && (!step.focus || alive(step.focus)))
+      .map(step => ({ ...step, focus: alive(step.focus), selected: alive(step.selected) })),
   });
   settle(state?.list);
   draw();
 }
 
 /** tab: на каком экране остаться после открытия. */
-export const openFile = async (file, handle = null, tab = 'cases') => openText(decodeFile(await file.arrayBuffer()), file.name, { handle, tab });
-export const openHandle = async (handle, tab) => openFile(await handle.getFile(), handle, tab);
+export async function openFile(file, handle = null, tab = 'cases') {
+  const bytes = await file?.arrayBuffer().catch(() => null);
+  return bytes ? openText(decodeFile(bytes), file.name, { handle, tab }) : showError(UNREADABLE, (file ?? handle).name);
+}
+export const openHandle = async (handle, tab) => openFile(await handle.getFile().catch(() => null), handle, tab);
+const UNREADABLE = 'Он не читается. Возможно, это папка или файл сейчас занят другой программой.';
+
+/** Человек дал доступ к файлу на диске. Если это тот же самый файл, отметки остаются на месте. */
+export async function connect(handle, tab) {
+  const bytes = await handle.getFile().then(file => file.arrayBuffer()).catch(() => null);
+  const { rows } = bytes ? readTransactions(decodeFile(bytes)) : {}, prints = new Set(rows?.map(printOf));
+  if (!app.result.rows.every(row => prints.has(printOf(row)))) return openHandle(handle, tab);
+  Object.assign(app, { handle, file: handle.name });
+}
 
 export async function openExample(changes) {
   const text = await ownFile('data/transactions.csv').catch(() => null);
@@ -106,36 +133,49 @@ export async function openExample(changes) {
 
 export async function openText(text, name, { handle = null, tab = 'cases', example = false, ...changes } = {}) {
   if (looksLikeCoins(text)) {
-    return app.result ? openCoins(text, name) : showError('Это файл с кошельками. Сначала откройте банковские переводы, а его добавьте вторым.', name);
+    return app.result ? calmly(name, () => openCoins(text, name)) : showError('Это файл с кошельками. Сначала откройте банковские переводы, а его добавьте вторым.', name);
   }
   if (!example && !(await mayReplace())) return;
-  app.busy = true;
-  draw();
-  await new Promise(done => setTimeout(done, 30)); // даём экрану показать «Читаю», потом считаем
-  try {
+  await calmly(name, () => {
     const { rows, problems, problemCount, error } = readTransactions(text);
     if (error) return showError(error, name, problems);
     openRows(rows, name, { problems, problemCount, handle, tab, example, ...changes });
-  } catch (problem) {
+  });
+}
+
+/** Сначала даём экрану показать «Читаю файл», потом считаем. Ошибка внутри приложения прежние данные не портит. */
+async function calmly(name, work) {
+  app.busy = true;
+  draw();
+  await new Promise(done => setTimeout(done, 30));
+  try { work(); } catch (problem) {
     console.error(problem);
     showError('Внутри приложения что-то сломалось на этом файле. Прежние данные на месте.', name);
   }
 }
 
 /** Второй файл: переводы на кошельки. Оценки он не меняет, только показывает, куда деньги ушли из банка. */
-export function openCoins(text, name, example = false) {
+function openCoins(text, name, example = false) {
   const { rows: coins, error, problemCount, problems } = readCoins(text);
+  app.busy = false;
+  if (error && app.crypto?.coins) return showError(`${error} Прежний файл с кошельками на месте.`, name, problems, COIN_COLUMNS);
+  forgetMarks('wallet:');
+  forgetTexts();
   app.crypto = error ? { file: name, error, problems: problems.slice(0, 3) } : { file: name, coins, wallets: findWallets(app.result, coins), problemCount, example };
   const [best] = app.crypto.wallets ?? [];
   go('cases', { list: 'wallet', ...(best ? { focus: { type: 'wallet', id: best.id }, selected: null } : { focus: app.last.cases ?? null }) });
 }
 
-export const openCoinsExample = async () => openCoins(await ownFile('data/crypto.csv').catch(() => ''), 'crypto.csv', true);
+/** Файл точно с кошельками: если колонок не хватает, так и скажем. */
+export const openCoinsText = (text, name, example) => calmly(name, () => openCoins(text, name, example));
+export const openCoinsExample = async () => openCoinsText(await ownFile('data/crypto.csv').catch(() => ''), 'crypto.csv', true);
+const forgetMarks = start => { for (const key of [...app.marked]) if (key.startsWith(start)) app.marked.delete(key); };
 
 /** Убрать второй файл. Если смотрели на кошелёк, показывать больше нечего. */
 export function forgetCoins() {
   app.crypto = null;
-  for (const key of [...app.marked]) if (key.startsWith('wallet:')) app.marked.delete(key);
+  forgetMarks('wallet:');
+  forgetTexts();
   if (app.last.cases?.type === 'wallet') delete app.last.cases;
   go('cases', { list: 'case', selected: null, focus: app.focus?.type === 'wallet' ? null : app.focus });
 }
@@ -170,7 +210,7 @@ export function forgetFile() {
 /** В файл дописали строки. Если человек сейчас работает с экраном, не дёргаем его: пересчитаем при следующем нажатии. */
 export function updateRows(rows) {
   fresh = rows;
-  if (!document.hidden && app.tab !== 'dog') return;
+  if ((!document.hidden && app.tab !== 'dog') || covered()) return;
   applyRows();
   draw();
 }
@@ -187,10 +227,11 @@ export function applyRows() {
     last: { cases: move(app.last.cases), accounts: move(app.last.accounts) }, path: app.path.map(step),
     marked: new Set(marks.filter(Boolean).map(({ type, id }) => `${type}:${id}`)),
   });
+  settle(app.list);
 }
 
 /** Плохой файл не ломает приложение: показываем причину, а прежние данные остаются. */
-function showError(text, name, problems = []) {
-  Object.assign(app, { error: { text, name, problems: problems.slice(0, 3) }, busy: false });
+function showError(text, name, problems = [], columns = COLUMNS) {
+  Object.assign(app, { error: { text, name, columns, problems: problems.slice(0, 3) }, busy: false });
   draw();
 }

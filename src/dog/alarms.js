@@ -10,6 +10,9 @@ export class Alarms {
     }
   }
 
+  /** Перевод исправили или убрали из файла: тревога о нём больше не нужна. */
+  keep(test) { this.list = this.list.filter(({ item }) => item.rows.every(test)); }
+
   get current() { return this.list[0] ?? null; }
   get waiting() { return Math.max(0, this.list.length - 1); }
 

@@ -1,5 +1,4 @@
 // Первый экран. Файла ещё нет: открыть свой, взять пример или пройти обучение.
-import { COLUMNS } from '../core/csv.js';
 import { go, openExample } from './app.js';
 import { app } from './state.js';
 import { el } from './dom.js';
@@ -33,7 +32,7 @@ export function errorBox() {
     el('p', null, error.text),
     error.problems.length > 0 && problemList(error.problems),
     el('details', null, el('summary', null, 'Какие колонки нужны'),
-      el('table', null, COLUMNS.map(column => el('tr', null, el('th', null, column.key), el('td', null, column.title), el('td', null, column.example))))));
+      el('table', null, error.columns.map(column => el('tr', null, el('th', null, column.key), el('td', null, column.title), el('td', null, column.example))))));
 }
 
 export const problemList = problems => el('ul', null, problems.map(({ line, text }) => el('li', null, `Строка ${line}: ${text}`)));

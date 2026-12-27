@@ -47,6 +47,12 @@ test('слипшиеся знаки разделяет', () => {
   assert.deepEqual(ids(paint([['ACC0162', 10, 5]], { gap: 0 })), ['ACC0162']);
 });
 
+test('номер с чёрточкой или пробелами внутри тоже читает', () => {
+  const own = reader(['ACC-0162', 'ACC 0218 A16'], samples);
+  const found = own(paint([['ACC-0162', 10, 5], ['ACC 0218 A16', 200, 5], ['ACC-0168', 10, 35]])).map(item => item.id).sort();
+  assert.deepEqual(found, ['ACC 0218 A16', 'ACC-0162']);
+});
+
 test('говорит, в каком месте картинки увидел счёт', () => {
   const [{ x, y, height }] = read(paint([['ACC0218', 200, 35]]));
   assert.deepEqual([x, y, height], [200, 35, 14]);

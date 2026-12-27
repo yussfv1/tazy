@@ -34,7 +34,8 @@ export function drawLetters(letters) {
         if (own.length === 1) found.push({ letter, ...toGrid(picture, own[0]) }); // знак из двух частей не берём
       });
     }
-    if (new Set(found.map(item => item.letter)).size < letters.length) return null;
+    const drawn = new Set(found.map(item => item.letter));
+    if ([...letters].some(letter => /[\p{L}\d]/u.test(letter) && !drawn.has(letter))) return null; // чёрточки не рисуются, но мешать буквам не должны
     return { font, weight, size, height: found.reduce((sum, item) => sum + item.height, 0) / found.length, letters: found };
   };
 

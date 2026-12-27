@@ -84,7 +84,27 @@ export function eyesText({ file, watching, looking }) {
   return `видит ${list.length === 1 ? `только ${list[0]}` : `${list.slice(0, -1).join(', ')} и ${list.at(-1)}`}`;
 }
 
-const SECRET = /([A-Z]{2,}\d+|\d[\d\u00A0]*\u00A0₸)/;
+const PRIVATE = /\d[\d\u00A0]*\u00A0₸|[\p{L}\d][\p{L}\d_-]*/gu;
+const pieces = new WeakMap(); // разбор файла → номера, которые состоят из нескольких слов, по кусочкам: «KZ75 125K ZT10»
 
-/** Делим текст на обычное и личное (суммы и номера счетов), чтобы личное можно было засыпать снегом. */
-export const splitSecrets = text => text.split(SECRET).filter(Boolean).map(part => ({ text: part, secret: SECRET.test(part) }));
+/** Это слово номер счёта или операции из открытого файла? */
+export function isNumber(word, result) {
+  if (!result || !/\d/.test(word)) return false;
+  if (!pieces.has(result)) {
+    const ids = [...result.accounts.keys(), ...result.rows.map(({ id }) => id)];
+    pieces.set(result, new Set(ids.flatMap(id => [id, ...(id.match(PRIVATE) ?? []).filter(piece => piece.length > 3)])));
+  }
+  return pieces.get(result).has(word);
+}
+
+/** Делим текст на обычное и личное (суммы и номера), чтобы личное можно было засыпать снегом. isId(слово): это номер? */
+export function splitSecrets(text, isId) {
+  const parts = [];
+  let done = 0;
+  for (const { 0: found, index } of text.matchAll(PRIVATE)) {
+    if (!found.endsWith('₸') && !isId(found)) continue;
+    parts.push({ text: text.slice(done, index) }, { text: found, secret: true });
+    done = index + found.length;
+  }
+  return [...parts, { text: text.slice(done) }].filter(part => part.text);
+}

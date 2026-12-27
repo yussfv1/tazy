@@ -5,10 +5,9 @@ import { el } from './dom.js';
 
 export async function chooseFile(tab) {
   if (!canWatch()) return plainChoice(tab);
-  try {
-    const handle = await pickFile();
-    if (handle) await openHandle(handle, tab);
-  } catch { plainChoice(tab); }
+  let handle;
+  try { handle = await pickFile(); } catch { return plainChoice(tab); }
+  if (handle) await openHandle(handle, tab);
 }
 
 function plainChoice(tab) {

@@ -5,7 +5,7 @@ import { money, number, times } from '../core/words.js';
 import { readAnswers } from '../fox/answers.js';
 import { addUp, checkTown, compare } from '../fox/check.js';
 import { addCoins, checkCoins } from '../fox/coins.js';
-import { mayReplace, open, openRows } from './app.js';
+import { mayReplace, onOpen, open, openRows } from './app.js';
 import { app } from './state.js';
 import { choice, download, el, fill, shown, whenShown } from './dom.js';
 import { icon } from './icons.js';
@@ -15,6 +15,8 @@ import { badge } from './score.js';
 const MANY = 60, SHOWN = 6;
 const chance = (from, to) => from + Math.floor(Math.random() * (to - from));
 const view = { seed: chance(1000, 10_000), first: 5000, hard: false, one: null, many: null, answers: null }; // first: номер первого из шестидесяти городов, те же проверяет npm run check
+
+onOpen(() => { view.answers = null; }); // ответы были к прежнему файлу
 
 export function checkScreen() {
   const screen = el('section.page');
@@ -106,10 +108,10 @@ function ownAnswers(refresh) {
     const { truth, known, error } = readAnswers(decodeFile(await input.files[0].arrayBuffer()));
     const rows = app.result.rows.filter(row => known.has(row.id));
     const problem = error ?? (rows.length ? null : 'Номера операций в ответах не совпали ни с одним переводом из открытого файла.');
-    view.answers = problem ? { problem, file: app.file } : { ...compare(rows, truth), file: app.file };
+    view.answers = problem ? { problem } : compare(rows, truth);
     refresh();
   } });
-  const { answers } = view, show = answers?.file === app.file && answers;
+  const { answers: show } = view;
   const openRow = row => open('row', row.id);
   return el('section', null,
     el('header.page-head', null, el('h2', null, 'Ваши правильные ответы'), el('button', { type: 'button', disabled: !app.result, onclick: () => input.click() }, 'Выбрать файл с ответами'), input),

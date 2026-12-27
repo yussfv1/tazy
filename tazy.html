@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Приложение может обращаться только к своим файлам. Таблица с переводами остаётся на компьютере. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XcK37eOvH2JxxsxFCosTjksvV2qsnxlFI4hCt6I007c='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-g9HMwyfL2u3onycfZSkJ8X4y1/kUITHDailcljHK+2k='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Тазы</title>
   <meta name="description" content="Находит подозрительные переводы, показывает путь денег и объясняет, почему">
   <meta name="theme-color" content="#f4f5f7">
@@ -31,7 +31,6 @@
   --low: #506677;
   --high-soft: #fbeae4;
   --medium-soft: #faf0dc;
-  --low-soft: #e9eef2;
 
   /* Тазы */
   --coat: #1d1b1a;
@@ -56,7 +55,6 @@ h4 { font-size: 14px; letter-spacing: 0; }
 table { border-collapse: collapse; }
 summary { cursor: pointer; }
 [hidden] { display: none !important; }
-.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
 
 /* Кнопки и поля */
@@ -2089,8 +2087,11 @@ function waysToCut(picture, shape) {
   return ways;
 }
 
-/** Знаки одной строки, которые стоят рядом и одной высоты, собираем в цепочки. Так выглядят цифры и большие буквы. */
-function chains(shapes) {
+/**
+ * Знаки одной строки, которые стоят рядом и одной высоты, собираем в цепочки. Так выглядят цифры и большие буквы.
+ * reach: как далеко может стоять следующий знак, в долях высоты
+ */
+function chains(shapes, reach) {
   const sorted = [...shapes].sort((a, b) => a.x0 - b.x0), last = new Map(), found = [];
   for (const shape of sorted) {
     const height = shape.y1 - shape.y0, slack = 1 + height * 0.1;
@@ -2099,7 +2100,7 @@ function chains(shapes) {
       const chain = last.get(`${shape.dark} ${bottom}`), before = chain?.at(-1);
       if (!before || Math.abs(before.y0 - shape.y0) > slack) continue;
       const gap = shape.x0 - before.x1;
-      if (gap < -2 || gap > height * 0.65 || (best && gap >= best.gap)) continue;
+      if (gap < -2 || gap > height * reach || (best && gap >= best.gap)) continue;
       best = { chain, gap, key: `${shape.dark} ${bottom}` };
     }
     const chain = best?.chain ?? [];
@@ -2177,7 +2178,8 @@ function drawLetters(letters) {
         if (own.length === 1) found.push({ letter, ...toGrid(picture, own[0]) }); // знак из двух частей не берём
       });
     }
-    if (new Set(found.map(item => item.letter)).size < letters.length) return null;
+    const drawn = new Set(found.map(item => item.letter));
+    if ([...letters].some(letter => /[\p{L}\d]/u.test(letter) && !drawn.has(letter))) return null; // чёрточки не рисуются, но мешать буквам не должны
     return { font, weight, size, height: found.reduce((sum, item) => sum + item.height, 0) / found.length, letters: found };
   };
 
@@ -2215,6 +2217,7 @@ const SURE = 0.07;         // а в среднем по номеру отлич�
 const DOUBT = 0.012;       // если другой знак подходит почти так же хорошо, пёс молчит: лучше пропустить, чем назвать чужой счёт
 const SHAPE_WEIGHT = 0.35; // насколько важна ширина знака
 const SPACE = { gap: 0.44, step: 1.02 }; // пробел это когда и промежуток широкий, и середины знаков далеко (в долях высоты)
+const REACH = { usual: 0.65, marks: 1.3 }; // как далеко стоит следующий знак. Если внутри номеров бывают чёрточки, то дальше: сами они не видны
 const FONTS = 3;           // сколько шрифтов с этого экрана проверяем подробно
 
 /**
@@ -2223,14 +2226,16 @@ const FONTS = 3;           // сколько шрифтов с этого экр
  */
 function reader(names, samples) {
   const known = new Set(names), starts = new Set(names.flatMap(name => Array.from(name, (_, i) => name.slice(0, i + 1))));
+  const marks = [...new Set(names.join('').match(/[^\p{L}\d]/gu))]; // чёрточка или пробел внутри номера: на картинке это просто пустое место
 
   return image => {
-    const picture = toGray(image), lines = chains(findShapes(picture)).map(shapes => ({ shapes, ways: [] }));
+    const picture = toGray(image), reach = marks.length ? REACH.marks : REACH.usual;
+    const lines = chains(findShapes(picture), reach).map(shapes => ({ shapes, ways: [] }));
     const readAll = sets => {
       const found = [], used = new Map();
       for (const line of lines) for (let i = 0; i < line.shapes.length; i++) {
         if (!wordStart(line.shapes, i)) continue;
-        const word = readWord(line, i, picture, sets, starts, known);
+        const word = readWord(line, i, picture, sets, { starts, known, marks });
         if (!word) continue;
         const first = line.shapes[i], last = line.shapes[word.end - 1];
         found.push({ id: word.id, x: first.x0, y: first.y0, width: last.x1 - first.x0, height: first.y1 - first.y0 });
@@ -2253,7 +2258,7 @@ function wordStart(shapes, i) {
 const wordEnd = (shapes, i) => i === shapes.length || wordStart(shapes, i);
 
 /** Пробуем прочитать номер, который начинается со знака start. Шрифт берём тот, который подошёл лучше всего. */
-function readWord({ shapes, ways }, start, picture, sets, starts, known) {
+function readWord({ shapes, ways }, start, picture, sets, { starts, known, marks }) {
   let best = null;
   const cuts = i => (ways[i] ??= waysToCut(picture, shapes[i]).map(way => way.map(shape => toGrid(picture, shape))));
   const height = shapes[start].y1 - shapes[start].y0;
@@ -2263,7 +2268,11 @@ function readWord({ shapes, ways }, start, picture, sets, starts, known) {
       const far = sum / id.length;
       if (far < SURE && margin > DOUBT && (!best || far < best.far)) best = { id, far, end: i, set };
     }
-    if (i >= shapes.length || (i > start && wordStart(shapes, i))) return;
+    if (i >= shapes.length) return;
+    if (i > start && wordStart(shapes, i) && !marks.includes(id.at(-1))) {
+      for (const mark of marks) if (starts.has(id + mark)) step(set, i, id + mark, sum, margin);
+      return;
+    }
     for (const way of cuts(i)) {
       let text = id, total = sum, least = margin;
       for (const grid of way) {
@@ -2628,6 +2637,9 @@ function groupBy(list, key) {
   return groups;
 }
 
+/** По этой строчке узнаём тот же самый перевод. Одного номера мало: в новом файле с него могли начать другой день, а сумму исправить. */
+const printOf = ({ id, time, from, to, amount, channel, city, age }) => [id, time, from, to, amount, channel, city, age].join('|');
+
 /** Быстрая сумма любого куска списка: sums(list)(from, to). */
 function sums(list) {
   const upTo = new Float64Array(list.length + 1);
@@ -2639,7 +2651,7 @@ const total = rows => rows.reduce((sum, row) => sum + row.amount, 0);
 const distinct = (rows, key) => new Set(rows.map(row => row[key])).size;
 const highest = (rows, value) => rows.reduce((best, row) => Math.max(best, value(row)), 0);
 const hour = time => new Date(time).getUTCHours();
-return { buildLedger, usualAmount, between, range, lowerBound, eachWindow, fitting, groupBy, sums, total, distinct, highest, hour };
+return { buildLedger, usualAmount, between, range, lowerBound, eachWindow, fitting, groupBy, printOf, sums, total, distinct, highest, hour };
 })();
 
 // src/core/alibi.js
@@ -3942,6 +3954,58 @@ function splitLine(line, delimiter) {
 return { COLUMNS, decodeFile, readTransactions, readTable, columnNames, parseTime, aboutTime, parseAmount, aboutAmount, chooseDelimiter, splitLine };
 })();
 
+// src/core/search.js
+const src_core_search_js = (() => {
+// Поиск по счетам, операциям, датам и суммам.
+// Понимает «асс0162» русскими буквами, «24 ноября», «24.11» и «476 000».
+const { channelName, dayAndClock, money } = src_core_words_js;
+
+// Буквы, которые в русском и в латинице выглядят одинаково. Номер счёта часто набирают, забыв сменить раскладку.
+const TWINS = { а: 'a', в: 'b', с: 'c', е: 'e', ё: 'e', н: 'h', к: 'k', м: 'm', о: 'o', р: 'p', т: 't', х: 'x', у: 'y', і: 'i' };
+const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+
+const DAY_MONTH = new RegExp(`(\\d{1,2}) (${MONTHS.join('|')})[а-я]*`, 'g');
+
+const two = value => String(value).padStart(2, '0');
+const twins = text => text.replace(/[авсеёнкмортхуі]/g, letter => TWINS[letter]);
+
+/** Приводим к одному виду и то, что ищут, и то, где ищут: тогда их можно просто сравнить. */
+function simplify(text) {
+  return twins(String(text).toLowerCase().replace(/\u00A0/g, ' ')
+    .replace(DAY_MONTH, (all, day, month) => date(day, MONTHS.indexOf(month) + 1))
+    .replace(/\b\d{4}-(\d\d)-(\d\d)\b/g, (all, month, day) => date(day, month))
+    .replace(/(?<![\d.])(\d{1,2})\.(\d{1,2})(\.\d{2,4})?(?![\d.])/g, (all, day, month) => date(day, month))
+    .replace(/(?<![\d\p{L}.,:])\d{1,3}( \d{3})+(?!\d)/gu, sum => sum.replaceAll(' ', '')));
+}
+const date = (day, month) => `${two(Number(day))}.${two(Number(month))}`;
+
+let texts = new WeakMap(); // текст для поиска собираем один раз, на большом файле это заметно
+/** Открыли второй файл: у дел появились кошельки, и искать надо по новому тексту. */
+const forgetTexts = () => { texts = new WeakMap(); };
+
+/** partsOf(item): кусочки текста, по которым этот предмет можно найти. */
+function search(list, query, partsOf) {
+  const words = simplify(query).split(/[\s,;₸]+/).filter(Boolean);
+  if (!words.length) return list;
+  return list.filter(item => {
+    if (!texts.has(item)) texts.set(item, simplify(partsOf(item).join(' | ')));
+    const text = texts.get(item);
+    return words.every(word => text.includes(word));
+  });
+}
+
+/** По этим словам ищем перевод и в таблице, и в списке рисков. */
+const rowParts = row => [row.id, row.from, row.to, row.city, channelName(row.channel), money(row.amount), dayAndClock(row.time)];
+
+/** Номер счёта из файла по тому, что набрал человек. null, если такого нет. */
+function findAccount(accounts, text) {
+  const typed = twins(text.trim().toLowerCase());
+  for (const id of accounts.keys()) if (twins(id.toLowerCase()) === typed) return id;
+  return null;
+}
+return { twins, forgetTexts, search, rowParts, findAccount };
+})();
+
 // src/crypto/match.js
 const src_crypto_match_js = (() => {
 // Куда деньги ушли из банка: сравниваем переводы на кошельки с банковскими по сумме и времени.
@@ -3994,8 +4058,9 @@ function findWallets({ rows, accounts }, coins) {
  * @returns rate: доля сдвигов, где совпало не хуже, others: сколько весило бы совпадение после каждого сдвига
  */
 function howRare(delay, tries) {
-  const hits = tries.filter(Number.isFinite);
-  const rate = time => (Number.isFinite(time) ? (1 + hits.filter(hit => hit <= time).length) / (1 + tries.length) : 1);
+  const hits = tries.filter(Number.isFinite).sort((a, b) => a - b);
+  const upTo = time => lowerBound(hits, time + 1, hit => hit); // время целое, поэтому «+ 1» значит «не позже»
+  const rate = time => (Number.isFinite(time) ? (1 + upTo(time)) / (1 + tries.length) : 1);
   const weigh = time => -Math.log(rate(time));
   return { rate: rate(delay), weight: weigh(delay), others: tries.map(weigh) };
 }
@@ -4027,7 +4092,9 @@ const daysIn = rows => Math.floor(rows.at(-1).time / DAY) - Math.floor(rows[0].t
 /** Другие дни того же файла, каждый ещё и на часы раньше и позже. */
 function allShifts(days) {
   const shifts = [], step = Math.min(STEP, days * SIDE * 2 / ENOUGH);
-  for (let day = 1; day < Math.min(days, MAX_DAYS); day++) for (let side = -SIDE; side <= SIDE; side += step) shifts.push(day * DAY + side);
+  for (let day = 1; day < Math.min(days, MAX_DAYS); day++) {
+    for (let side = -SIDE; side <= SIDE; side += step) shifts.push(Math.round(day * DAY + side));
+  }
   return shifts;
 }
 
@@ -4082,14 +4149,17 @@ return { COIN_COLUMNS, readCoins, looksLikeCoins };
 // src/ui/moved.js
 const src_ui_moved_js = (() => {
 // В файл дописали строки, и номера дел сдвинулись. Находим то же самое дело, группу или кошелёк среди новых.
+// Файл могли и заменить: тогда прежних переводов и счетов в нём нет, и показывать нечего.
+const { printOf } = src_core_ledger_js;
 
 /** @returns функция: цель в старом разборе → та же цель в новом или null, если её больше нет */
 function movedTo(old, now, wallets) {
   const has = ({ rows }, { id }) => rows.some(row => row.id === id);
+  const prints = new Set(now.rows.map(printOf)), stays = row => prints.has(printOf(row));
   const MOVES = {
     case: ({ id }) => {
-      const { kind, rows: [first] } = old.cases.find(item => item.number === id);
-      const same = now.cases.find(item => item.kind === kind && has(item, first)) ?? now.cases.find(item => has(item, first));
+      const { kind, rows } = old.cases.find(item => item.number === id), first = rows.find(stays);
+      const same = first && (now.cases.find(item => item.kind === kind && has(item, first)) ?? now.cases.find(item => has(item, first)));
       return same && { type: 'case', id: same.number };
     },
     group: ({ id }) => {
@@ -4098,10 +4168,22 @@ function movedTo(old, now, wallets) {
       return same && { type: 'group', id: same.number };
     },
     wallet: target => wallets.some(({ id }) => id === target.id) && target,
-    row: target => target,
-    account: target => target,
+    row: target => stays(old.rows.find(row => row.id === target.id)) && target,
+    account: target => now.accounts.has(target.id) && target,
   };
   return target => (target && MOVES[target.type](target)) || null;
+}
+
+/** В истории браузера рядом с номером дела или группы лежит то, что не сдвинется: первый перевод или общий счёт. */
+const withKey = (target, item) => {
+  if (target?.type === 'case') return { ...target, key: item.rows[0].id };
+  return target?.type === 'group' ? { ...target, key: item.shared[0].id } : target;
+};
+function byKey({ type, id, key }, { cases, groups }) {
+  const same = key && (type === 'case'
+    ? cases.find(({ rows }) => rows.some(row => row.id === key))
+    : groups.find(({ shared }) => shared.some(account => account.id === key)));
+  return { type, id: same ? same.number : id };
 }
 
 /** Отметка обратно в цель: «case:6» это дело №6. В номере кошелька двоеточие бывает своё, поэтому режем только по первому. */
@@ -4109,7 +4191,7 @@ function fromKey(key) {
   const cut = key.indexOf(':'), type = key.slice(0, cut), id = key.slice(cut + 1);
   return { type, id: type === 'case' || type === 'group' ? Number(id) : id };
 }
-return { movedTo, fromKey };
+return { movedTo, withKey, byKey, fromKey };
 })();
 
 // src/ui/own-file.js
@@ -4171,10 +4253,12 @@ const src_ui_app_js = (() => {
 // Переходы между экранами и открытие файлов.
 // Номера счетов в адресную строку не пишем: выбор лежит в памяти вкладки, поэтому «Назад» работает, а в истории браузера чисто.
 const { analyze } = src_core_analyze_js;
-const { decodeFile, readTransactions } = src_core_csv_js;
+const { COLUMNS, decodeFile, readTransactions } = src_core_csv_js;
+const { printOf } = src_core_ledger_js;
+const { forgetTexts } = src_core_search_js;
 const { findWallets, walletsFrom } = src_crypto_match_js;
-const { looksLikeCoins, readCoins } = src_crypto_read_js;
-const { fromKey, movedTo } = src_ui_moved_js;
+const { COIN_COLUMNS, looksLikeCoins, readCoins } = src_crypto_read_js;
+const { byKey, fromKey, movedTo, withKey } = src_ui_moved_js;
 const { ownFile } = src_ui_own_file_js;
 const { app, EMPTY, find, TABS } = src_ui_state_js;
 
@@ -4186,8 +4270,11 @@ let draw = () => {};
 const openers = [], opened = () => { for (const callback of openers) callback(); };
 let fresh = null; // строки, которые дописали в файл, а на экранах их ещё нет
 const onChange = callback => { draw = callback; };
+const covered = () => Boolean(document.querySelector('.report')); // экран закрыт отчётом: менять под ним ничего не надо
 /** Отметку поставили из окошка пса: обновляем экран, если на нём её видно. */
-const redraw = () => { if (app.tab !== 'dog') draw(); };
+const redraw = () => { if (app.tab !== 'dog' && !covered()) draw(); };
+/** Закрыли сообщение об ошибке. */
+const closeError = () => { app.error = null; draw(); };
 /** Открыли другой файл или всё забыли. */
 const onOpen = callback => { openers.push(callback); };
 
@@ -4198,13 +4285,18 @@ const onLosingMarks = callback => { permit = callback; };
 const mayReplace = async () => !app.marked.size || app.saved || app.example || permit();
 
 const place = () => ({ tab: app.tab, list: app.list, focus: app.focus, selected: app.selected, inside: app.inside });
+/** То же для истории браузера: «Назад» должно открыть то же дело, даже если его номер сдвинулся. */
+const record = () => {
+  const keep = step => ({ ...step, focus: withKey(step.focus, step.focus && app.result && find(step.focus)) });
+  return { ...keep(place()), path: app.path.map(keep) };
+};
 
 /** Открыть экран и, если нужно, поменять выбор. */
 function go(tab, changes = {}) {
   Object.assign(app, { path: [], inside: false, error: null }, changes, { tab });
   applyRows();
   settle(changes.list);
-  history.pushState({ ...place(), path: app.path }, '', `#${tab}`);
+  history.pushState(record(), '', `#${tab}`);
   draw();
 }
 
@@ -4227,7 +4319,7 @@ function first(tab) {
 function follow(type, id) {
   Object.assign(app, { focus: { type, id }, selected: null, path: [] });
   app.last[app.tab] = app.focus;
-  history.replaceState({ ...place(), path: [] }, '', `#${app.tab}`);
+  history.replaceState(record(), '', `#${app.tab}`);
   draw('detail');
 }
 
@@ -4255,19 +4347,36 @@ function graphTarget(type, id) {
 
 function openFromAddress(state) {
   const tab = state?.tab ?? location.hash.slice(1);
-  const alive = target => (target && app.result && find(target) ? target : null); // дело могло исчезнуть, если файл уже другой
+  applyRows();
+  const alive = target => { // дело могло исчезнуть, если файл уже другой
+    const now = target && app.result && byKey(target, app.result);
+    return now && find(now) ? now : null;
+  };
   Object.assign(app, {
     tab: (app.result ? TABS : FREE).includes(tab) ? tab : 'cases',
     focus: alive(state?.focus), selected: alive(state?.selected), inside: Boolean(state?.inside),
-    path: (state?.path ?? []).filter(step => app.result && (!step.focus || alive(step.focus))),
+    path: (state?.path ?? []).filter(step => app.result && (!step.focus || alive(step.focus)))
+      .map(step => ({ ...step, focus: alive(step.focus), selected: alive(step.selected) })),
   });
   settle(state?.list);
   draw();
 }
 
 /** tab: на каком экране остаться после открытия. */
-const openFile = async (file, handle = null, tab = 'cases') => openText(decodeFile(await file.arrayBuffer()), file.name, { handle, tab });
-const openHandle = async (handle, tab) => openFile(await handle.getFile(), handle, tab);
+async function openFile(file, handle = null, tab = 'cases') {
+  const bytes = await file?.arrayBuffer().catch(() => null);
+  return bytes ? openText(decodeFile(bytes), file.name, { handle, tab }) : showError(UNREADABLE, (file ?? handle).name);
+}
+const openHandle = async (handle, tab) => openFile(await handle.getFile().catch(() => null), handle, tab);
+const UNREADABLE = 'Он не читается. Возможно, это папка или файл сейчас занят другой программой.';
+
+/** Человек дал доступ к файлу на диске. Если это тот же самый файл, отметки остаются на месте. */
+async function connect(handle, tab) {
+  const bytes = await handle.getFile().then(file => file.arrayBuffer()).catch(() => null);
+  const { rows } = bytes ? readTransactions(decodeFile(bytes)) : {}, prints = new Set(rows?.map(printOf));
+  if (!app.result.rows.every(row => prints.has(printOf(row)))) return openHandle(handle, tab);
+  Object.assign(app, { handle, file: handle.name });
+}
 
 async function openExample(changes) {
   const text = await ownFile('data/transactions.csv').catch(() => null);
@@ -4276,17 +4385,22 @@ async function openExample(changes) {
 
 async function openText(text, name, { handle = null, tab = 'cases', example = false, ...changes } = {}) {
   if (looksLikeCoins(text)) {
-    return app.result ? openCoins(text, name) : showError('Это файл с кошельками. Сначала откройте банковские переводы, а его добавьте вторым.', name);
+    return app.result ? calmly(name, () => openCoins(text, name)) : showError('Это файл с кошельками. Сначала откройте банковские переводы, а его добавьте вторым.', name);
   }
   if (!example && !(await mayReplace())) return;
-  app.busy = true;
-  draw();
-  await new Promise(done => setTimeout(done, 30)); // даём экрану показать «Читаю», потом считаем
-  try {
+  await calmly(name, () => {
     const { rows, problems, problemCount, error } = readTransactions(text);
     if (error) return showError(error, name, problems);
     openRows(rows, name, { problems, problemCount, handle, tab, example, ...changes });
-  } catch (problem) {
+  });
+}
+
+/** Сначала даём экрану показать «Читаю файл», потом считаем. Ошибка внутри приложения прежние данные не портит. */
+async function calmly(name, work) {
+  app.busy = true;
+  draw();
+  await new Promise(done => setTimeout(done, 30));
+  try { work(); } catch (problem) {
     console.error(problem);
     showError('Внутри приложения что-то сломалось на этом файле. Прежние данные на месте.', name);
   }
@@ -4295,17 +4409,25 @@ async function openText(text, name, { handle = null, tab = 'cases', example = fa
 /** Второй файл: переводы на кошельки. Оценки он не меняет, только показывает, куда деньги ушли из банка. */
 function openCoins(text, name, example = false) {
   const { rows: coins, error, problemCount, problems } = readCoins(text);
+  app.busy = false;
+  if (error && app.crypto?.coins) return showError(`${error} Прежний файл с кошельками на месте.`, name, problems, COIN_COLUMNS);
+  forgetMarks('wallet:');
+  forgetTexts();
   app.crypto = error ? { file: name, error, problems: problems.slice(0, 3) } : { file: name, coins, wallets: findWallets(app.result, coins), problemCount, example };
   const [best] = app.crypto.wallets ?? [];
   go('cases', { list: 'wallet', ...(best ? { focus: { type: 'wallet', id: best.id }, selected: null } : { focus: app.last.cases ?? null }) });
 }
 
-const openCoinsExample = async () => openCoins(await ownFile('data/crypto.csv').catch(() => ''), 'crypto.csv', true);
+/** Файл точно с кошельками: если колонок не хватает, так и скажем. */
+const openCoinsText = (text, name, example) => calmly(name, () => openCoins(text, name, example));
+const openCoinsExample = async () => openCoinsText(await ownFile('data/crypto.csv').catch(() => ''), 'crypto.csv', true);
+const forgetMarks = start => { for (const key of [...app.marked]) if (key.startsWith(start)) app.marked.delete(key); };
 
 /** Убрать второй файл. Если смотрели на кошелёк, показывать больше нечего. */
 function forgetCoins() {
   app.crypto = null;
-  for (const key of [...app.marked]) if (key.startsWith('wallet:')) app.marked.delete(key);
+  forgetMarks('wallet:');
+  forgetTexts();
   if (app.last.cases?.type === 'wallet') delete app.last.cases;
   go('cases', { list: 'case', selected: null, focus: app.focus?.type === 'wallet' ? null : app.focus });
 }
@@ -4340,7 +4462,7 @@ function forgetFile() {
 /** В файл дописали строки. Если человек сейчас работает с экраном, не дёргаем его: пересчитаем при следующем нажатии. */
 function updateRows(rows) {
   fresh = rows;
-  if (!document.hidden && app.tab !== 'dog') return;
+  if ((!document.hidden && app.tab !== 'dog') || covered()) return;
   applyRows();
   draw();
 }
@@ -4357,14 +4479,15 @@ function applyRows() {
     last: { cases: move(app.last.cases), accounts: move(app.last.accounts) }, path: app.path.map(step),
     marked: new Set(marks.filter(Boolean).map(({ type, id }) => `${type}:${id}`)),
   });
+  settle(app.list);
 }
 
 /** Плохой файл не ломает приложение: показываем причину, а прежние данные остаются. */
-function showError(text, name, problems = []) {
-  Object.assign(app, { error: { text, name, problems: problems.slice(0, 3) }, busy: false });
+function showError(text, name, problems = [], columns = COLUMNS) {
+  Object.assign(app, { error: { text, name, columns, problems: problems.slice(0, 3) }, busy: false });
   draw();
 }
-return { onChange, redraw, onOpen, onLosingMarks, mayReplace, go, follow, choose, select, open, goBack, graphTarget, openFromAddress, openFile, openHandle, openExample, openText, openCoins, openCoinsExample, forgetCoins, walletsOf, openRows, putAside, bringBack, forgetFile, updateRows, applyRows };
+return { onChange, redraw, closeError, onOpen, onLosingMarks, mayReplace, go, follow, choose, select, open, goBack, graphTarget, openFromAddress, openFile, openHandle, connect, openExample, openText, openCoinsText, openCoinsExample, forgetCoins, walletsOf, openRows, putAside, bringBack, forgetFile, updateRows, applyRows };
 })();
 
 // src/ui/dom.js
@@ -4508,6 +4631,9 @@ class Alarms {
     }
   }
 
+  /** Перевод исправили или убрали из файла: тревога о нём больше не нужна. */
+  keep(test) { this.list = this.list.filter(({ item }) => item.rows.every(test)); }
+
   get current() { return this.list[0] ?? null; }
   get waiting() { return Math.max(0, this.list.length - 1); }
 
@@ -4556,7 +4682,7 @@ return { trailTo, usualWait, nextStep };
 const src_dog_duty_js = (() => {
 // Дежурство: переводы приходят один за другим, и пёс каждый раз знает только то, что уже случилось.
 const { analyze } = src_core_analyze_js;
-const { hour, usualAmount } = src_core_ledger_js;
+const { hour, printOf, usualAmount } = src_core_ledger_js;
 const { nextStep, trailTo, usualWait } = src_core_next_js;
 const { CALM } = src_core_nose_js;
 
@@ -4568,7 +4694,15 @@ class Duty {
     this.rows = past.slice(-MEMORY).map(copy);
     this.threshold = threshold;
     this.trusted = new Set(); // счета, про которые человек сказал «это свои»
-    this.known = new Set(this.rows.map(row => row.id));
+    this.known = new Set(past.map(printOf));
+  }
+
+  /** Файл прочитали заново, rows это он весь. Что из него убрали или исправили, забываем, а новое обнюхиваем как обычно. */
+  reread(rows) {
+    const now = new Set(rows.map(printOf)), stays = row => now.has(printOf(row));
+    this.rows = this.rows.filter(stays);
+    this.known = new Set([...this.known].filter(print => now.has(print)));
+    return this.add(rows);
   }
 
   /**
@@ -4576,10 +4710,10 @@ class Duty {
    * [{ item: дело, row: новый перевод, trail: след до этого места, next: когда ждать следующий шаг, accounts: счета, какими пёс их знает сейчас }]
    */
   add(rows) {
-    const fresh = rows.filter(row => !this.known.has(row.id)).map(copy);
+    const fresh = rows.filter(row => !this.known.has(printOf(row))).map(copy);
     if (!fresh.length) return [];
     const isNew = new Set(fresh.map(row => row.id));
-    for (const id of isNew) this.known.add(id);
+    for (const row of fresh) this.known.add(printOf(row));
     this.rows = [...this.rows, ...fresh].sort((a, b) => a.time - b.time).slice(-MEMORY);
 
     const { cases, accounts } = analyze(this.rows);
@@ -4745,11 +4879,31 @@ function eyesText({ file, watching, looking }) {
   return `видит ${list.length === 1 ? `только ${list[0]}` : `${list.slice(0, -1).join(', ')} и ${list.at(-1)}`}`;
 }
 
-const SECRET = /([A-Z]{2,}\d+|\d[\d\u00A0]*\u00A0₸)/;
+const PRIVATE = /\d[\d\u00A0]*\u00A0₸|[\p{L}\d][\p{L}\d_-]*/gu;
+const pieces = new WeakMap(); // разбор файла → номера, которые состоят из нескольких слов, по кусочкам: «KZ75 125K ZT10»
 
-/** Делим текст на обычное и личное (суммы и номера счетов), чтобы личное можно было засыпать снегом. */
-const splitSecrets = text => text.split(SECRET).filter(Boolean).map(part => ({ text: part, secret: SECRET.test(part) }));
-return { bills, alarmText, accountText, eyesText, splitSecrets };
+/** Это слово номер счёта или операции из открытого файла? */
+function isNumber(word, result) {
+  if (!result || !/\d/.test(word)) return false;
+  if (!pieces.has(result)) {
+    const ids = [...result.accounts.keys(), ...result.rows.map(({ id }) => id)];
+    pieces.set(result, new Set(ids.flatMap(id => [id, ...(id.match(PRIVATE) ?? []).filter(piece => piece.length > 3)])));
+  }
+  return pieces.get(result).has(word);
+}
+
+/** Делим текст на обычное и личное (суммы и номера), чтобы личное можно было засыпать снегом. isId(слово): это номер? */
+function splitSecrets(text, isId) {
+  const parts = [];
+  let done = 0;
+  for (const { 0: found, index } of text.matchAll(PRIVATE)) {
+    if (!found.endsWith('₸') && !isId(found)) continue;
+    parts.push({ text: text.slice(done, index) }, { text: found, secret: true });
+    done = index + found.length;
+  }
+  return [...parts, { text: text.slice(done) }].filter(part => part.text);
+}
+return { bills, alarmText, accountText, eyesText, isNumber, splitSecrets };
 })();
 
 // src/dog/voice.js
@@ -5567,7 +5721,9 @@ const VIEWS = {
 
   /** Ответ на вставленный номер счёта. */
   account: ({ id }, { result }) => {
-    const account = result.accounts.get(id), { score, level } = account.risk, hot = score >= HOT;
+    const account = result.accounts.get(id);
+    if (!account) return VIEWS.missing({ text: id }); // файл на диске заменили, пока человек читал ответ
+    const { score, level } = account.risk, hot = score >= HOT;
     const base = { title: `${id}, ${account.role}`, score, level: `${capital(level.name)} риск.`, text: accountText(account), close: true };
     if (account.shop) {
       const count = new Set(account.in.map(row => row.from)).size;
@@ -5582,7 +5738,9 @@ const VIEWS = {
 
   /** Ответ на номер операции. */
   row: ({ id }, { result }) => {
-    const row = result.rows.find(item => item.id === id), { score, level, reasons } = row.risk, hot = score >= HOT;
+    const row = result.rows.find(item => item.id === id);
+    if (!row) return VIEWS.missing({ text: id });
+    const { score, level, reasons } = row.risk, hot = score >= HOT;
     return {
       title: `${id}, ${money(row.amount)}`, score, level: `${capital(level.name)} риск.`, text: [`${reasons[0].text}.`], close: true,
       ...(hot && { actions: [PATH, MARK], short: PATH }),
@@ -5598,12 +5756,17 @@ const VIEWS = {
   }),
 
   /** Пёс смотрит на показанное окно или прочитал вставленный текст с несколькими номерами. */
-  seen: ({ ids, pasted }, { result }) => ({
-    title: pasted ? `В этом тексте ${bills(ids.length)} из файла` : ids.length ? `Вижу на экране ${bills(ids.length)} из файла` : 'Смотрю на ваше окно', close: pasted,
-    ...(ids.length ? { note: 'Остальное прочитать не могу.' } : { text: ['Номеров из файла пока не вижу, а остальное прочитать не могу.'] }),
-    seen: ids.map(id => result.accounts.get(id)).sort((a, b) => b.risk.score - a.risk.score),
-    picture: ids.length ? { mood: 'calm', pose: 'stand', spot: 0.128, stopAt: 0.29, size: 0.9, tags: false, hideSmall: true } : { ...ALONE, sun: false, size: 1, pose: 'stand', look: 'around' },
-  }),
+  seen: ({ ids, pasted }, { result }) => {
+    const seen = ids.map(id => result.accounts.get(id)).filter(Boolean).sort((a, b) => b.risk.score - a.risk.score), count = bills(seen.length);
+    return {
+      title: pasted ? `В этом тексте ${count} из файла` : seen.length ? `Вижу на экране ${count} из файла` : 'Смотрю на ваше окно', close: pasted,
+      ...(seen.length ? { note: 'Остальное прочитать не могу.' } : { text: ['Номеров из файла пока не вижу, а остальное прочитать не могу.'] }),
+      seen,
+      picture: seen.length
+        ? { mood: 'calm', pose: 'stand', spot: 0.128, stopAt: 0.29, size: 0.9, tags: false, hideSmall: true }
+        : { ...ALONE, sun: false, size: 1, pose: 'stand', look: 'around' },
+    };
+  },
 
   /** Ответ на вопрос «Что ты видишь?» прямо в окошке. */
   eyes: (view, { eyes, result }) => ({
@@ -5651,7 +5814,7 @@ const { levelOf } = src_core_score_js;
 const { SPEED } = src_dog_show_js;
 const { el, fill } = src_ui_dom_js;
 const { steppe } = src_dog_steppe_js;
-const { splitSecrets } = src_dog_talk_js;
+const { isNumber, splitSecrets } = src_dog_talk_js;
 const { VIEWS } = src_dog_views_js;
 
 const FRAME = 33;       // не чаще 30 кадров в секунду
@@ -5735,7 +5898,8 @@ function dogWindow({ data, home, on = {}, still = false }) {
       el(`span.score.${risk.level.id}`, null, String(risk.score))))));
 
   /** Суммы и номера кладём отдельно: их может закрыть снег. */
-  const words = text => splitSecrets(text).map(part => (part.secret ? el('span.secret', { tabindex: data.hide ? 0 : null }, part.text) : part.text));
+  const words = text => splitSecrets(text, word => word === view.text || isNumber(word, data.result))
+    .map(part => (part.secret ? el('span.secret', { tabindex: data.hide ? 0 : null }, part.text) : part.text));
 
   /** Сценке отдаём место между словами и кнопками. */
   function layout() {
@@ -5868,56 +6032,6 @@ async function lookAtWindow(names, { onSee, onEnd, clock = window }) {
 return { canLook, lookAtWindow };
 })();
 
-// src/core/search.js
-const src_core_search_js = (() => {
-// Поиск по счетам, операциям, датам и суммам.
-// Понимает «асс0162» русскими буквами, «24 ноября», «24.11» и «476 000».
-const { channelName, dayAndClock, money } = src_core_words_js;
-
-// Буквы, которые в русском и в латинице выглядят одинаково. Номер счёта часто набирают, забыв сменить раскладку.
-const TWINS = { а: 'a', в: 'b', с: 'c', е: 'e', ё: 'e', н: 'h', к: 'k', м: 'm', о: 'o', р: 'p', т: 't', х: 'x', у: 'y', і: 'i' };
-const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
-
-const DAY_MONTH = new RegExp(`(\\d{1,2}) (${MONTHS.join('|')})[а-я]*`, 'g');
-
-const two = value => String(value).padStart(2, '0');
-const twins = text => text.replace(/[авсеёнкмортхуі]/g, letter => TWINS[letter]);
-
-/** Приводим к одному виду и то, что ищут, и то, где ищут: тогда их можно просто сравнить. */
-function simplify(text) {
-  return twins(String(text).toLowerCase().replace(/\u00A0/g, ' ')
-    .replace(DAY_MONTH, (all, day, month) => date(day, MONTHS.indexOf(month) + 1))
-    .replace(/\b\d{4}-(\d\d)-(\d\d)\b/g, (all, month, day) => date(day, month))
-    .replace(/(?<![\d.])(\d{1,2})\.(\d{1,2})(\.\d{2,4})?(?![\d.])/g, (all, day, month) => date(day, month))
-    .replace(/(?<![\d\p{L}.,:])\d{1,3}( \d{3})+(?!\d)/gu, sum => sum.replaceAll(' ', '')));
-}
-const date = (day, month) => `${two(Number(day))}.${two(Number(month))}`;
-
-const texts = new WeakMap(); // текст для поиска собираем один раз, на большом файле это заметно
-
-/** partsOf(item): кусочки текста, по которым этот предмет можно найти. */
-function search(list, query, partsOf) {
-  const words = simplify(query).split(/[\s,;₸]+/).filter(Boolean);
-  if (!words.length) return list;
-  return list.filter(item => {
-    if (!texts.has(item)) texts.set(item, simplify(partsOf(item).join(' | ')));
-    const text = texts.get(item);
-    return words.every(word => text.includes(word));
-  });
-}
-
-/** По этим словам ищем перевод и в таблице, и в списке рисков. */
-const rowParts = row => [row.id, row.from, row.to, row.city, channelName(row.channel), money(row.amount), dayAndClock(row.time)];
-
-/** Номер счёта из файла по тому, что набрал человек. null, если такого нет. */
-function findAccount(accounts, text) {
-  const typed = twins(text.trim().toLowerCase());
-  for (const id of accounts.keys()) if (twins(id.toLowerCase()) === typed) return id;
-  return null;
-}
-return { twins, search, rowParts, findAccount };
-})();
-
 // src/dog/sniff.js
 const src_dog_sniff_js = (() => {
 // Человек вставил кусок текста. Ищем в нём номера счетов и операций из открытого файла.
@@ -6045,11 +6159,12 @@ const { bark } = src_dog_voice_js;
 const { pickFile, watchFile } = src_dog_watch_file_js;
 const { dogWindow } = src_dog_window_js;
 const { lookAtWindow } = src_eyes_look_js;
-const { applyRows, forgetFile, go, onOpen, open, openFile, openHandle, redraw, updateRows } = src_ui_app_js;
+const { printOf } = src_core_ledger_js;
+const { applyRows, connect, forgetFile, go, onOpen, open, openFile, openHandle, redraw, updateRows } = src_ui_app_js;
 const { answer, target } = src_ui_dog_answers_js;
 const { DEFAULTS, clearSettings, saveSettings, savedSettings } = src_ui_dog_settings_js;
 const { isMarked, setMark } = src_ui_marks_js;
-const { app } = src_ui_state_js;
+const { app, find } = src_ui_state_js;
 
 const PAUSE = 7000; // сколько решение остаётся на экране, чтобы его можно было вернуть
 
@@ -6122,6 +6237,7 @@ function press(id, view) {
 function showPath(view) {
   applyRows();
   const { type, id } = target(view);
+  if (!find({ type, id })) return dog.home(); // файл на диске заменили, и этого в нём больше нет
   if (view.kind === 'alarm') { view.alarm.seen = true; dog.home(); }
   window.focus();
   open(type, id);
@@ -6179,7 +6295,7 @@ async function watch(on) {
   real.chosen = true;
   if (on && !app.handle) {
     const handle = await pickFile().catch(() => null);
-    if (handle) await openHandle(handle, 'dog');
+    if (handle) await connect(handle, 'dog');
   }
   if (on && app.handle && app.result) {
     real.duty = new Duty(app.result.rows, post.limit);
@@ -6194,13 +6310,15 @@ function guard() {
   stopWatching();
   stopWatching = watchFile(app.handle, {
     clock: here(),
-    onTrouble: text => { post.trouble = text; changed(); },
+    onTrouble: text => { if (post.trouble !== text) { post.trouble = text; changed(); } },
     onRows: rows => {
+      const now = new Set(rows.map(printOf)), stays = row => now.has(printOf(row)), old = app.result.rows, news = real.duty.reread(rows);
       post.trouble = '';
-      const news = real.duty.add(rows);
-      if (rows.length !== app.result.rows.length) updateRows(rows);
+      real.alarms.keep(stays);
+      if (rows.length !== old.length || !old.every(stays)) updateRows(rows);
       raise(real, news);
-      if (!news.length && dog.view.kind === 'doze') dog.refresh();
+      if (!news.length && (dog.view.kind === 'doze' || !old.every(stays))) dog.home(); // часть строк исчезла: вдруг окошко говорит как раз о них
+      tell();
     },
   });
 }
@@ -6209,6 +6327,17 @@ function stopGuard() {
   stopWatching();
   stopWatching = () => {};
   post.watching = false;
+}
+
+/** На время обучения пёс откладывает свои дела. Возвращает функцию, которая вернёт и тревоги, и слежку за файлом. */
+function pausePost() {
+  const saved = { ...real }, { watching } = post;
+  return () => {
+    Object.assign(real, saved);
+    if (watching) { post.watching = true; guard(); }
+    dog.home();
+    tell();
+  };
 }
 
 /** Показать псу одно окно или закрыть ему глаза. */
@@ -6320,14 +6449,14 @@ onOpen(() => {
   stopShow();
   tell();
 });
-return { post, onPost, waitingAlarms, data, dog, stand, watch, look, startShow, stopShow, setLimit, setSound, setHide, forget };
+return { post, onPost, waitingAlarms, data, dog, stand, watch, pausePost, look, startShow, stopShow, setLimit, setSound, setHide, forget };
 })();
 
 // src/crypto/words.js
 const src_crypto_words_js = (() => {
 // Что сказать про кошелёк: история, совет и строки для карточек. Везде «похоже», потому что это только совпадение суммы и времени.
 const { distinct, total } = src_core_ledger_js;
-const { DAY, after, clock, day, money, period, plural, times, transfers } = src_core_words_js;
+const { DAY, after, day, money, period, plural, times, transfers } = src_core_words_js;
 const { daysIn } = src_crypto_match_js;
 
 const countWallets = count => plural(count, 'кошелёк', 'кошелька', 'кошельков');
@@ -6348,12 +6477,6 @@ function aboutWallet({ id, links, cases, amount, tries, lucky }) {
       ? `${check} и узнайте у биржи, чей это кошелёк`
       : 'Ничего: дел за этими переводами нет. Похоже, человек просто покупает криптовалюту',
   };
-}
-
-/** Одно совпадение: «15 ноября в 15:30 ушли через банкомат, счёт ACC0060. В 16:04 пришли на кошелёк» */
-function aboutMatch({ coin, row }) {
-  const how = row.channel === 'atm' ? 'ушли через банкомат, счёт' : 'ушли на счёт';
-  return `${day(row.time)} в ${clock(row.time)} ${how} ${row.to}. В ${clock(coin.time)} пришли на кошелёк`;
 }
 
 /**
@@ -6397,7 +6520,7 @@ function whyNothing(coins, rows) {
   }
   return daysIn(rows) < 2 ? 'В банковском файле только один день, поэтому отличить след от совпадения нельзя.' : null;
 }
-return { aboutWallet, aboutMatch, trace, boughtBy, aboutCoins };
+return { aboutWallet, trace, boughtBy, aboutCoins };
 })();
 
 // src/ui/coins-box.js
@@ -6407,14 +6530,14 @@ const { decodeFile } = src_core_csv_js;
 const { plural } = src_core_words_js;
 const { COIN_COLUMNS } = src_crypto_read_js;
 const { aboutCoins } = src_crypto_words_js;
-const { forgetCoins, openCoins, openCoinsExample } = src_ui_app_js;
+const { forgetCoins, openCoinsExample, openCoinsText } = src_ui_app_js;
 const { app } = src_ui_state_js;
 const { el } = src_ui_dom_js;
 
 function chooseCoins() {
   const input = el('input', { type: 'file', accept: '.csv,text/csv', onchange: async () => {
     const [file] = input.files;
-    if (file) openCoins(decodeFile(await file.arrayBuffer()), file.name);
+    if (file) openCoinsText(decodeFile(await file.arrayBuffer()), file.name);
   } });
   input.click();
 }
@@ -8374,7 +8497,6 @@ return { menu };
 const src_ui_save_menu_js = (() => {
 // Что можно забрать из приложения: отчёт, таблица для Excel, оценки и картинка графа.
 const { resultsCsv } = src_core_results_js;
-const { plural } = src_core_words_js;
 const { openReport } = src_report_open_js;
 const { reasonsCsv } = src_report_table_js;
 const { app } = src_ui_state_js;
@@ -8391,7 +8513,7 @@ const COUNT = 10; // столько дел попадёт в отчёт, есл�
 const saveMenu = ({ graph = true } = {}) => menu([icon('save'), el('span', null, 'Скачать'), icon('down')], [
   { title: 'Отчёт PDF', note: app.marked.size ? 'то, что вы отметили' : `${COUNT} самых опасных дел`, icon: 'report', onclick: openReport },
   { title: 'Таблица для Excel', note: 'переводы, оценки и причины', icon: 'rows', onclick: saveTable },
-  { title: 'Оценки results.csv', note: plural(app.result.rows.length, 'перевод', 'перевода', 'переводов'), icon: 'file', onclick: saveScores },
+  { title: 'Оценки results.csv', note: 'номер перевода и оценка', icon: 'file', onclick: saveScores },
   graph && { title: 'Картинка графа', note: 'PNG для письма', icon: 'picture', onclick: savePhoto },
 ], { id: 'save', label: 'Скачать' });
 return { saveTable, saveScores, saveMenu };
@@ -8594,10 +8716,9 @@ const { el } = src_ui_dom_js;
 
 async function chooseFile(tab) {
   if (!canWatch()) return plainChoice(tab);
-  try {
-    const handle = await pickFile();
-    if (handle) await openHandle(handle, tab);
-  } catch { plainChoice(tab); }
+  let handle;
+  try { handle = await pickFile(); } catch { return plainChoice(tab); }
+  if (handle) await openHandle(handle, tab);
 }
 
 function plainChoice(tab) {
@@ -8610,7 +8731,6 @@ return { chooseFile };
 // src/ui/welcome.js
 const src_ui_welcome_js = (() => {
 // Первый экран. Файла ещё нет: открыть свой, взять пример или пройти обучение.
-const { COLUMNS } = src_core_csv_js;
 const { go, openExample } = src_ui_app_js;
 const { app } = src_ui_state_js;
 const { el } = src_ui_dom_js;
@@ -8644,7 +8764,7 @@ function errorBox() {
     el('p', null, error.text),
     error.problems.length > 0 && problemList(error.problems),
     el('details', null, el('summary', null, 'Какие колонки нужны'),
-      el('table', null, COLUMNS.map(column => el('tr', null, el('th', null, column.key), el('td', null, column.title), el('td', null, column.example))))));
+      el('table', null, error.columns.map(column => el('tr', null, el('th', null, column.key), el('td', null, column.title), el('td', null, column.example))))));
 }
 
 const problemList = problems => el('ul', null, problems.map(({ line, text }) => el('li', null, `Строка ${line}: ${text}`)));
@@ -9102,7 +9222,7 @@ const { money, number, times } = src_core_words_js;
 const { readAnswers } = src_fox_answers_js;
 const { addUp, checkTown, compare } = src_fox_check_js;
 const { addCoins, checkCoins } = src_fox_coins_js;
-const { mayReplace, open, openRows } = src_ui_app_js;
+const { mayReplace, onOpen, open, openRows } = src_ui_app_js;
 const { app } = src_ui_state_js;
 const { choice, download, el, fill, shown, whenShown } = src_ui_dom_js;
 const { icon } = src_ui_icons_js;
@@ -9112,6 +9232,8 @@ const { badge } = src_ui_score_js;
 const MANY = 60, SHOWN = 6;
 const chance = (from, to) => from + Math.floor(Math.random() * (to - from));
 const view = { seed: chance(1000, 10_000), first: 5000, hard: false, one: null, many: null, answers: null }; // first: номер первого из шестидесяти городов, те же проверяет npm run check
+
+onOpen(() => { view.answers = null; }); // ответы были к прежнему файлу
 
 function checkScreen() {
   const screen = el('section.page');
@@ -9203,10 +9325,10 @@ function ownAnswers(refresh) {
     const { truth, known, error } = readAnswers(decodeFile(await input.files[0].arrayBuffer()));
     const rows = app.result.rows.filter(row => known.has(row.id));
     const problem = error ?? (rows.length ? null : 'Номера операций в ответах не совпали ни с одним переводом из открытого файла.');
-    view.answers = problem ? { problem, file: app.file } : { ...compare(rows, truth), file: app.file };
+    view.answers = problem ? { problem } : compare(rows, truth);
     refresh();
   } });
-  const { answers } = view, show = answers?.file === app.file && answers;
+  const { answers: show } = view;
   const openRow = row => open('row', row.id);
   return el('section', null,
     el('header.page-head', null, el('h2', null, 'Ваши правильные ответы'), el('button', { type: 'button', disabled: !app.result, onclick: () => input.click() }, 'Выбрать файл с ответами'), input),
@@ -10051,6 +10173,7 @@ const src_tour_tour_js = (() => {
 const { bringBack, onOpen, openExample, putAside } = src_ui_app_js;
 const { app } = src_ui_state_js;
 const { chooseFile } = src_ui_file_button_js;
+const { pausePost } = src_ui_post_js;
 const { coach } = src_tour_coach_js;
 const { playFilm } = src_tour_film_js;
 const { lesson } = src_tour_steps_js;
@@ -10085,10 +10208,10 @@ function finish() {
 }
 
 async function practice() {
-  const own = app.result && !app.example ? putAside() : null;
+  const own = app.result && !app.example ? putAside() : null, resume = pausePost();
   busy = true;
   await openExample();
-  coach(lesson({ own }), { onEnd: () => { finish(); if (own) bringBack(own); } });
+  coach(lesson({ own }), { onEnd: () => { finish(); if (own) { bringBack(own); resume(); } } });
 }
 return { firstTime, startTour };
 })();
@@ -10096,7 +10219,7 @@ return { firstTime, startTour };
 // src/main.js
 const src_main_js = (() => {
 // Начало приложения: панель слева, переключение экранов, перетаскивание файла.
-const { onChange, onLosingMarks, openFile, openFromAddress, openHandle, redraw } = src_ui_app_js;
+const { closeError, onChange, onLosingMarks, openFile, openFromAddress, openHandle, redraw } = src_ui_app_js;
 const { ask } = src_ui_ask_js;
 const { app } = src_ui_state_js;
 const { onPost } = src_ui_post_js;
@@ -10128,7 +10251,7 @@ function work() {
 const screen = () => {
   if (app.busy) return reading();
   if (!app.result && ['cases', 'accounts', 'rows'].includes(app.tab)) return welcome(doors());
-  return [app.error && el('div.notice', null, errorBox(), el('button.icon.quiet', { type: 'button', 'aria-label': 'Закрыть', onclick: () => { app.error = null; redraw(); } }, icon('close'))), SCREENS[app.tab]()];
+  return [app.error && el('div.notice', null, errorBox(), el('button.icon.quiet', { type: 'button', 'aria-label': 'Закрыть', onclick: closeError }, icon('close'))), SCREENS[app.tab]()];
 };
 
 let before = {}; // что было на экране до этого
@@ -10143,7 +10266,7 @@ onChange(part => {
   const scroll = same && main.querySelector('.detail, .page')?.scrollTop;
   document.title = app.result ? `${titleOf(tab)}, Тазы` : 'Тазы';
   document.body.classList.toggle('bare', !app.result && ['cases', 'accounts', 'rows'].includes(tab));
-  drawRail(rail, doors());
+  keepFocus(rail, () => drawRail(rail, doors()));
   const show = () => { fill(main, screen()); shown(); };
   if (sameTab) keepFocus(main, show); else show();
   const page = main.querySelector('.detail, .page');
@@ -10153,7 +10276,7 @@ onChange(part => {
 });
 
 onPost(() => {
-  drawRail(rail, doors());
+  keepFocus(rail, () => drawRail(rail, doors()));
   if (app.tab === 'dog') refreshDogScreen();
 });
 

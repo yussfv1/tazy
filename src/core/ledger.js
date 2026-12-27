@@ -115,6 +115,9 @@ export function groupBy(list, key) {
   return groups;
 }
 
+/** По этой строчке узнаём тот же самый перевод. Одного номера мало: в новом файле с него могли начать другой день, а сумму исправить. */
+export const printOf = ({ id, time, from, to, amount, channel, city, age }) => [id, time, from, to, amount, channel, city, age].join('|');
+
 /** Быстрая сумма любого куска списка: sums(list)(from, to). */
 export function sums(list) {
   const upTo = new Float64Array(list.length + 1);

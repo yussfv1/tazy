@@ -112,8 +112,11 @@ export function waysToCut(picture, shape) {
   return ways;
 }
 
-/** Знаки одной строки, которые стоят рядом и одной высоты, собираем в цепочки. Так выглядят цифры и большие буквы. */
-export function chains(shapes) {
+/**
+ * Знаки одной строки, которые стоят рядом и одной высоты, собираем в цепочки. Так выглядят цифры и большие буквы.
+ * reach: как далеко может стоять следующий знак, в долях высоты
+ */
+export function chains(shapes, reach) {
   const sorted = [...shapes].sort((a, b) => a.x0 - b.x0), last = new Map(), found = [];
   for (const shape of sorted) {
     const height = shape.y1 - shape.y0, slack = 1 + height * 0.1;
@@ -122,7 +125,7 @@ export function chains(shapes) {
       const chain = last.get(`${shape.dark} ${bottom}`), before = chain?.at(-1);
       if (!before || Math.abs(before.y0 - shape.y0) > slack) continue;
       const gap = shape.x0 - before.x1;
-      if (gap < -2 || gap > height * 0.65 || (best && gap >= best.gap)) continue;
+      if (gap < -2 || gap > height * reach || (best && gap >= best.gap)) continue;
       best = { chain, gap, key: `${shape.dark} ${bottom}` };
     }
     const chain = best?.chain ?? [];

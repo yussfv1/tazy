@@ -56,7 +56,9 @@ export const VIEWS = {
 
   /** Ответ на вставленный номер счёта. */
   account: ({ id }, { result }) => {
-    const account = result.accounts.get(id), { score, level } = account.risk, hot = score >= HOT;
+    const account = result.accounts.get(id);
+    if (!account) return VIEWS.missing({ text: id }); // файл на диске заменили, пока человек читал ответ
+    const { score, level } = account.risk, hot = score >= HOT;
     const base = { title: `${id}, ${account.role}`, score, level: `${capital(level.name)} риск.`, text: accountText(account), close: true };
     if (account.shop) {
       const count = new Set(account.in.map(row => row.from)).size;
@@ -71,7 +73,9 @@ export const VIEWS = {
 
   /** Ответ на номер операции. */
   row: ({ id }, { result }) => {
-    const row = result.rows.find(item => item.id === id), { score, level, reasons } = row.risk, hot = score >= HOT;
+    const row = result.rows.find(item => item.id === id);
+    if (!row) return VIEWS.missing({ text: id });
+    const { score, level, reasons } = row.risk, hot = score >= HOT;
     return {
       title: `${id}, ${money(row.amount)}`, score, level: `${capital(level.name)} риск.`, text: [`${reasons[0].text}.`], close: true,
       ...(hot && { actions: [PATH, MARK], short: PATH }),
@@ -87,12 +91,17 @@ export const VIEWS = {
   }),
 
   /** Пёс смотрит на показанное окно или прочитал вставленный текст с несколькими номерами. */
-  seen: ({ ids, pasted }, { result }) => ({
-    title: pasted ? `В этом тексте ${bills(ids.length)} из файла` : ids.length ? `Вижу на экране ${bills(ids.length)} из файла` : 'Смотрю на ваше окно', close: pasted,
-    ...(ids.length ? { note: 'Остальное прочитать не могу.' } : { text: ['Номеров из файла пока не вижу, а остальное прочитать не могу.'] }),
-    seen: ids.map(id => result.accounts.get(id)).sort((a, b) => b.risk.score - a.risk.score),
-    picture: ids.length ? { mood: 'calm', pose: 'stand', spot: 0.128, stopAt: 0.29, size: 0.9, tags: false, hideSmall: true } : { ...ALONE, sun: false, size: 1, pose: 'stand', look: 'around' },
-  }),
+  seen: ({ ids, pasted }, { result }) => {
+    const seen = ids.map(id => result.accounts.get(id)).filter(Boolean).sort((a, b) => b.risk.score - a.risk.score), count = bills(seen.length);
+    return {
+      title: pasted ? `В этом тексте ${count} из файла` : seen.length ? `Вижу на экране ${count} из файла` : 'Смотрю на ваше окно', close: pasted,
+      ...(seen.length ? { note: 'Остальное прочитать не могу.' } : { text: ['Номеров из файла пока не вижу, а остальное прочитать не могу.'] }),
+      seen,
+      picture: seen.length
+        ? { mood: 'calm', pose: 'stand', spot: 0.128, stopAt: 0.29, size: 0.9, tags: false, hideSmall: true }
+        : { ...ALONE, sun: false, size: 1, pose: 'stand', look: 'around' },
+    };
+  },
 
   /** Ответ на вопрос «Что ты видишь?» прямо в окошке. */
   eyes: (view, { eyes, result }) => ({

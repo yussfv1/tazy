@@ -48,8 +48,9 @@ export function findWallets({ rows, accounts }, coins) {
  * @returns rate: доля сдвигов, где совпало не хуже, others: сколько весило бы совпадение после каждого сдвига
  */
 function howRare(delay, tries) {
-  const hits = tries.filter(Number.isFinite);
-  const rate = time => (Number.isFinite(time) ? (1 + hits.filter(hit => hit <= time).length) / (1 + tries.length) : 1);
+  const hits = tries.filter(Number.isFinite).sort((a, b) => a - b);
+  const upTo = time => lowerBound(hits, time + 1, hit => hit); // время целое, поэтому «+ 1» значит «не позже»
+  const rate = time => (Number.isFinite(time) ? (1 + upTo(time)) / (1 + tries.length) : 1);
   const weigh = time => -Math.log(rate(time));
   return { rate: rate(delay), weight: weigh(delay), others: tries.map(weigh) };
 }
@@ -81,7 +82,9 @@ export const daysIn = rows => Math.floor(rows.at(-1).time / DAY) - Math.floor(ro
 /** Другие дни того же файла, каждый ещё и на часы раньше и позже. */
 function allShifts(days) {
   const shifts = [], step = Math.min(STEP, days * SIDE * 2 / ENOUGH);
-  for (let day = 1; day < Math.min(days, MAX_DAYS); day++) for (let side = -SIDE; side <= SIDE; side += step) shifts.push(day * DAY + side);
+  for (let day = 1; day < Math.min(days, MAX_DAYS); day++) {
+    for (let side = -SIDE; side <= SIDE; side += step) shifts.push(Math.round(day * DAY + side));
+  }
   return shifts;
 }
 

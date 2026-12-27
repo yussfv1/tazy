@@ -9,11 +9,12 @@ import { bark } from '../dog/voice.js';
 import { pickFile, watchFile } from '../dog/watch-file.js';
 import { dogWindow } from '../dog/window.js';
 import { lookAtWindow } from '../eyes/look.js';
-import { applyRows, forgetFile, go, onOpen, open, openFile, openHandle, redraw, updateRows } from './app.js';
+import { printOf } from '../core/ledger.js';
+import { applyRows, connect, forgetFile, go, onOpen, open, openFile, openHandle, redraw, updateRows } from './app.js';
 import { answer, target } from './dog-answers.js';
 import { DEFAULTS, clearSettings, saveSettings, savedSettings } from './dog-settings.js';
 import { isMarked, setMark } from './marks.js';
-import { app } from './state.js';
+import { app, find } from './state.js';
 
 const PAUSE = 7000; // сколько решение остаётся на экране, чтобы его можно было вернуть
 
@@ -86,6 +87,7 @@ function press(id, view) {
 function showPath(view) {
   applyRows();
   const { type, id } = target(view);
+  if (!find({ type, id })) return dog.home(); // файл на диске заменили, и этого в нём больше нет
   if (view.kind === 'alarm') { view.alarm.seen = true; dog.home(); }
   window.focus();
   open(type, id);
@@ -143,7 +145,7 @@ export async function watch(on) {
   real.chosen = true;
   if (on && !app.handle) {
     const handle = await pickFile().catch(() => null);
-    if (handle) await openHandle(handle, 'dog');
+    if (handle) await connect(handle, 'dog');
   }
   if (on && app.handle && app.result) {
     real.duty = new Duty(app.result.rows, post.limit);
@@ -158,13 +160,15 @@ function guard() {
   stopWatching();
   stopWatching = watchFile(app.handle, {
     clock: here(),
-    onTrouble: text => { post.trouble = text; changed(); },
+    onTrouble: text => { if (post.trouble !== text) { post.trouble = text; changed(); } },
     onRows: rows => {
+      const now = new Set(rows.map(printOf)), stays = row => now.has(printOf(row)), old = app.result.rows, news = real.duty.reread(rows);
       post.trouble = '';
-      const news = real.duty.add(rows);
-      if (rows.length !== app.result.rows.length) updateRows(rows);
+      real.alarms.keep(stays);
+      if (rows.length !== old.length || !old.every(stays)) updateRows(rows);
       raise(real, news);
-      if (!news.length && dog.view.kind === 'doze') dog.refresh();
+      if (!news.length && (dog.view.kind === 'doze' || !old.every(stays))) dog.home(); // часть строк исчезла: вдруг окошко говорит как раз о них
+      tell();
     },
   });
 }
@@ -173,6 +177,17 @@ function stopGuard() {
   stopWatching();
   stopWatching = () => {};
   post.watching = false;
+}
+
+/** На время обучения пёс откладывает свои дела. Возвращает функцию, которая вернёт и тревоги, и слежку за файлом. */
+export function pausePost() {
+  const saved = { ...real }, { watching } = post;
+  return () => {
+    Object.assign(real, saved);
+    if (watching) { post.watching = true; guard(); }
+    dog.home();
+    tell();
+  };
 }
 
 /** Показать псу одно окно или закрыть ему глаза. */

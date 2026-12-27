@@ -1,6 +1,6 @@
 // Что сказать про кошелёк: история, совет и строки для карточек. Везде «похоже», потому что это только совпадение суммы и времени.
 import { distinct, total } from '../core/ledger.js';
-import { DAY, after, clock, day, money, period, plural, times, transfers } from '../core/words.js';
+import { DAY, after, day, money, period, plural, times, transfers } from '../core/words.js';
 import { daysIn } from './match.js';
 
 const countWallets = count => plural(count, 'кошелёк', 'кошелька', 'кошельков');
@@ -21,12 +21,6 @@ export function aboutWallet({ id, links, cases, amount, tries, lucky }) {
       ? `${check} и узнайте у биржи, чей это кошелёк`
       : 'Ничего: дел за этими переводами нет. Похоже, человек просто покупает криптовалюту',
   };
-}
-
-/** Одно совпадение: «15 ноября в 15:30 ушли через банкомат, счёт ACC0060. В 16:04 пришли на кошелёк» */
-export function aboutMatch({ coin, row }) {
-  const how = row.channel === 'atm' ? 'ушли через банкомат, счёт' : 'ушли на счёт';
-  return `${day(row.time)} в ${clock(row.time)} ${how} ${row.to}. В ${clock(coin.time)} пришли на кошелёк`;
 }
 
 /**

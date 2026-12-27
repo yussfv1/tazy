@@ -19,7 +19,7 @@ const server = createServer(async (request, response) => {
   try {
     const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
     const file = join(ROOT, path.endsWith('/') ? `${path}index.html` : path);
-    if (!file.startsWith(ROOT) || file.includes(`${sep}.`)) throw new Error('чужой путь');
+    if (!file.startsWith(ROOT) || file.slice(ROOT.length - 1).includes(`${sep}.`)) throw new Error('чужой путь');
     const body = await readFile(file);
     response.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' });
     response.end(body);
@@ -35,7 +35,7 @@ server.on('error', error => {
   server.listen(port, '127.0.0.1');
 });
 server.on('listening', () => {
-  const address = `http://localhost:${port}`;
+  const address = `http://127.0.0.1:${port}`; // не localhost: под этим именем может отвечать другая программа
   console.log(`Тазы ждёт здесь: ${address}\nОстановить: Ctrl+C`);
   if (process.argv.includes('--open')) openWindow(address);
 });

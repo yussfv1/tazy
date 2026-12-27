@@ -3,14 +3,14 @@ import { decodeFile } from '../core/csv.js';
 import { plural } from '../core/words.js';
 import { COIN_COLUMNS } from '../crypto/read.js';
 import { aboutCoins } from '../crypto/words.js';
-import { forgetCoins, openCoins, openCoinsExample } from './app.js';
+import { forgetCoins, openCoinsExample, openCoinsText } from './app.js';
 import { app } from './state.js';
 import { el } from './dom.js';
 
 export function chooseCoins() {
   const input = el('input', { type: 'file', accept: '.csv,text/csv', onchange: async () => {
     const [file] = input.files;
-    if (file) openCoins(decodeFile(await file.arrayBuffer()), file.name);
+    if (file) openCoinsText(decodeFile(await file.arrayBuffer()), file.name);
   } });
   input.click();
 }

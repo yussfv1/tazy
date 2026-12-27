@@ -7,6 +7,7 @@ const SURE = 0.07;         // а в среднем по номеру отлич�
 const DOUBT = 0.012;       // если другой знак подходит почти так же хорошо, пёс молчит: лучше пропустить, чем назвать чужой счёт
 const SHAPE_WEIGHT = 0.35; // насколько важна ширина знака
 const SPACE = { gap: 0.44, step: 1.02 }; // пробел это когда и промежуток широкий, и середины знаков далеко (в долях высоты)
+const REACH = { usual: 0.65, marks: 1.3 }; // как далеко стоит следующий знак. Если внутри номеров бывают чёрточки, то дальше: сами они не видны
 const FONTS = 3;           // сколько шрифтов с этого экрана проверяем подробно
 
 /**
@@ -15,14 +16,16 @@ const FONTS = 3;           // сколько шрифтов с этого экр
  */
 export function reader(names, samples) {
   const known = new Set(names), starts = new Set(names.flatMap(name => Array.from(name, (_, i) => name.slice(0, i + 1))));
+  const marks = [...new Set(names.join('').match(/[^\p{L}\d]/gu))]; // чёрточка или пробел внутри номера: на картинке это просто пустое место
 
   return image => {
-    const picture = toGray(image), lines = chains(findShapes(picture)).map(shapes => ({ shapes, ways: [] }));
+    const picture = toGray(image), reach = marks.length ? REACH.marks : REACH.usual;
+    const lines = chains(findShapes(picture), reach).map(shapes => ({ shapes, ways: [] }));
     const readAll = sets => {
       const found = [], used = new Map();
       for (const line of lines) for (let i = 0; i < line.shapes.length; i++) {
         if (!wordStart(line.shapes, i)) continue;
-        const word = readWord(line, i, picture, sets, starts, known);
+        const word = readWord(line, i, picture, sets, { starts, known, marks });
         if (!word) continue;
         const first = line.shapes[i], last = line.shapes[word.end - 1];
         found.push({ id: word.id, x: first.x0, y: first.y0, width: last.x1 - first.x0, height: first.y1 - first.y0 });
@@ -45,7 +48,7 @@ function wordStart(shapes, i) {
 const wordEnd = (shapes, i) => i === shapes.length || wordStart(shapes, i);
 
 /** Пробуем прочитать номер, который начинается со знака start. Шрифт берём тот, который подошёл лучше всего. */
-function readWord({ shapes, ways }, start, picture, sets, starts, known) {
+function readWord({ shapes, ways }, start, picture, sets, { starts, known, marks }) {
   let best = null;
   const cuts = i => (ways[i] ??= waysToCut(picture, shapes[i]).map(way => way.map(shape => toGrid(picture, shape))));
   const height = shapes[start].y1 - shapes[start].y0;
@@ -55,7 +58,11 @@ function readWord({ shapes, ways }, start, picture, sets, starts, known) {
       const far = sum / id.length;
       if (far < SURE && margin > DOUBT && (!best || far < best.far)) best = { id, far, end: i, set };
     }
-    if (i >= shapes.length || (i > start && wordStart(shapes, i))) return;
+    if (i >= shapes.length) return;
+    if (i > start && wordStart(shapes, i) && !marks.includes(id.at(-1))) {
+      for (const mark of marks) if (starts.has(id + mark)) step(set, i, id + mark, sum, margin);
+      return;
+    }
     for (const way of cuts(i)) {
       let text = id, total = sum, least = margin;
       for (const grid of way) {

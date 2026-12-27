@@ -4,7 +4,7 @@ import { levelOf } from '../core/score.js';
 import { SPEED } from './show.js';
 import { el, fill } from '../ui/dom.js';
 import { steppe } from './steppe.js';
-import { splitSecrets } from './talk.js';
+import { isNumber, splitSecrets } from './talk.js';
 import { VIEWS } from './views.js';
 
 const FRAME = 33;       // не чаще 30 кадров в секунду
@@ -88,7 +88,8 @@ export function dogWindow({ data, home, on = {}, still = false }) {
       el(`span.score.${risk.level.id}`, null, String(risk.score))))));
 
   /** Суммы и номера кладём отдельно: их может закрыть снег. */
-  const words = text => splitSecrets(text).map(part => (part.secret ? el('span.secret', { tabindex: data.hide ? 0 : null }, part.text) : part.text));
+  const words = text => splitSecrets(text, word => word === view.text || isNumber(word, data.result))
+    .map(part => (part.secret ? el('span.secret', { tabindex: data.hide ? 0 : null }, part.text) : part.text));
 
   /** Сценке отдаём место между словами и кнопками. */
   function layout() {

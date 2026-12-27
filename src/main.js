@@ -1,5 +1,5 @@
 // Начало приложения: панель слева, переключение экранов, перетаскивание файла.
-import { onChange, onLosingMarks, openFile, openFromAddress, openHandle, redraw } from './ui/app.js';
+import { closeError, onChange, onLosingMarks, openFile, openFromAddress, openHandle, redraw } from './ui/app.js';
 import { ask } from './ui/ask.js';
 import { app } from './ui/state.js';
 import { onPost } from './ui/post.js';
@@ -31,7 +31,7 @@ function work() {
 const screen = () => {
   if (app.busy) return reading();
   if (!app.result && ['cases', 'accounts', 'rows'].includes(app.tab)) return welcome(doors());
-  return [app.error && el('div.notice', null, errorBox(), el('button.icon.quiet', { type: 'button', 'aria-label': 'Закрыть', onclick: () => { app.error = null; redraw(); } }, icon('close'))), SCREENS[app.tab]()];
+  return [app.error && el('div.notice', null, errorBox(), el('button.icon.quiet', { type: 'button', 'aria-label': 'Закрыть', onclick: closeError }, icon('close'))), SCREENS[app.tab]()];
 };
 
 let before = {}; // что было на экране до этого
@@ -46,7 +46,7 @@ onChange(part => {
   const scroll = same && main.querySelector('.detail, .page')?.scrollTop;
   document.title = app.result ? `${titleOf(tab)}, Тазы` : 'Тазы';
   document.body.classList.toggle('bare', !app.result && ['cases', 'accounts', 'rows'].includes(tab));
-  drawRail(rail, doors());
+  keepFocus(rail, () => drawRail(rail, doors()));
   const show = () => { fill(main, screen()); shown(); };
   if (sameTab) keepFocus(main, show); else show();
   const page = main.querySelector('.detail, .page');
@@ -56,7 +56,7 @@ onChange(part => {
 });
 
 onPost(() => {
-  drawRail(rail, doors());
+  keepFocus(rail, () => drawRail(rail, doors()));
   if (app.tab === 'dog') refreshDogScreen();
 });
 

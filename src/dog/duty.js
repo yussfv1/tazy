@@ -1,6 +1,6 @@
 // Дежурство: переводы приходят один за другим, и пёс каждый раз знает только то, что уже случилось.
 import { analyze } from '../core/analyze.js';
-import { hour, usualAmount } from '../core/ledger.js';
+import { hour, printOf, usualAmount } from '../core/ledger.js';
 import { nextStep, trailTo, usualWait } from '../core/next.js';
 import { CALM } from '../core/nose.js';
 
@@ -12,7 +12,15 @@ export class Duty {
     this.rows = past.slice(-MEMORY).map(copy);
     this.threshold = threshold;
     this.trusted = new Set(); // счета, про которые человек сказал «это свои»
-    this.known = new Set(this.rows.map(row => row.id));
+    this.known = new Set(past.map(printOf));
+  }
+
+  /** Файл прочитали заново, rows это он весь. Что из него убрали или исправили, забываем, а новое обнюхиваем как обычно. */
+  reread(rows) {
+    const now = new Set(rows.map(printOf)), stays = row => now.has(printOf(row));
+    this.rows = this.rows.filter(stays);
+    this.known = new Set([...this.known].filter(print => now.has(print)));
+    return this.add(rows);
   }
 
   /**
@@ -20,10 +28,10 @@ export class Duty {
    * [{ item: дело, row: новый перевод, trail: след до этого места, next: когда ждать следующий шаг, accounts: счета, какими пёс их знает сейчас }]
    */
   add(rows) {
-    const fresh = rows.filter(row => !this.known.has(row.id)).map(copy);
+    const fresh = rows.filter(row => !this.known.has(printOf(row))).map(copy);
     if (!fresh.length) return [];
     const isNew = new Set(fresh.map(row => row.id));
-    for (const id of isNew) this.known.add(id);
+    for (const row of fresh) this.known.add(printOf(row));
     this.rows = [...this.rows, ...fresh].sort((a, b) => a.time - b.time).slice(-MEMORY);
 
     const { cases, accounts } = analyze(this.rows);

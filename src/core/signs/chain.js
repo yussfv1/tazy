@@ -38,7 +38,7 @@ function openTrail(path, next, report) {
 
 /** Для каждого входящего перевода ищем, каким переводом (или какими частями) деньги ушли дальше. */
 function linkTransfers(book, report, alibi) {
-  const { minAmount, wait, share, part } = NOSE.chain;
+  const { wait, share, part } = NOSE.chain, minAmount = book.scaled(NOSE.chain.minAmount);
   const next = new Map();
   const pieces = new Set(); // части суммы, которую уже разделили: за ними идём, даже если они небольшие
   const usable = row => row.amount >= minAmount * part && !alibi.has(row.id) && !report.isTaken(row);

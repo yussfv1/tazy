@@ -1,6 +1,9 @@
 // Каждый признак на маленьком понятном примере: что пёс должен заметить и на что лаять нельзя.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { analyze } from '../src/core/analyze.js';
+import { readTransactions } from '../src/core/csv.js';
 import { pay, study, usualLife } from './help.js';
 
 const alarm = rows => rows.every(row => row.risk.score >= 70), medium = rows => rows.every(row => row.risk.level.id === 'medium');
@@ -209,4 +212,11 @@ test('счёт, на который за два дня пришло 20 000 пл�
     const spent = performance.now() - began;
     assert.ok(spent < 1500, `разбор занял ${Math.round(spent)} мс`);
   }
+});
+
+test('масштаб файла: суммы в десять раз меньше, а тревоги те же самые', () => {
+  const rows = readTransactions(readFileSync(new URL('../data/transactions.csv', import.meta.url), 'utf8')).rows;
+  const alarms = scale => analyze(rows.map(row => ({ ...row, amount: row.amount * scale }))).rows.filter(row => row.risk.score >= 70).map(row => row.id);
+  const usual = alarms(1);
+  for (const scale of [0.01, 0.1, 0.5, 2, 10, 100]) assert.deepEqual(alarms(scale), usual, `суммы × ${scale}`);
 });

@@ -1,6 +1,6 @@
 // Книга счетов: кто кому платил, какая сумма для счёта обычная, где магазины, а где люди.
 import { DAY } from './words.js';
-import { CALM } from './nose.js';
+import { CALM, NOSE } from './nose.js';
 
 export function buildLedger(rows) {
   const accounts = new Map();
@@ -22,7 +22,24 @@ export function buildLedger(rows) {
   }
 
   const personal = rows.filter(row => !accounts.get(row.to).shop).map(row => row.amount).sort((a, b) => a - b);
-  return { rows, accounts, typicalLarge: personal[Math.floor(personal.length * 0.75)] ?? 0, get: id => accounts.get(id) };
+  const scale = scaleOf(personal);
+  return {
+    rows, accounts, scale,
+    typicalLarge: personal[Math.floor(personal.length * 0.75)] ?? 0,
+    scaled: limit => limit * scale, // граница в тенге для этого файла
+    get: id => accounts.get(id),
+  };
+}
+
+/**
+ * На сколько умножить границы в тенге, если суммы в файле заметно меньше обычных: 1, 0,5, 0,2, 0,1 и так далее.
+ * Шаги крупные, поэтому границы остаются круглыми, а на обычном файле не двигаются совсем.
+ */
+function scaleOf(sorted) {
+  if (sorted.length < NOSE.scale.enough) return 1;
+  const ratio = sorted[sorted.length >> 1] / NOSE.scale.usual, power = 10 ** Math.floor(Math.log10(ratio));
+  const away = step => Math.abs(Math.log(ratio / step));
+  return Math.min(1, [1, 2, 5, 10].map(step => step * power).reduce((best, step) => (away(step) < away(best) ? step : best)));
 }
 
 /** Магазин сам не отправляет, а платят ему много разных людей в разные дни. */

@@ -12,13 +12,14 @@ export default {
   ],
 
   find(book, report, alibi) {
+    const above = row => roundAbove(row.amount, book.scale);
     const free = row => !alibi.has(row.id) && !report.isTaken(row) && !book.get(row.to).shop; // в магазине цена 49 990 обычная
     for (const account of book.accounts.values()) {
-      const near = account.out.filter(row => roundAbove(row.amount) && free(row));
+      const near = account.out.filter(row => above(row) && free(row));
       if (near.length < NOSE.split.count) continue;
       for (const list of groupBy(near, row => row.to).values()) openCases(list, report);
       // Разным людям: здесь порог должен быть один и тот же
-      for (const list of groupBy(near.filter(free), row => roundAbove(row.amount)).values()) openCases(list, report);
+      for (const list of groupBy(near.filter(free), above).values()) openCases(list, report);
     }
   },
 };
@@ -36,4 +37,5 @@ function openCases(list, report) {
 }
 
 /** Круглая сумма, до которой чуть-чуть не хватило: 49 900 → 50 000. undefined, если до круглой далеко. */
-export const roundAbove = amount => NOSE.split.rounds.find(round => amount < round && amount >= round * NOSE.split.near);
+export const roundAbove = (amount, scale = 1) =>
+  NOSE.split.rounds.find(round => amount < round * scale && amount >= round * scale * NOSE.split.near);

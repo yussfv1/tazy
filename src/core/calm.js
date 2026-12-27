@@ -4,7 +4,7 @@ import { usualAmount } from './ledger.js';
 import { NOSE } from './nose.js';
 
 export function calmReasons(row, book, met) {
-  const reasons = [], usual = usualAmount(book.get(row.from), row), large = row.amount >= NOSE.small.bigAmount;
+  const reasons = [], usual = usualAmount(book.get(row.from), row), large = row.amount >= book.scaled(NOSE.small.bigAmount);
 
   if (usual && row.amount > usual * 2) {
     reasons.push(`Сумма в ${times(row.amount / usual)} выше обычной, но ${large ? 'для тревоги этого мало' : 'сама по себе небольшая'}`);

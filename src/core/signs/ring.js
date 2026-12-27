@@ -13,7 +13,7 @@ export default {
   ],
 
   find(book, report, alibi) {
-    const { minAmount, weight } = NOSE.ring;
+    const { weight } = NOSE.ring, minAmount = book.scaled(NOSE.ring.minAmount);
     const free = row => !alibi.has(row.id) && !report.isTaken(row);
     for (const first of book.rows) {
       if (first.amount < minAmount || !free(first)) continue;

@@ -12,7 +12,8 @@ export default {
   ],
 
   find(book, report, alibi) {
-    const { minAmount, ratio, noHistory, weight, someRatio, someMin, someWeight, shopWeight, inCaseRatio, inCaseWeight } = NOSE.amount;
+    const { ratio, noHistory, weight, someRatio, someWeight, shopWeight, inCaseRatio, inCaseWeight } = NOSE.amount;
+    const minAmount = book.scaled(NOSE.amount.minAmount), someMin = book.scaled(NOSE.amount.someMin);
     for (const row of book.rows) {
       if (alibi.has(row.id)) continue;
       const usual = usualAmount(book.get(row.from), row);

@@ -101,3 +101,10 @@ test('счёт с номером «constructor» и запятая в номер
   rows[0].id = 'T1,"x"';
   assert.match(resultsCsv(rows), /^"T1,""x""",\d+$/m);
 });
+
+test('возраст счетов в файле не указан: зарплату всё равно узнаём', () => {
+  const workers = Array.from({ length: 12 }, (_, i) => pay(`2026-11-10 10:${String(i + 10)}`, 'ТОО', `W${i}`, 120_000 + i * 9000, { channel: 'web', age: null }));
+  const { rows, kinds } = study(workers);
+  assert.deepEqual(kinds, []);
+  assert.ok(rows.every(row => row.risk.alibi === 'salary'));
+});

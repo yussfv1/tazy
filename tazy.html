@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Приложение может обращаться только к своим файлам. Таблица с переводами остаётся на компьютере. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-g9HMwyfL2u3onycfZSkJ8X4y1/kUITHDailcljHK+2k='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-riUkmrLdPJIuBSfDTYeJQCWeL29MSp8ik7o1IudA70A='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Тазы</title>
   <meta name="description" content="Находит подозрительные переводы, показывает путь денег и объясняет, почему">
   <meta name="theme-color" content="#f4f5f7">
@@ -2461,6 +2461,10 @@ const { MINUTE, HOUR, DAY } = src_core_words_js;
 const steps = (from, to, step) => Array.from({ length: (to - from) / step + 1 }, (_, i) => from + i * step);
 
 const NOSE = {
+  // Масштаб файла. Границы в тенге ниже рассчитаны на файл, где обычный перевод между людьми около usual.
+  // Если в файле он в пять раз меньше, то и границы становятся в пять раз меньше. Вверх не двигаем: высокая граница могла бы спрятать схему.
+  // enough: на коротком файле масштаб не угадываем
+  scale: { usual: 10_000, enough: 100 },
   // Цепочка: деньги пришли на счёт и скоро ушли дальше. pairWait: два перевода подряд бывают у всех, поэтому для них срок короче
   chain: { minAmount: 20_000, wait: 12 * HOUR, share: 0.8, part: 0.1, minSteps: 3, weight: 80, pairWait: 3 * HOUR, pairWeight: 45 },
   // Кольцо: деньги прошли по кругу и вернулись к началу
@@ -2469,7 +2473,10 @@ const NOSE = {
   collector: { payers: 5, period: 2 * DAY, slow: 3 * DAY, drain: DAY, share: 0.7, weight: 75, quietWeight: 15 },
   // Дробление: несколько переводов чуть ниже круглой суммы. rounds: какие суммы считаем круглыми
   split: {
-    rounds: [...steps(50_000, 500_000, 50_000), ...steps(600_000, 1_000_000, 100_000), ...steps(1_500_000, 5_000_000, 500_000)],
+    rounds: [
+      ...steps(50_000, 500_000, 50_000), ...steps(600_000, 1_000_000, 100_000), ...steps(1_500_000, 5_000_000, 500_000),
+      ...steps(6_000_000, 10_000_000, 1_000_000), ...steps(15_000_000, 50_000_000, 5_000_000),
+    ],
     near: 0.95, count: 3, period: 2 * DAY, weight: 80,
   },
   // Ночная серия разным людям. minTotal: на меньшую сумму друзья могли просто скинуться, это ещё не дело
@@ -2523,7 +2530,7 @@ return { NOSE, CALM, ALIBI_LIMIT, ROLE_WEIGHT, VICTIM_LIMIT, QUIET };
 const src_core_ledger_js = (() => {
 // Книга счетов: кто кому платил, какая сумма для счёта обычная, где магазины, а где люди.
 const { DAY } = src_core_words_js;
-const { CALM } = src_core_nose_js;
+const { CALM, NOSE } = src_core_nose_js;
 
 function buildLedger(rows) {
   const accounts = new Map();
@@ -2545,7 +2552,24 @@ function buildLedger(rows) {
   }
 
   const personal = rows.filter(row => !accounts.get(row.to).shop).map(row => row.amount).sort((a, b) => a - b);
-  return { rows, accounts, typicalLarge: personal[Math.floor(personal.length * 0.75)] ?? 0, get: id => accounts.get(id) };
+  const scale = scaleOf(personal);
+  return {
+    rows, accounts, scale,
+    typicalLarge: personal[Math.floor(personal.length * 0.75)] ?? 0,
+    scaled: limit => limit * scale, // граница в тенге для этого файла
+    get: id => accounts.get(id),
+  };
+}
+
+/**
+ * На сколько умножить границы в тенге, если суммы в файле заметно меньше обычных: 1, 0,5, 0,2, 0,1 и так далее.
+ * Шаги крупные, поэтому границы остаются круглыми, а на обычном файле не двигаются совсем.
+ */
+function scaleOf(sorted) {
+  if (sorted.length < NOSE.scale.enough) return 1;
+  const ratio = sorted[sorted.length >> 1] / NOSE.scale.usual, power = 10 ** Math.floor(Math.log10(ratio));
+  const away = step => Math.abs(Math.log(ratio / step));
+  return Math.min(1, [1, 2, 5, 10].map(step => step * power).reduce((best, step) => (away(step) < away(best) ? step : best)));
 }
 
 /** Магазин сам не отправляет, а платят ему много разных людей в разные дни. */
@@ -2681,7 +2705,8 @@ function salary({ in: income, out }, alibi) {
   const isDay = row => hour(row.time) >= from && hour(row.time) < to;
   eachWindow(out, period, ['to'], (start, end, workers) => {
     const first = out[start];
-    if (workers < enough || !(first.age > age) || !isDay(first) || !isDay(out[end - 1])) return;
+    const isNew = first.age !== null && first.age <= age; // возраста в файле может не быть, тогда судим по остальному
+    if (workers < enough || isNew || !isDay(first) || !isDay(out[end - 1])) return;
     if (came(...range(income, first.time - DAY, first.time)) > paid(start, end) * fresh) return;
     const text = `Похоже на зарплату: ${transfers(end - start)} разным людям за пару часов, днём, с давнего счёта`;
     for (const row of out.slice(start, end)) alibi.set(row.id, { kind: 'salary', text });
@@ -2756,7 +2781,7 @@ const standard = {
   ],
 
   find(book, report, alibi) {
-    const { minAmount, weight } = NOSE.ring;
+    const { weight } = NOSE.ring, minAmount = book.scaled(NOSE.ring.minAmount);
     const free = row => !alibi.has(row.id) && !report.isTaken(row);
     for (const first of book.rows) {
       if (first.amount < minAmount || !free(first)) continue;
@@ -2834,7 +2859,7 @@ function openTrail(path, next, report) {
 
 /** Для каждого входящего перевода ищем, каким переводом (или какими частями) деньги ушли дальше. */
 function linkTransfers(book, report, alibi) {
-  const { minAmount, wait, share, part } = NOSE.chain;
+  const { wait, share, part } = NOSE.chain, minAmount = book.scaled(NOSE.chain.minAmount);
   const next = new Map();
   const pieces = new Set(); // части суммы, которую уже разделили: за ними идём, даже если они небольшие
   const usable = row => row.amount >= minAmount * part && !alibi.has(row.id) && !report.isTaken(row);
@@ -2976,13 +3001,14 @@ const standard = {
   ],
 
   find(book, report, alibi) {
+    const above = row => roundAbove(row.amount, book.scale);
     const free = row => !alibi.has(row.id) && !report.isTaken(row) && !book.get(row.to).shop; // в магазине цена 49 990 обычная
     for (const account of book.accounts.values()) {
-      const near = account.out.filter(row => roundAbove(row.amount) && free(row));
+      const near = account.out.filter(row => above(row) && free(row));
       if (near.length < NOSE.split.count) continue;
       for (const list of groupBy(near, row => row.to).values()) openCases(list, report);
       // Разным людям: здесь порог должен быть один и тот же
-      for (const list of groupBy(near.filter(free), row => roundAbove(row.amount)).values()) openCases(list, report);
+      for (const list of groupBy(near.filter(free), above).values()) openCases(list, report);
     }
   },
 };
@@ -3000,7 +3026,8 @@ function openCases(list, report) {
 }
 
 /** Круглая сумма, до которой чуть-чуть не хватило: 49 900 → 50 000. undefined, если до круглой далеко. */
-const roundAbove = amount => NOSE.split.rounds.find(round => amount < round && amount >= round * NOSE.split.near);
+const roundAbove = (amount, scale = 1) =>
+  NOSE.split.rounds.find(round => amount < round * scale && amount >= round * scale * NOSE.split.near);
 return { standard, roundAbove };
 })();
 
@@ -3026,7 +3053,7 @@ const standard = {
     const free = row => !alibi.has(row.id) && !report.isTaken(row) && !book.get(row.to).shop;
     for (const account of book.accounts.values()) {
       const out = account.out.filter(free);
-      nightSeries(out, report);
+      nightSeries(out, report, book.scaled(NOSE.night.minTotal));
       daySeries(out.filter(row => !isNight(row.time) && free(row)), report);
       for (const row of account.out) {
         if (!isNight(row.time) || report.isTaken(row) || report.has(row, 'night')) continue;
@@ -3036,8 +3063,9 @@ const standard = {
   },
 };
 
-function nightSeries(rows, report) {
-  const { count, period, pause, minTotal, weight } = NOSE.night, nights = sums(rows.map(row => ({ amount: Number(isNight(row.time)) })));
+function nightSeries(rows, report, minTotal) {
+  const { count, period, pause, weight } = NOSE.night;
+  const nights = sums(rows.map(row => ({ amount: Number(isNight(row.time)) }))); // сколько ночных переводов в любом куске списка
   eachWindow(rows, period, ['to'], (start, end, receivers) => {
     if (receivers < count || nights(start, end) * 2 < end - start) return; // серия могла начаться ночью, а закончиться утром
     // Серия длиннее часа: добираем хвост, пока паузы между переводами короткие
@@ -3149,7 +3177,8 @@ const standard = {
   ],
 
   find(book, report, alibi) {
-    const { minAmount, ratio, noHistory, weight, someRatio, someMin, someWeight, shopWeight, inCaseRatio, inCaseWeight } = NOSE.amount;
+    const { ratio, noHistory, weight, someRatio, someWeight, shopWeight, inCaseRatio, inCaseWeight } = NOSE.amount;
+    const minAmount = book.scaled(NOSE.amount.minAmount), someMin = book.scaled(NOSE.amount.someMin);
     for (const row of book.rows) {
       if (alibi.has(row.id)) continue;
       const usual = usualAmount(book.get(row.from), row);
@@ -3193,7 +3222,7 @@ const standard = {
   ],
 
   find(book, report, alibi) {
-    const { newAccountDays, newAccount, cash, firstTime, bigAmount } = NOSE.small;
+    const { newAccountDays, newAccount, cash, firstTime } = NOSE.small, bigAmount = book.scaled(NOSE.small.bigAmount);
     const met = new Set();
     for (const row of book.rows) {
       const pair = `${row.from}>${row.to}`, isFirst = !met.has(pair);
@@ -3290,7 +3319,7 @@ const { usualAmount } = src_core_ledger_js;
 const { NOSE } = src_core_nose_js;
 
 function calmReasons(row, book, met) {
-  const reasons = [], usual = usualAmount(book.get(row.from), row), large = row.amount >= NOSE.small.bigAmount;
+  const reasons = [], usual = usualAmount(book.get(row.from), row), large = row.amount >= book.scaled(NOSE.small.bigAmount);
 
   if (usual && row.amount > usual * 2) {
     reasons.push(`Сумма в ${times(row.amount / usual)} выше обычной, но ${large ? 'для тревоги этого мало' : 'сама по себе небольшая'}`);
@@ -3749,7 +3778,7 @@ return { analyze };
 const src_core_csv_js = (() => {
 // Чтение файла с переводами: разделители, кавычки, проверка колонок и каждой строки.
 // Строка с ошибкой не роняет приложение: её пропускаем и показываем человеку, что в ней не так.
-const { plural } = src_core_words_js;
+const { MINUTE, plural } = src_core_words_js;
 
 const COLUMNS = [
   { key: 'transaction_id', title: 'Номер операции', example: 'T000123' },
@@ -3870,9 +3899,14 @@ function readRow(value, seen) {
   };
 }
 
-/** «2026-11-14 03:12:45» или «14.11.2026 03:12» в миллисекунды. Время считаем местным, пояс не двигаем. */
+const HOME = 5 * 60; // время Казахстана: UTC+5, в минутах
+
+/**
+ * «2026-11-14 03:12:45» или «14.11.2026 03:12» в миллисекунды. Время без пояса уже местное.
+ * Если пояс указан («Z», «+03:00»), переводим на время Казахстана: иначе дневные переводы попали бы в ночные.
+ */
 function parseTime(text) {
-  const clock = '[ T]+(\\d{1,2}):(\\d{2})(?::(\\d{2})(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:?\\d{2})?$';
+  const clock = '[ T]+(\\d{1,2}):(\\d{2})(?::(\\d{2})(?:\\.\\d+)?)?(Z|[+-]\\d{2}:?\\d{2})?$';
   const iso = new RegExp(`^(\\d{4})-(\\d{1,2})-(\\d{1,2})${clock}`).exec(text);
   const local = iso ? null : new RegExp(`^(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})${clock}`).exec(text);
   if (!iso && !local) return null;
@@ -3881,7 +3915,14 @@ function parseTime(text) {
   const [hour, minute, second] = (iso ?? local).slice(4, 7).map(part => Number(part ?? 0));
   const time = Date.UTC(year, month - 1, day, hour, minute, second), check = new Date(time);
   const real = check.getUTCMonth() === month - 1 && check.getUTCDate() === Number(day) && hour < 24 && minute < 60 && second < 60;
-  return real ? time : null;
+  return real ? time + shiftHome((iso ?? local)[7]) : null;
+}
+
+/** На сколько сдвинуть время с таким поясом, чтобы получилось местное. */
+function shiftHome(zone) {
+  if (!zone) return 0;
+  const [, sign, hours, minutes] = /^([+-])(\d{2}):?(\d{2})$/.exec(zone) ?? ['', '+', 0, 0]; // «Z» это нулевой пояс
+  return (HOME - Number(`${sign}1`) * (hours * 60 + Number(minutes))) * MINUTE;
 }
 
 function aboutTime(text) {

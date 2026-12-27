@@ -12,7 +12,7 @@ export default {
   ],
 
   find(book, report, alibi) {
-    const { newAccountDays, newAccount, cash, firstTime, bigAmount } = NOSE.small;
+    const { newAccountDays, newAccount, cash, firstTime } = NOSE.small, bigAmount = book.scaled(NOSE.small.bigAmount);
     const met = new Set();
     for (const row of book.rows) {
       const pair = `${row.from}>${row.to}`, isFirst = !met.has(pair);

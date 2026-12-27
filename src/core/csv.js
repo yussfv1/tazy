@@ -1,6 +1,6 @@
 // Чтение файла с переводами: разделители, кавычки, проверка колонок и каждой строки.
 // Строка с ошибкой не роняет приложение: её пропускаем и показываем человеку, что в ней не так.
-import { plural } from './words.js';
+import { MINUTE, plural } from './words.js';
 
 export const COLUMNS = [
   { key: 'transaction_id', title: 'Номер операции', example: 'T000123' },
@@ -121,9 +121,14 @@ function readRow(value, seen) {
   };
 }
 
-/** «2026-11-14 03:12:45» или «14.11.2026 03:12» в миллисекунды. Время считаем местным, пояс не двигаем. */
+const HOME = 5 * 60; // время Казахстана: UTC+5, в минутах
+
+/**
+ * «2026-11-14 03:12:45» или «14.11.2026 03:12» в миллисекунды. Время без пояса уже местное.
+ * Если пояс указан («Z», «+03:00»), переводим на время Казахстана: иначе дневные переводы попали бы в ночные.
+ */
 export function parseTime(text) {
-  const clock = '[ T]+(\\d{1,2}):(\\d{2})(?::(\\d{2})(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:?\\d{2})?$';
+  const clock = '[ T]+(\\d{1,2}):(\\d{2})(?::(\\d{2})(?:\\.\\d+)?)?(Z|[+-]\\d{2}:?\\d{2})?$';
   const iso = new RegExp(`^(\\d{4})-(\\d{1,2})-(\\d{1,2})${clock}`).exec(text);
   const local = iso ? null : new RegExp(`^(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})${clock}`).exec(text);
   if (!iso && !local) return null;
@@ -132,7 +137,14 @@ export function parseTime(text) {
   const [hour, minute, second] = (iso ?? local).slice(4, 7).map(part => Number(part ?? 0));
   const time = Date.UTC(year, month - 1, day, hour, minute, second), check = new Date(time);
   const real = check.getUTCMonth() === month - 1 && check.getUTCDate() === Number(day) && hour < 24 && minute < 60 && second < 60;
-  return real ? time : null;
+  return real ? time + shiftHome((iso ?? local)[7]) : null;
+}
+
+/** На сколько сдвинуть время с таким поясом, чтобы получилось местное. */
+function shiftHome(zone) {
+  if (!zone) return 0;
+  const [, sign, hours, minutes] = /^([+-])(\d{2}):?(\d{2})$/.exec(zone) ?? ['', '+', 0, 0]; // «Z» это нулевой пояс
+  return (HOME - Number(`${sign}1`) * (hours * 60 + Number(minutes))) * MINUTE;
 }
 
 export function aboutTime(text) {

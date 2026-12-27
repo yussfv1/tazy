@@ -22,7 +22,8 @@ function salary({ in: income, out }, alibi) {
   const isDay = row => hour(row.time) >= from && hour(row.time) < to;
   eachWindow(out, period, ['to'], (start, end, workers) => {
     const first = out[start];
-    if (workers < enough || !(first.age > age) || !isDay(first) || !isDay(out[end - 1])) return;
+    const isNew = first.age !== null && first.age <= age; // возраста в файле может не быть, тогда судим по остальному
+    if (workers < enough || isNew || !isDay(first) || !isDay(out[end - 1])) return;
     if (came(...range(income, first.time - DAY, first.time)) > paid(start, end) * fresh) return;
     const text = `Похоже на зарплату: ${transfers(end - start)} разным людям за пару часов, днём, с давнего счёта`;
     for (const row of out.slice(start, end)) alibi.set(row.id, { kind: 'salary', text });

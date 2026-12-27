@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { decodeFile, readTransactions } from '../src/core/csv.js';
+import { decodeFile, parseTime, readTransactions } from '../src/core/csv.js';
 import { analyze } from '../src/core/analyze.js';
 import { stamp } from '../src/core/words.js';
 
@@ -181,4 +181,11 @@ test('amount-bad.csv: про ноль и минус не говорим «не �
 test('self-ring.csv: перевод самому себе не делает кольцо из двух счетов', () => {
   const titles = analyze(open('self-ring.csv').rows).cases.map(item => item.title);
   assert.equal(titles.length, 0, `вышло «${titles[0]}»`);
+});
+
+test('пояс времени: «Z» и «+03:00» переводим на время Казахстана, без пояса время уже местное', () => {
+  const local = Date.UTC(2026, 10, 14, 15, 30);
+  for (const text of ['2026-11-14 15:30:00', '2026-11-14T10:30:00Z', '2026-11-14T13:30+03:00', '2026-11-14T15:30:00+0500', '14.11.2026 15:30']) {
+    assert.equal(parseTime(text), local, text);
+  }
 });

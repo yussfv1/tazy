@@ -18,7 +18,7 @@ export default {
     const free = row => !alibi.has(row.id) && !report.isTaken(row) && !book.get(row.to).shop;
     for (const account of book.accounts.values()) {
       const out = account.out.filter(free);
-      nightSeries(out, report);
+      nightSeries(out, report, book.scaled(NOSE.night.minTotal));
       daySeries(out.filter(row => !isNight(row.time) && free(row)), report);
       for (const row of account.out) {
         if (!isNight(row.time) || report.isTaken(row) || report.has(row, 'night')) continue;
@@ -28,8 +28,9 @@ export default {
   },
 };
 
-function nightSeries(rows, report) {
-  const { count, period, pause, minTotal, weight } = NOSE.night, nights = sums(rows.map(row => ({ amount: Number(isNight(row.time)) })));
+function nightSeries(rows, report, minTotal) {
+  const { count, period, pause, weight } = NOSE.night;
+  const nights = sums(rows.map(row => ({ amount: Number(isNight(row.time)) }))); // сколько ночных переводов в любом куске списка
   eachWindow(rows, period, ['to'], (start, end, receivers) => {
     if (receivers < count || nights(start, end) * 2 < end - start) return; // серия могла начаться ночью, а закончиться утром
     // Серия длиннее часа: добираем хвост, пока паузы между переводами короткие

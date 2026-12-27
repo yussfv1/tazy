@@ -1,5 +1,5 @@
 // Сборщик: много разных людей прислали деньги на один счёт, и почти всё сразу ушло дальше.
-import { people, share, took } from '../words.js';
+import { money, people, share, took } from '../words.js';
 import { between, eachWindow, distinct, fitting, sums, total } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
@@ -7,29 +7,48 @@ export default {
   finds: [
     {
       id: 'collector', name: 'Сборщик', own: false, weight: NOSE.collector.weight,
-      about: 'За двое или трое суток деньги прислали пять и больше разных людей, и ещё за сутки почти всё ушло дальше.',
+      about: 'За двое или трое суток деньги прислали пять и больше разных людей, и ещё за сутки почти всё ушло дальше. '
+        + `Если деньги прошли насквозь быстро и их от ${money(NOSE.rush.minTotal)}, хватит и двух человек.`,
     },
   ],
 
   find(book, report, alibi) {
     const free = row => !alibi.has(row.id) && !report.isTaken(row);
+    const onward = row => free(row) && !book.get(row.to).shop; // покупка в магазине это не «ушло дальше»
     for (const account of book.accounts.values()) {
       if (account.shop) continue;
-      gather(account, NOSE.collector.period, free, report);
-      gather(account, NOSE.collector.slow, free, report);
+      gather(account, NOSE.collector.period, free, onward, report);
+      gather(account, NOSE.collector.slow, free, onward, report);
+      if (!account.hub) rush(account, free, onward, book.scaled(NOSE.rush.minTotal), report);
       quietNotes(account, free, report);
     }
   },
 };
 
-function gather(account, period, free, report) {
+function gather(account, period, free, onward, report) {
   const income = account.in.filter(free), sum = sums(income);
   eachWindow(income, period, ['from'], (start, end, payers) => {
-    const out = payers >= NOSE.collector.payers && whereItWent(account, income[end - 1].time, sum(start, end), free);
+    const out = payers >= NOSE.collector.payers && whereItWent(account, income[end - 1].time, sum(start, end), onward);
     if (!out) return;
     openCase(income.slice(start, end), out, report);
     return end;
   });
+}
+
+/** Деньги от двух и больше людей прошли через счёт насквозь: пришли и тут же ушли, возможно, несколько раз подряд. */
+function rush(account, free, onward, minTotal, report) {
+  const { payers, pause, share: least } = NOSE.rush;
+  const moves = [...account.in.filter(free), ...account.out.filter(onward)].sort((a, b) => a.time - b.time);
+  for (let start = 0, end; start < moves.length; start = end) {
+    end = start + 1;
+    while (end < moves.length && moves[end].time - moves[end - 1].time <= pause) end++;
+    const visit = moves.slice(start, end), first = visit.findIndex(row => row.to === account.id);
+    const last = visit.findLastIndex(row => row.from === account.id);
+    const run = visit.slice(Math.max(0, first), last + 1), income = run.filter(row => row.to === account.id), out = run.filter(row => row.from === account.id);
+    const came = total(income), gone = total(out);
+    if (distinct(income, 'from') < payers || came < minTotal || gone < came * least || gone > came) continue;
+    openCase(income, out, report);
+  }
 }
 
 /** Платили многие, но деньги остались на счёте. Это ещё не дело, только слабая пометка. */
@@ -45,8 +64,8 @@ function quietNotes(account, free, report) {
 }
 
 /** Какими переводами собранное ушло дальше. null, если деньги остались на счёте. */
-function whereItWent({ out }, last, sum, free) {
-  const large = between(out, last - 1, last + NOSE.collector.drain).filter(row => row.amount >= sum * 0.2 && free(row));
+function whereItWent({ out }, last, sum, onward) {
+  const large = between(out, last - 1, last + NOSE.collector.drain).filter(row => row.amount >= sum * 0.2 && onward(row));
   const gone = fitting(large, sum * 1.05);
   return total(gone) >= sum * NOSE.collector.share ? gone : null;
 }

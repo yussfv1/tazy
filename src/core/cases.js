@@ -3,6 +3,7 @@ import { clock, day, duration, gap, money, number, people, plural, share, took, 
 import { distinct, highest, total } from './ledger.js';
 import { moneyNow } from './money-now.js';
 import { NOSE } from './nose.js';
+import { sentFirst } from './roles.js';
 
 export function describeCases(found, book) {
   const cases = found.map(item => {
@@ -46,9 +47,10 @@ const TEXT = {
   }),
   diamond: (item, rows) => ({
     title: `Ромб: ${transfers(rows.length)}`,
-    story: `${money(rows[0].amount)} разделили на части, провели через разные счета и за ${span(rows)} снова собрали вместе. `
+    story: `${money(sentFirst(rows))} разделили на части, провели через разные счета и за ${span(rows)} снова собрали вместе. `
       + 'Так прячут, что это одни и те же деньги.',
     ask: askOwner(rows[0]),
+    amount: sentFirst(rows),
   }),
   ring: (item, rows) => ({
     title: `Кольцо: ${plural(rows.length, 'счёт', 'счёта', 'счетов')}`,
@@ -69,6 +71,26 @@ const TEXT = {
       amount: total(income), hub,
     };
   },
+  bait: ({ hub }, rows) => {
+    const back = rows.filter(row => row.to === hub), given = rows.filter(row => row.from === hub && back.some(({ from }) => from === row.to));
+    const caught = people(distinct(back, 'from'));
+    return {
+      title: `Наживка: ${caught}`,
+      story: `Счёт ${hub} раздал ${money(total(given))}, а ${caught} вернули ему ${money(total(back))}. Так заманивают в «инвестиции»: сначала показывают лёгкую прибыль.`,
+      ask: `Спросите тех, кто платил на ${hub}, что им обещали`,
+      amount: total(back),
+    };
+  },
+  pack: (item, rows) => {
+    const senders = plural(distinct(rows, 'from'), 'счёт', 'счёта', 'счетов');
+    return {
+      title: `Стая: ${senders}`,
+      story: `${senders} за ${span(rows)} заплатили одним и тем же ${plural(distinct(rows, 'to'), 'человеку', 'людям', 'людям')}, всего ${money(total(rows))}. `
+        + 'Похоже, всеми счетами управляет один человек.',
+      ask: `Узнайте у владельца ${rows[0].from}, кто ещё пользуется его счётом`,
+      amount: total(rows),
+    };
+  },
   split: (item, rows) => ({
     title: `Дробление: ${transfers(rows.length)}`,
     story: `${money(total(rows))} отправили кусками чуть ниже круглой суммы за ${span(rows)}, `
@@ -85,10 +107,10 @@ const TEXT = {
   }),
   teleport: (item, rows) => ({
     title: `Телепорт: ${rows[0].city} и ${rows[1].city}`,
-    story: `С одного счёта заплатили в городе ${rows[0].city}, а через ${span(rows)} в городе ${rows[1].city}. `
-      + `Между ними ${number(item.km)} км, так быстро не доехать.`,
+    story: `С одного счёта заплатили в городе ${rows[0].city}, а через ${took(rows[0].time, rows[1].time)} в городе ${rows[1].city}. `
+      + `Между ними ${number(item.km)} км, так быстро не доехать.${rows.length > 2 ? ` Всего там ушло ${money(total(rows.slice(1)))}.` : ''}`,
     ask: `Спросите владельца ${rows[0].from}, где он был ${day(rows[0].time)} и у него ли карта`,
-    amount: rows[1].amount,
+    amount: total(rows.slice(1)),
   }),
   amount: (item, [row], book) => {
     const { out } = book.get(row.from), before = out.slice(0, out.indexOf(row));

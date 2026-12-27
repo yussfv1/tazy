@@ -1,12 +1,13 @@
 // Риск счёта. Он зависит от роли в деле: тот, кто первым отправил деньги, скорее всего пострадавший,
 // а не мошенник. Поэтому у начала следа риск средний и совет «спросить владельца», а не высокий.
-import { after, clock, gap, lowerFirst, money, people, share, took, transfers } from './words.js';
-import { distinct, total } from './ledger.js';
+import { after, clock, gap, lowerFirst, money, people, plural, share, took, transfers } from './words.js';
+import { distinct, groupBy, total } from './ledger.js';
 import { QUIET, ROLE_WEIGHT, VICTIM_LIMIT } from './nose.js';
 import { combine, levelOf, mainReason, topReasons } from './score.js';
 
 const ROLES = {
   start: 'начало следа', transit: 'посредник', end: 'конец следа', collector: 'сборщик', payer: 'платил сборщику',
+  bait: 'раздаёт наживку', pack: 'счёт из стаи',
   ring: 'участник кольца', splitter: 'дробит сумму', target: 'получатель', burst: 'ночная серия',
   receiver: 'получатель', card: 'карта в двух городах', spike: 'крупный перевод', odd: 'странный перевод', shop: 'магазин', plain: 'обычный счёт',
 };
@@ -41,6 +42,17 @@ export function scoreAccounts(book, cases) {
 }
 
 const BY_KIND = {
+  bait({ rows, hub }, note) {
+    const given = rows.filter(row => row.from === hub), back = rows.filter(row => row.to === hub), caught = new Set(back.map(row => row.from));
+    note(hub, 'bait', `Раздал людям небольшие суммы, а они прислали ему ${money(total(back))}`);
+    for (const row of back) note(row.from, 'payer', `Получил немного, а потом отправил ${money(row.amount)}. Возможно, человека обманули`);
+    for (const row of given) if (!caught.has(row.to)) note(row.to, 'end', `Сюда ушли деньги, которые собрал ${hub}: ${money(row.amount)}`);
+  },
+  pack({ rows }, note) {
+    const senders = distinct(rows, 'from');
+    for (const [id, own] of groupBy(rows, row => row.from)) note(id, 'pack', `Вместе с ещё ${plural(senders - 1, 'счётом', 'счетами', 'счетами')} платил одним и тем же людям, сам отправил ${money(total(own))}`);
+    for (const [id, own] of groupBy(rows, row => row.to)) note(id, 'receiver', `Почти одновременно получил деньги от ${plural(own.length, 'счёта', 'счетов', 'счетов')}, вместе ${money(total(own))}`);
+  },
   chain: noteTrail,
   diamond: noteTrail,
   ring({ rows }, note) {
@@ -76,10 +88,13 @@ const BY_KIND = {
   },
 };
 
+/** Сколько отправил первый счёт следа. Если он сразу разделил сумму, складываем части. */
+export const sentFirst = rows => total(rows.filter(row => row.from === rows[0].from));
+
 /** Цепочка и ромб: первый отправил, посредники передали, последний получил. */
 function noteTrail({ rows }, note) {
   const start = rows[0].from;
-  note(start, 'start', `Отсюда начался след: ${money(rows[0].amount)}. Возможно, владельца обманули, его стоит спросить`);
+  note(start, 'start', `Отсюда начался след: ${money(sentFirst(rows))}. Возможно, владельца обманули, его стоит спросить`);
   for (const id of new Set(rows.map(row => row.to))) {
     const income = rows.filter(row => row.to === id), came = income[0];
     const out = rows.filter(row => row.from === id && rows.indexOf(row) > rows.indexOf(came)); // след мог вернуться туда, откуда вышел

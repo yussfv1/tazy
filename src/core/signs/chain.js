@@ -23,9 +23,18 @@ export default {
     // К одним и тем же деньгам могут вести два следа. Верим тому, что длиннее и быстрее, а второй раз их не считаем
     const paths = starts.map(row => follow(row, next)).sort((a, b) => b.length - a.length || lasted(a) - lasted(b));
     const pairs = paths.filter(path => !openTrail(path, next, report));
+    for (const path of findFans(book, next)) if (!path.some(row => report.isTaken(row))) noteTrail('diamond', path, next, report);
     for (const path of pairs) notePair(path, report);
   },
 };
+
+/** Один и тот же счёт отправил деньги трём и больше людям, и все они передали их одному. Откуда деньги у первого, в файле не видно. */
+function findFans(book, next) {
+  const pairs = book.rows.filter(row => next.get(row.id)?.length === 1).map(row => [row, next.get(row.id)[0]]).filter(([first, second]) => first.from !== second.to);
+  return [...groupBy(pairs, ([first, second]) => `${first.from}\n${second.to}`).values()]
+    .filter(list => new Set(list.map(([row]) => row.to)).size >= NOSE.chain.minSteps && list.at(-1)[0].time - list[0][0].time <= NOSE.chain.wait)
+    .map(list => [...new Set(list.flat())].sort((a, b) => a.time - b.time));
+}
 
 const lasted = path => path.at(-1).time - path[0].time;
 

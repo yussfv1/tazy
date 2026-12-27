@@ -15,13 +15,19 @@ export const NOSE = {
   ring: { minAmount: 20_000, period: 3 * DAY, share: 0.9, maxSteps: 6, weight: 80 },
   // Сборщик: много разных людей → один счёт → всё ушло дальше. slow: второй проход для тех, кто собирает не спеша
   collector: { payers: 5, period: 2 * DAY, slow: 3 * DAY, drain: DAY, share: 0.7, weight: 75, quietWeight: 15 },
+  // Быстрый сборщик: людей меньше, но деньги проходят через счёт насквозь за считаные часы. minTotal: мелочь так ходит и у обычных людей
+  rush: { payers: 2, pause: 3 * HOUR, share: 0.8, minTotal: 200_000, weight: 75 },
+  // Наживка: счёт раздаёт небольшие суммы, а люди возвращают ему в разы больше
+  bait: { people: 3, answer: DAY, period: 3 * DAY, ratio: 5, weight: 78 },
+  // Стая: несколько счетов почти одновременно платят одним и тем же людям. near: на сколько соседних переводов смотрим у одного получателя
+  pack: { accounts: 3, receivers: 3, period: 3 * HOUR, near: 30, minTotal: 50_000, weight: 78 },
   // Дробление: несколько переводов чуть ниже круглой суммы. rounds: какие суммы считаем круглыми
   split: {
     rounds: [
       ...steps(50_000, 500_000, 50_000), ...steps(600_000, 1_000_000, 100_000), ...steps(1_500_000, 5_000_000, 500_000),
       ...steps(6_000_000, 10_000_000, 1_000_000), ...steps(15_000_000, 50_000_000, 5_000_000),
     ],
-    near: 0.95, count: 3, period: 2 * DAY, weight: 80,
+    near: 0.94, count: 3, period: 2 * DAY, weight: 80,
   },
   // Ночная серия разным людям. minTotal: на меньшую сумму друзья могли просто скинуться, это ещё не дело
   night: { from: 23, to: 6, count: 3, period: HOUR, pause: 20 * MINUTE, minTotal: 50_000, weight: 75, singleWeight: 12 },
@@ -29,11 +35,14 @@ export const NOSE = {
   burst: { count: 4, period: 10 * MINUTE, weight: 45 },
   // Телепорт: картой одного счёта платят в двух городах, а на дорогу времени не было. flight: км/ч в самолёте, airport: дорога до него и посадка.
   // Вес меньше 70, чтобы город не был единственной причиной высокого риска
-  teleport: { flight: 800, airport: HOUR, weight: 65, firstWeight: 35, limit: 69 },
+  // series: в чужом городе прошла не одна операция, а несколько подряд, и вместе они от seriesTotal. Это уже не только город
+  teleport: { flight: 800, airport: HOUR, weight: 65, firstWeight: 35, seriesWeight: 25, seriesTotal: 50_000, limit: 69 },
   // Сумма намного выше обычной для счёта. noHistory: во сколько раз выше заметных сумм файла, если у счёта ещё нет своих
   amount: {
     minAmount: 100_000, ratio: 12, noHistory: 8, weight: 72, someRatio: 5, someMin: 40_000, someWeight: 40, shopWeight: 35,
     inCaseRatio: 1.5, inCaseWeight: 15,
+    // Получателю крупно платят и другие люди, а деньги у него лежат: похоже на аренду, поэтому риск только средний. large: во сколько раз выше заметных сумм файла
+    trusted: { payers: 3, large: 3, rest: DAY, weight: 55 },
   },
   // Небольшие странности: сами по себе тревогу не поднимают
   small: { newAccountDays: 30, newAccount: 10, cash: 10, firstTime: 12, bigAmount: 100_000 },
@@ -58,7 +67,7 @@ export const ALIBI_LIMIT = 35;
 
 /** Вес роли в деле, по нему считаем риск счёта. Город сам по себе счёт опасным не делает, поэтому у card меньше 70. */
 export const ROLE_WEIGHT = {
-  transit: 85, collector: 85, ring: 80, splitter: 78, target: 78, end: 75, burst: 74, card: 66,
+  transit: 85, collector: 85, bait: 85, pack: 82, ring: 80, splitter: 78, target: 78, end: 75, burst: 74, card: 66,
   start: 55, spike: 55, odd: 55, payer: 45, receiver: 45,
 };
 

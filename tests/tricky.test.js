@@ -62,12 +62,24 @@ test('серия на границе ночи: началась в 05:50, зак
 });
 
 test('карту видели в трёх местах подряд: странный только город, поэтому риск средний', () => {
-  const visit = (time, city, amount) => pay(`2026-11-10 ${time}`, 'A', `магазин ${city}`, amount, { channel: 'card', city });
+  const visit = (time, city, amount, more) => pay(`2026-11-10 ${time}`, 'A', `магазин ${city}`, amount, { channel: 'card', city, ...more });
   const rows = [visit('10:00', 'Актобе', 5000), visit('10:30', 'Алматы', 6000), visit('11:00', 'Актобе', 4000)];
-  assert.deepEqual(new Set(study(rows).kinds), new Set(['teleport']));
-  assert.ok(rows.every(row => row.risk.score < 70) && rows[1].risk.placeOnly);
+  assert.deepEqual(study(rows).kinds, ['teleport']);
+  assert.ok(rows.every(row => row.risk.score < 70));
+  const cash = [visit('10:00', 'Актобе', 5000), visit('10:30', 'Алматы', 100_000, { channel: 'atm', age: 10 })];
+  study(cash);
+  assert.ok(cash[1].risk.placeOnly && cash[1].risk.score === 69, 'город, банкомат и новый счёт вместе всё равно дают только средний риск');
   const unknown = rows.map(row => ({ ...row, channel: 'online' }));
   assert.deepEqual(study(unknown).kinds, [], 'про незнакомый канал нельзя сказать, что человек был в этом городе');
+});
+
+test('телепорт: вор платит в чужом городе несколько раз подряд, и это одно дело с высоким риском', () => {
+  const visit = (time, city, amount) => pay(`2026-11-10 ${time}`, 'A', `K${time}`, amount, { channel: 'card', city });
+  const rows = [visit('10:00', 'Актобе', 5000), visit('10:20', 'Алматы', 45_000), visit('10:24', 'Алматы', 60_000), visit('10:29', 'Алматы', 38_000)];
+  const { cases } = study(rows);
+  assert.equal(cases.length, 1);
+  assert.equal(cases[0].amount, 143_000);
+  assert.ok(rows[0].risk.score < 70 && rows.slice(1).every(row => row.risk.score >= 70));
 });
 
 test('где деньги: одну часть сняли, остальное ещё на счетах', () => {
@@ -107,4 +119,62 @@ test('возраст счетов в файле не указан: зарпла�
   const { rows, kinds } = study(workers);
   assert.deepEqual(kinds, []);
   assert.ok(rows.every(row => row.risk.alibi === 'salary'));
+});
+
+test('стая: четыре счёта почти одновременно платят одним и тем же людям', () => {
+  const rows = ['P1', 'P2', 'P3', 'P4'].flatMap((from, i) => ['X', 'Y', 'Z'].map((to, k) => pay(`2026-11-10 12:${i}${k * 3}`, from, to, 60_000 + k * 7000 - i * 300)));
+  const { kinds, cases, accounts } = study(rows);
+  assert.deepEqual(kinds, ['pack']);
+  assert.ok(rows.every(row => row.risk.score >= 70));
+  assert.match(plain(cases[0].story), /^4 счёта за 36 минут заплатили одним и тем же 3 людям/);
+  assert.ok(accounts.get('P1').risk.score >= 70 && accounts.get('X').risk.score < 70, 'получатель мог ничего не знать');
+  const friends = ['P1', 'P2'].flatMap(from => ['X', 'Y', 'Z'].map(to => pay('2026-11-10 12:00', from, to, 60_000)));
+  assert.ok(!study(friends).kinds.includes('pack'), 'двое друзей это ещё не стая');
+});
+
+test('наживка: раздал понемногу, а вернули в разы больше', () => {
+  const people = ['V1', 'V2', 'V3', 'V4'];
+  const given = people.map((to, i) => pay(`2026-11-10 10:0${i}`, 'H', to, 5000, { age: 8 }));
+  const back = people.map((from, i) => pay(`2026-11-10 13:1${i}`, from, 'H', 70_000 + i * 1000));
+  const gone = pay('2026-11-10 14:00', 'H', 'Z', 270_000, { age: 8 });
+  const { kinds, cases, accounts } = study([...given, ...back, gone]);
+  assert.deepEqual(kinds, ['bait']);
+  assert.ok([...given, ...back, gone].every(row => row.risk.score >= 70));
+  assert.match(plain(cases[0].story), /Счёт H раздал 20 000 ₸, а 4 человека вернули ему 286 000 ₸/);
+  assert.ok(accounts.get('H').risk.score >= 70 && accounts.get('V1').victim, 'тот, кто заплатил, сам пострадал');
+});
+
+test('быстрый сборщик: двое прислали, и деньги тут же ушли дальше', () => {
+  const rows = [pay('2026-11-10 10:00', 'V1', 'H', 150_000), pay('2026-11-10 10:20', 'V2', 'H', 180_000), pay('2026-11-10 10:50', 'H', 'Z', 322_000)];
+  assert.deepEqual(study(rows).kinds, ['collector']);
+  const later = [...rows.slice(0, 2), pay('2026-11-10 20:00', 'H', 'Z', 322_000)];
+  assert.ok(!study(later).kinds.includes('collector'), 'деньги полежали: двух человек для дела мало');
+});
+
+test('ромб без начала: счёт сразу разослал части, и все они пришли к одному', () => {
+  const parts = [1, 2, 3].flatMap(i => [pay(`2026-11-10 10:0${i}`, 'A', `M${i}`, 100_000), pay(`2026-11-10 10:4${i}`, `M${i}`, 'Z', 96_000)]);
+  const { kinds, cases } = study(parts);
+  assert.deepEqual(kinds, ['diamond']);
+  assert.equal(cases[0].amount, 300_000);
+});
+
+test('деньги под видом зарплаты: люди тут же передали их одному и тому же человеку', () => {
+  const parts = Array.from({ length: 9 }, (_, i) => [pay(`2026-11-10 10:0${i}`, 'ТОО', `W${i}`, 200_000, { age: 2000 }), pay(`2026-11-10 11:0${i}`, `W${i}`, 'Z', 190_000)]).flat();
+  const { rows } = study(parts);
+  assert.ok(rows.every(row => row.risk.alibi === null && row.risk.score >= 70));
+});
+
+test('аренда: хозяину крупно платят трое, и деньги остаются у него, поэтому риск только средний', () => {
+  const life = ['T1', 'T2', 'T3'].flatMap(id => usualLife(id));
+  const rent = ['T1', 'T2', 'T3'].map((from, i) => pay(`2026-11-1${i} 12:00`, from, 'L', 150_000));
+  study([...life, ...rent]);
+  assert.ok(rent.every(row => row.risk.score >= 40 && row.risk.score < 70), rent.map(row => row.risk.score).join(' '));
+  assert.match(rent[0].risk.reasons.map(reason => reason.text).join(' '), /похоже на аренду/);
+});
+
+test('сбор на подарок: купили его в магазине, и это не «деньги ушли дальше»', () => {
+  const shop = Array.from({ length: 10 }, (_, i) => pay(`2026-11-0${1 + i % 8} 15:0${i}`, `K${i}`, 'магазин', 4000));
+  const gift = Array.from({ length: 7 }, (_, i) => pay(`2026-11-10 10:0${i}`, `G${i}`, 'H', 5000));
+  const { kinds } = study([...shop, ...gift, pay('2026-11-10 15:00', 'H', 'магазин', 34_000)]);
+  assert.deepEqual(kinds, []);
 });

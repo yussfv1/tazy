@@ -33,6 +33,12 @@ test('сборке не нужен ни один файл рядом', () => {
     assert.ok(app.includes(`id="${path}">${read(path)}</script>`), path);
 });
 
+test('голос пса лежит в сборке целиком', () => {
+  const [, sound] = app.match(/<script type="text\/plain" id="data\/voice\.mp3">([\s\S]*?)<\/script>/);
+  assert.ok(Buffer.from(sound, 'base64').equals(readFileSync(new URL('../data/voice.mp3', import.meta.url))));
+  assert.ok(app.includes(`id="data/voice.json">${read('data/voice.json')}</script>`));
+});
+
 test('таблица с переводами не может уйти в интернет', () => {
   for (const page of [app, read('index.html')]) {
     assert.match(ruleOf(page), /default-src 'none'/);

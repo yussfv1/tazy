@@ -3,11 +3,16 @@ import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { GALLOP, POSES } from '../../src/dog/art.js';
-import { aloud } from '../../src/dog/speech.js';
+import { withoutSecrets } from '../../src/dog/speech.js';
 import { alarmText, isNumber, splitSecrets } from '../../src/dog/talk.js';
+import { tape } from './voice.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./dog.ps1', import.meta.url));
 const COLORS = { coat: '#1d1b1a', light: '#e0b57e', dark: '#0a0909', collar: '#2f5bd3' }; // те же, что в styles/base.css
+const HELLO = {
+  kind: 'say', pose: 'sit', title: 'Теперь говорю вслух', text: 'Залаю, и сразу скажу, что случилось.', ms: 5000, buttons: [],
+  aloud: 'Привет! Я Тазы.',
+};
 export const canSit = () => process.platform === 'win32';
 
 /** Строка для PowerShell: русские буквы кодами, потому что кодировка консоли бывает любой. */
@@ -18,11 +23,14 @@ export const art = () => ({ kind: 'art', poses: POSES, gallop: GALLOP, colors: C
 /** Слова для облачка. hide: суммы и номера счетов заменяем точками, потому что на экран могут смотреть и другие. */
 export function barkOf(alarm, { hide = false } = {}) {
   const parts = alarmText(alarm).filter(part => !part.wide), known = { accounts: alarm.accounts, rows: alarm.item.rows };
-  const safe = text => (hide ? splitSecrets(text, word => isNumber(word, known)).map(part => (part.secret ? '•••' : part.text)).join('') : text);
+  const split = text => splitSecrets(text, word => isNumber(word, known));
+  const safe = text => (hide ? split(text).map(part => (part.secret ? '•••' : part.text)).join('') : text);
+  const words = `Гав! ${parts.map(part => part.strong ?? part).join('')}`;
   const title = safe(parts[0].strong), text = safe(parts.slice(1).map(part => part.strong ?? part).join('').replace(/^[\s.,:]+/, ''));
   return {
     kind: 'say', pose: 'bark', stay: true, title, text: `${text ? `${text[0].toUpperCase()}${text.slice(1)} ` : ''}Риск ${alarm.item.score} из 100.`,
-    aloud: aloud(`Гав! ${alarmText(alarm).filter(part => !part.wide).map(part => part.strong ?? part).join('')}`, { hide }),
+    aloud: hide ? withoutSecrets(words) : words, // а ids подскажет, какие слова в этой фразе номера счетов
+    ids: phrase => split(phrase).map(part => ({ text: part.text, id: Boolean(part.secret) && !part.text.endsWith('₸') })),
     buttons: [{ word: 'open', title: 'Показать путь' }, { word: 'close', title: 'Понятно' }],
   };
 }
@@ -43,13 +51,21 @@ export function sitDown(on) {
     'powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', SCRIPT],
     { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }
   );
-  let here = true, trouble = '';
+  const record = tape();
+  let here = true, trouble = '', loud = false; // loud: в меню пса включили «Говорить вслух»
   child.stdin.on('error', () => {}); // пёс уже ушёл
   child.stderr.on('data', part => { trouble += part; });
   child.on('error', () => { here = false; on('broken'); });
   child.on('exit', code => { if (here && code) on('broken', trouble); here = false; });
-  createInterface({ input: child.stdout }).on('line', word => on(word.trim()));
-  const tell = news => { if (here) child.stdin.write(lineOf(news)); };
+  const tell = ({ aloud, ids, ...news }) => {
+    if (here) child.stdin.write(lineOf(loud && aloud ? { ...news, sound: record(aloud, ids) } : news));
+  };
+  createInterface({ input: child.stdout }).on('line', line => {
+    const word = line.trim();
+    if (word !== 'loud' && word !== 'mute') return on(word);
+    loud = word === 'loud';
+    if (loud) tell(HELLO);
+  });
   tell(art());
   return { tell, leave: () => child.stdin.end() };
 }

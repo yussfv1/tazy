@@ -71,15 +71,13 @@ export const ABOUT_WHICH = {
   }),
 };
 
-/** «Средний риск это от 40 до 69. Таких переводов 5, а счетов 43». */
+/** «Средний риск это от 40 до 69. Здесь это 5 переводов и 43 счёта». */
 function levelAnswer(id, result) {
   const at = LEVELS.findIndex(level => level.id === id), { from, name } = LEVELS[at], same = ({ risk }) => risk.level.id === id;
   const rows = result.rows.filter(same).sort(byRisk), list = [...result.accounts.values()].filter(same).sort(byRisk);
   const title = `${name[0].toUpperCase()}${name.slice(1)}`;
   return {
     rows, list,
-    say: `${title} риск это от ${from} до ${LEVELS[at - 1].from - 1}. Такой он у ${rowsOf(rows.length)} и ${ofAccounts(list.length)}.`,
+    say: `${title} риск это от ${from} до ${LEVELS[at - 1].from - 1}. Здесь это ${transfers(rows.length)} и ${accounts(list.length)}.`,
   };
 }
-const rowsOf = count => plural(count, 'перевода', 'переводов', 'переводов');
-const ofAccounts = count => plural(count, 'счёта', 'счетов', 'счетов');

@@ -39,7 +39,7 @@ export const CROWD_ROLES = {
     const senders = distinct(rows, 'from');
     for (const [id, own] of groupBy(rows, row => row.from))
       note(id, 'pack',
-        `Вместе с ещё ${plural(senders - 1, 'счётом', 'счетами', 'счетами')} платил общим получателям, сам отправил ${money(total(own))}`);
+        `Платил общим получателям, как и ещё ${plural(senders - 1, 'счёт', 'счёта', 'счетов')}, сам отправил ${money(total(own))}`);
     for (const [id, own] of groupBy(rows, row => row.to))
       note(id, 'receiver',
         `За ${took(own[0].time, own.at(-1).time)} получил деньги от ${plural(distinct(own, 'from'), 'счёта', 'счетов', 'счетов')}, вместе ${money(total(own))}`);
@@ -101,7 +101,7 @@ export const CROWD_ROLES = {
     for (const [id, own] of groups) {
       if (way === 'cards')
         note(id, 'tested',
-          `Этой картой заплатили ровно то же, что и картами ещё ${plural(others, 'человека', 'человек', 'человек')}. Возможно, её данные украли`);
+          `Этой картой заплатили ровно то же, что и ещё ${also}. Возможно, её данные украли`);
       else if (way === 'probe')
         note(id, 'lured',
           `Отправил ${money(own[0].amount)}, а потом ${money(total(own.slice(1)))} на тот же счёт. Так же сделали ещё ${also}. Возможно, доступ к счёту украли`);

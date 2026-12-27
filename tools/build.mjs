@@ -10,6 +10,7 @@ const ROOT = new URL('../', import.meta.url);
 const IMPORT = /^import (?:(\w+)|\{([\s\S]*?)\}) from '([^']+)';$/gm;
 const EXPORT = /^export (?:(default) |((?:async )?function|const|class) (\w+))/gm;
 const DATA = ['data/transactions.csv', 'data/crypto.csv'], WORKER = 'src/eyes/worker.js';
+const VOICE = { index: 'data/voice.json', sound: 'data/voice.mp3' }; // голос пса
 
 const read = path => readFileSync(new URL(path, ROOT), 'utf8').replaceAll('\r\n', '\n');
 const nameOf = path => path.replace(/\W/g, '_');
@@ -72,6 +73,9 @@ export function build() {
     ...DATA.map(path => script(read(path), ` type="text/csv" id="${path}"`)),
     script(`\n${bundle(WORKER)}`, ` type="text/plain" id="${WORKER}"`),
     script(code),
+    // голос самый тяжёлый, поэтому он последний: приложение уже работает, пока браузер дочитывает страницу
+    script(read(VOICE.index), ` type="application/json" id="${VOICE.index}"`),
+    script(readFileSync(new URL(VOICE.sound, ROOT), 'base64'), ` type="text/plain" id="${VOICE.sound}"`),
   ];
   return read('index.html')
     .replace('<!doctype html>\n',

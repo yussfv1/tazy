@@ -39,7 +39,7 @@ export const ABOUT_ROWS = {
     const list = pickRows(rows, only).filter(row => row.channel === 'atm').sort(byRisk), bad = list.filter(risky);
     if (!list.length) return { say: `${start}переводов через банкомат нет.`.replace(/^./, first => first.toUpperCase()), chips: ['Где сейчас деньги?'] };
     return {
-      say: `${start}${start ? 'через' : 'Через'} банкомат прошло ${transfers(list.length)} на ${money(total(list))}.`
+      say: `${capital([words, 'через банкомат'].filter(Boolean).join(', '))}: ${transfers(list.length)} на ${money(total(list))}.`
         + (bad.length ? ` Из них в подозрительных делах ${money(total(bad))}.` : ''),
       more: ['Наличные уже не отследить. Поэтому мошенники спешат к банкомату, а мы должны успеть раньше.'],
       items: cards('row', list), chips: ['Сколько времени осталось?', 'Покажи опасные переводы'],
@@ -79,7 +79,7 @@ export const ABOUT_ROWS = {
     const [worst] = groupBy(world.result.rows.filter(risky), dayOf);
     if (!worst) return { say: 'Опасных дней нет: подозрительных переводов я не нашёл.', chips: ['Что нашлось в файле?'] };
     return {
-      say: `Самый опасный день: ${day(worst.key)}. Опасных переводов ${number(worst.rows.length)}, под вопросом ${money(moneyIn(worst.rows))}.`,
+      say: `Опаснее всего было ${day(worst.key)}. Опасных переводов ${number(worst.rows.length)}, под вопросом ${money(moneyIn(worst.rows))}.`,
       items: cards('row', worst.rows.sort(byRisk)), chips: ['В каком городе больше опасных?', 'С чего начать?'],
     };
   },

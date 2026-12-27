@@ -77,7 +77,7 @@ function Speak($news) {
   [Windows.Controls.Canvas]::SetTop($bubble, $high - 176 - $bubble.DesiredSize.Height)
   $bubble.Visibility = 'Visible'
 }
-function Hush { $script:until = 0; $bubble.Visibility = 'Hidden'; if ($voice) { $voice.SpeakAsyncCancelAll() }; Pose 'sit' }
+function Hush { $script:until = 0; $bubble.Visibility = 'Hidden'; Quiet; Pose 'sit' }
 
 # --- Что пёс делает сейчас ---
 $script:tick = 0; $script:until = 0; $script:idle = 0; $script:run = 0; $script:now = ''
@@ -93,7 +93,7 @@ function Hear($line) {
     'say' {
       Pose $news.pose; Speak $news
       $script:until = if ($news.stay) { 0 } else { $script:tick + $news.ms / 80 }
-      if ($voice -and $news.aloud -and $aloud.IsChecked) { $voice.SpeakAsyncCancelAll(); [void]$voice.SpeakAsync($news.aloud) }
+      if ($player -and $news.sound) { Quiet; $script:tape = $news.sound; $player.Open([Uri]$news.sound); $player.Play() }
     }
   }
 }
@@ -109,14 +109,14 @@ if ($Picture) {
   exit
 }
 
-# --- Голос. По умолчанию молчит, включают его в меню пса ---
-$voice = $null
-try {
-  Add-Type -AssemblyName System.Speech
-  $voice = [System.Speech.Synthesis.SpeechSynthesizer]::new()
-  $russian = $voice.GetInstalledVoices() | Where-Object { $_.VoiceInfo.Culture.Name -eq 'ru-RU' } | Select-Object -First 1
-  if ($russian) { $voice.SelectVoice($russian.VoiceInfo.Name) } else { $voice = $null }
-} catch { $voice = $null }
+# --- Голос. По умолчанию молчит, включают его в меню пса. Готовую запись присылает сторож ---
+# В записи могут быть суммы, поэтому договорил, и файл сразу стираем. Проигрыватель отпускает его не сразу, для этого и нужен список trash
+$player = $null; $script:tape = ''; $trash = [Collections.ArrayList]::new()
+function Quiet { if ($script:tape) { $player.Close(); [void]$trash.Add($script:tape); $script:tape = '' } }
+function Sweep {
+  foreach ($file in @($trash)) { Remove-Item $file -ErrorAction SilentlyContinue; if (-not (Test-Path $file)) { $trash.Remove($file) } }
+}
+try { $player = [Windows.Media.MediaPlayer]::new(); $player.Add_MediaEnded({ Quiet }) } catch { $player = $null }
 
 # --- Окно, которого не видно ---
 $window = [Windows.Window]@{ Title = 'Пёс на столе'; WindowStyle = 'None'; AllowsTransparency = $true; Background = Brush 'Transparent'; Topmost = $true; ShowInTaskbar = $false; ShowActivated = $false; ResizeMode = 'NoResize'; Width = $wide; Height = $high; Content = $canvas }
@@ -125,7 +125,8 @@ $home_ = $desk.Right - $wide; $window.Left = $desk.Right; $window.Top = $desk.Bo
 
 $menu = [Windows.Controls.ContextMenu]::new()
 $open = [Windows.Controls.MenuItem]@{ Header = 'Открыть приложение' }; $open.Add_Click({ Tell 'app' })
-$aloud = [Windows.Controls.MenuItem]@{ Header = 'Говорить вслух'; IsCheckable = $true; IsEnabled = [bool]$voice }
+$aloud = [Windows.Controls.MenuItem]@{ Header = 'Говорить вслух'; IsCheckable = $true; IsEnabled = [bool]$player }
+$aloud.Add_Click({ if ($aloud.IsChecked) { Tell 'loud' } else { Quiet; Tell 'mute' } })
 $leave = [Windows.Controls.MenuItem]@{ Header = 'Убрать пса со стола' }; $leave.Add_Click({ Tell 'leave'; $window.Close() })
 foreach ($item in $open, $aloud, $leave) { [void]$menu.Items.Add($item) }
 $dog.ContextMenu = $menu
@@ -145,6 +146,7 @@ $timer.Add_Tick({
   while ($mail.Count) { $line = $mail.Dequeue(); if ($line) { Hear $line } else { $window.Close(); return } }
   if (-not $art) { return }
   $script:tick++; $script:idle++
+  if ($trash.Count) { Sweep }
   if ($window.Left -gt $home_ -and -not $script:run) { # вбегает из-за края экрана
     $window.Left = [Math]::Max($home_, $window.Left - 26); Draw $art.gallop[$script:tick % $art.gallop.Count]
     if ($window.Left -le $home_) { $script:run = 1; $script:now = ''; Pose 'sit' }
@@ -158,4 +160,5 @@ $timer.Add_Tick({
 })
 $timer.Start()
 [void]$window.ShowDialog()
+Quiet; if ($trash.Count) { Start-Sleep -Milliseconds 300; Sweep }
 exit

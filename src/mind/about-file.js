@@ -2,7 +2,7 @@
 import { moneyIn } from '../core/cases.js';
 import { total } from '../core/ledger.js';
 import {
-  DAY, dayAndClock, fullPeriod, lowerFirst, money, number, people, percent, plural, transfers,
+  DAY, byCount, dayAndClock, fullPeriod, lowerFirst, money, number, people, percent, plural, transfers, waits,
 } from '../core/words.js';
 import { HOT, accounts, button, byRisk, capital, card, cards, cases, conditions, pickRows, risky } from './cards.js';
 
@@ -22,9 +22,9 @@ export const ABOUT_FILE = {
       ? `Проверьте ${plural(bad.length, 'подозрительный', 'подозрительных', 'подозрительных')}${isToday ? '' : ' за тот день'}.`
       : isToday ? 'Подозрительных среди них нет.' : 'Подозрительных в тот день не было.';
     return {
-      say: [waiting > 0 && `Вашего решения ждёт ${plural(waiting, 'тревога', 'тревоги', 'тревог')}.`, start, check]
-        .filter(Boolean)
-        .join(' '),
+      say: [
+        waiting > 0 && `Вашего решения ${waits(waiting)} ${plural(waiting, 'тревога', 'тревоги', 'тревог')}.`, start, check,
+      ].filter(Boolean).join(' '),
       more: [
         !bad.length && found.length > 0 && `А всего в файле ${cases(found.length)}. Начните с первого.`,
         sleeps && 'За новыми строками я пока не слежу. Включите, и я залаю сам, как только придёт опасный перевод.',
@@ -71,7 +71,7 @@ export const ABOUT_FILE = {
     return {
       say: words
         ? `${capital(words)}: ${risky3(found.length)}, под вопросом ${sum}.`
-        : `В файле ${risky3(found.length)}, под вопросом ${sum}. Из них сложились ${cases(summary.cases)}.`,
+        : `В файле ${risky3(found.length)}, под вопросом ${sum}. Из них ${madeOf(summary.cases)} ${cases(summary.cases)}.`,
       items: cards('row', found), buttons: [button(`Показать все ${number(summary.suspicious)}`, 'danger')],
       chips: ['С чего начать?', 'Кто самый опасный?', 'Кто мог пострадать?'],
     };
@@ -143,7 +143,7 @@ export const ABOUT_FILE = {
       chips: ['Кто самый опасный?', 'С чего начать?'],
     };
     return {
-      say: `${item ? `${THIS[subject.type]} другие дела не связаны. А всего в файле связаны` : 'Да, связаны'} ${cases(many)}. Они сходятся в ${plural(groups.length, 'группу', 'группы', 'групп')}: там одни и те же посредники.`,
+      say: `${item ? `${THIS[subject.type]} другие дела не связаны. А всего в файле` : 'Да,'} ${tied(many)} ${cases(many)}. Они сходятся в ${plural(groups.length, 'группу', 'группы', 'групп')}: там одни и те же посредники.`,
       more: [first.story, `${first.ask}.`], subject: { type: 'group', id: first.number },
       items: cards('group', groups), chips: ['Кто самый опасный?', 'С чего начать?'],
     };
@@ -183,6 +183,8 @@ function linksOf(item, type, groups) {
 
 const middle = rows => rows.map(row => row.amount).sort((a, b) => a - b)[rows.length >> 1] ?? 0;
 const risky3 = count => plural(count, 'опасный перевод', 'опасных перевода', 'опасных переводов');
+const madeOf = count => byCount(count, 'сложилось', 'сложились', 'сложилось');
+const tied = count => byCount(count, 'связано', 'связаны', 'связано');
 
 /** Дело, группа, счёт или перевод по типу и номеру. */
 export function itemOf({ cases: found, groups, accounts: all, rows }, { type, id }) {

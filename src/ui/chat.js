@@ -6,7 +6,7 @@ import { app } from './state.js';
 import { LEAVES } from './chat-do.js';
 import { FIRST, askDog, clearTalk, hearDog, hello, onTalk, pressTalk, talk } from './chat-talk.js';
 import { chatDog } from './chat-dog.js';
-import { onVoice, quiet, voice } from './chat-voice.js';
+import { onVoice, quiet, tryVoice, voice } from './chat-voice.js';
 import { el, fill, narrow } from './dom.js';
 import { icon } from './icons.js';
 import { post } from './desk.js';
@@ -29,7 +29,11 @@ const input = el('input', {
 });
 const send = el('button.icon.main', { type: 'submit', 'aria-label': 'Спросить' }, icon('send')),
   mic = el('button.icon', { type: 'button', onclick: hearDog });
-const sound = el('button.icon.quiet', { type: 'button', onclick: () => { if (post.speak) quiet(); allow({ speak: !post.speak }); } });
+const sound = el('button.icon.quiet', { type: 'button', onclick: () => {
+  quiet();
+  allow({ speak: !post.speak });
+  if (post.speak) tryVoice(); // сразу слышно, каким голосом он будет отвечать
+} });
 let drawn = [], hidden = false; // какие реплики уже на экране и спрятаны ли в них числа
 
 fill(panel,

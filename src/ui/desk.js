@@ -23,7 +23,7 @@ export const desk = {
   dog: null,
   home: null,
   // Разговор и голос живут в chat-bubble.js. Он сам приходит сюда, иначе файлы импортировали бы друг друга по кругу.
-  helper: { ask: () => {}, hear: () => {}, press: () => {}, alarm: () => {} },
+  helper: { ask: () => {}, hear: () => {}, press: () => {}, alarm: () => {}, talks: () => false },
 };
 
 let listener = () => {};

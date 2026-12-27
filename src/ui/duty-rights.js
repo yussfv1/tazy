@@ -2,12 +2,13 @@
 import { plural } from '../core/words.js';
 import { canHear } from '../dog/ears.js';
 import { askNotify, canNotify } from '../dog/notify.js';
-import { aloud, canSpeak, hush, onVoices, speak, voices } from '../dog/speech.js';
+import { canSpeak, hasOwn, onVoices, voices } from '../dog/speech.js';
 import { canWatch } from '../dog/watch-file.js';
 import { canLook } from '../eyes/look.js';
-import { permission } from './chat-voice.js';
+import { permission, quiet, tryVoice } from './chat-voice.js';
 import { el, fill } from './dom.js';
 import { post } from './desk.js';
+import { icon } from './icons.js';
 import { allow, forget, setHide, setLimit, setSound } from './post.js';
 import { look, watch } from './post-watch.js';
 import { app } from './state.js';
@@ -61,17 +62,21 @@ export function dutyRights() {
   };
 }
 
-/** Отвечать вслух. Если на устройстве несколько русских голосов, человек выбирает. */
+/** Отвечать вслух. Обычно пёс говорит своим голосом, но можно выбрать и русский голос устройства. */
 function voiceRow() {
-  const box = el('span.actions'), note = el('small'), switcher = toggle('Отвечать вслух', on => { if (!on) hush(); allow({ speak: on }); });
-  const pick = el('select', {
-    'aria-label': 'Голос пса', onchange: () => { allow({ voice: pick.value }); speak(aloud('Привет! Я Тазы.'), { name: post.voice }); },
+  const box = el('span.actions'), note = el('small');
+  const switcher = toggle('Отвечать вслух', on => {
+    allow({ speak: on });
+    if (on) tryVoice(); else quiet();
   });
+  const pick = el('select', { 'aria-label': 'Голос пса', onchange: () => { allow({ speaker: pick.value }); tryVoice(); } });
   const refresh = () => {
-    const list = voices();
-    note.textContent = canSpeak() ? 'Голос лежит на самом устройстве, ответы в интернет не уходят' : 'На этом устройстве нет русского голоса';
-    fill(pick, list.map(({ name }) => el('option', { value: name, selected: name === post.voice }, name.replace(/^Microsoft /, '').split(' ')[0])));
-    fill(box, post.speak && list.length > 1 && el('span.pick-one', null, pick), canSpeak() && switcher.node);
+    const theirs = voices().map(({ name }) => ({ name, title: name.replace(/^Microsoft /, '').split(' ')[0] }));
+    const list = [...(hasOwn() ? [{ name: '', title: 'Голос Тазы' }] : []), ...theirs];
+    const where = hasOwn() && !theirs.some(({ name }) => name === post.speaker) ? 'в самом приложении' : 'на самом устройстве';
+    note.textContent = canSpeak() ? `Голос лежит ${where}, ответы в интернет не уходят` : 'Этот браузер не умеет говорить вслух';
+    fill(pick, list.map(({ name, title }) => el('option', { value: name, selected: name === post.speaker }, title)));
+    fill(box, post.speak && list.length > 1 && el('span.pick-one', null, pick, icon('down')), canSpeak() && switcher.node);
     switcher.set(post.speak);
   };
   voicesCame = refresh;

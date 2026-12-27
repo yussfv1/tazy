@@ -1,35 +1,39 @@
 // Таблица с сортировкой и страницами. Большой файл показываем кусками, чтобы браузер не тормозил.
 import { number } from '../core/words.js';
 import { el, fill, keepFocus } from './dom.js';
+import { icon } from './icons.js';
 
 /**
- * columns: [{ title, sort: row => значение для сортировки, show: row => что показать, right: true для чисел }]
+ * columns: [{ title, sort: row => значение для сортировки, show: row => что показать, right: true для чисел, rare: true если на узком экране можно спрятать, wrap: true если можно в две строки, style: свой класс }]
+ * memory: сюда таблица пишет страницу и порядок, чтобы после «назад» человек увидел то же самое место
  */
-export function dataTable({ columns, rows, pageSize = 50, onRow }) {
-  let list = rows, page = 0, sorted = null, down = false;
+export function dataTable({ columns, rows, pageSize = 50, onRow, memory = {} }) {
+  let list = rows, { page = 0, sorted = null, down = false } = memory;
   const head = el('tr'), body = el('tbody'), pager = el('div.pager');
-  const wrap = el('div.table-wrap', { tabindex: 0, role: 'region', 'aria-label': 'Таблица переводов' },
-    el('table', null, el('thead', null, head), body));
+  const wrap = el('div.table-wrap', null, el('table', null, el('thead', null, head), body));
   const turn = step => { page += step; keepFocus(pager, render); wrap.scrollIntoView({ block: 'start' }); };
+  const classes = ({ right, rare, wrap: two, style }) => [right && 'right', rare && 'rare', two && 'wrap', style].filter(Boolean).join(' ');
 
   const render = () => {
     const pages = Math.max(1, Math.ceil(list.length / pageSize));
     page = Math.min(page, pages - 1);
+    Object.assign(memory, { page, sorted, down });
     const from = page * pageSize, part = list.slice(from, from + pageSize);
 
-    fill(head, columns.map(column => el('th', { class: column.right && 'right', 'aria-sort': sorted === column ? (down ? 'descending' : 'ascending') : null },
+    fill(head, columns.map(column => el('th', { class: classes(column), 'aria-sort': sorted === column ? (down ? 'descending' : 'ascending') : null },
       el('button', { type: 'button', onclick: () => sortBy(column) }, column.title))));
-    fill(body, part.map(row => el('tr', { onclick: () => onRow(row) },
-      columns.map((column, i) => el('td', { class: column.right && 'right' },
-        i === 0 ? el('button.link', { type: 'button' }, column.show(row)) : column.show(row))))));
-    fill(pager,
+    fill(body, part.map(row => el('tr', { tabindex: 0, onclick: () => onRow(row), onkeydown: event => { if (event.key === 'Enter') onRow(row); } },
+      columns.map(column => el('td', { class: classes(column) }, column.show(row))))));
+    fill(pager, (pages > 1 || !list.length) && [
       el('span', null, list.length ? `${number(from + 1)}–${number(from + part.length)} из ${number(list.length)}` : 'Ничего не нашлось'),
-      pages > 1 && el('button', { type: 'button', disabled: page === 0, onclick: () => turn(-1) }, 'Назад'),
-      pages > 1 && el('button', { type: 'button', disabled: page === pages - 1, onclick: () => turn(1) }, 'Дальше'));
+      pages > 1 && [
+        el('button.icon', { type: 'button', 'aria-label': 'Предыдущая страница', disabled: page === 0, onclick: () => turn(-1) }, icon('back')),
+        el('button.icon.next', { type: 'button', 'aria-label': 'Следующая страница', disabled: page === pages - 1, onclick: () => turn(1) }, icon('back')),
+      ]]);
   };
 
   const sortBy = column => {
-    down = sorted === column ? !down : Boolean(column.right);
+    down = sorted === column ? !down : Boolean(column.right || column.down);
     sorted = column;
     applySort();
     page = 0;
@@ -41,6 +45,7 @@ export function dataTable({ columns, rows, pageSize = 50, onRow }) {
     list = [...list].sort((a, b) => (down ? compare(b, a) : compare(a, b)));
   };
 
+  applySort();
   render();
   return {
     node: el('div', null, wrap, pager),

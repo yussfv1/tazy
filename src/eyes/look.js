@@ -3,6 +3,15 @@ const PAUSE = 1200; // между снимками, мс
 
 export const canLook = () => Boolean(navigator.mediaDevices?.getDisplayMedia && window.OffscreenCanvas && window.Worker);
 
+/** Глаза работают в отдельном потоке. В сборке одним файлом их код лежит прямо на странице. */
+function openEyes() {
+  const inside = document.getElementById('src/eyes/worker.js');
+  if (!inside) return new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+  const address = URL.createObjectURL(new Blob([inside.textContent], { type: 'text/javascript' })), eyes = new Worker(address);
+  URL.revokeObjectURL(address);
+  return eyes;
+}
+
 /**
  * names: номера счетов из открытого файла, только их пёс и умеет читать.
  * onSee(список номеров) зовём, когда на экране сменились счета. onEnd(причина), когда смотреть больше нельзя.
@@ -19,7 +28,7 @@ export async function lookAtWindow(names, { onSee, onEnd, clock = window }) {
     throw new Error('Весь экран псу показывать нельзя. Выберите одно окно.');
   }
 
-  const eyes = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+  const eyes = openEyes();
   const video = Object.assign(clock.document.createElement('video'), { srcObject: stream, muted: true });
   let timer = 0, over = false, last = null;
   const stop = reason => {

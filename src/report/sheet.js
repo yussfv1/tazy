@@ -1,9 +1,9 @@
 // Общее для всех отчётов. На экране это лист бумаги с кнопками сверху, а при печати остаётся только лист.
 import { LEVELS } from '../core/score.js';
-import { face } from '../dog/face.js';
+import { head } from '../dog/drawing.js';
 import { drawGraph } from '../graph/draw.js';
 import { layout } from '../graph/layout.js';
-import { el } from '../ui/dom.js';
+import { drawing, el } from '../ui/dom.js';
 import { badge } from '../ui/score.js';
 import { ENDING } from './content.js';
 
@@ -19,18 +19,16 @@ export function sheet({ title, file, made, facts, scope }, { buttons, onClose },
       el('p', null, 'В окне печати выберите «Сохранить как PDF».')),
     el('article.sheet', null,
       el('header.report-head', null,
-        el('p.report-brand', null, face('svg'), 'Тазы'),
+        el('p.report-brand', null, drawing(head(), '-4 -2 104 104', 'svg.logo'), 'Тазы'),
         el('h1', null, title),
         el('p', null, `${file}.`, el('br'), `${made}.`),
         el('dl', null, facts.map(({ value, name }) => el('div', null, el('dt', null, name), el('dd', null, value)))),
+        el('p', null, el('strong', null, ENDING), el('br'), `Риск от 0 до 100: ${scale()}.`),
         scope && el('p', null, scope)),
-      blocks,
-      el('footer', null,
-        el('p', null, `Риск от 0 до 100: ${scale()}.`),
-        el('p.report-ending', null, ENDING))));
+      blocks));
 }
 
-/** Путь денег или связи счёта: тот же граф, что на экране, только без холмов. */
+/** Путь денег или связи счёта: тот же граф, что на экране. */
 export const picture = graph => graph && el('div.report-picture', null, drawGraph(layout(graph, PICTURE), { paper: true }).svg);
 
 /** Каждая строка лежит в своём tbody: так перевод и его причина не расходятся по разным страницам. */

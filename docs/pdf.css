@@ -1,9 +1,13 @@
 /* Вид описания docs/tazy.pdf. Цвета и шрифты берём из приложения, styles/base.css */
+/* На Mac нет Segoe UI, а системный шрифт там шире, и выходит шестая страница. Берём Arial чуть мельче: страницы получаются такие же, как на Windows */
+:root { --text: "Segoe UI Variable Text", "Segoe UI", "Arial for Mac", sans-serif; }
+@font-face { font-family: "Arial for Mac"; src: local("Arial"); size-adjust: 97%; }
+@font-face { font-family: "Arial for Mac"; font-weight: 600 700; src: local("Arial Bold"); size-adjust: 97%; }
 @page {
   size: A4;
   margin: 13mm 15mm 15mm;
-  @bottom-left { content: "Тазы, команда Enigma"; color: #4b6068; font: 8.5pt "Segoe UI", system-ui, sans-serif; }
-  @bottom-right { content: counter(page) " из " counter(pages); color: #4b6068; font: 8.5pt "Segoe UI", system-ui, sans-serif; }
+  @bottom-left { content: "Тазы, команда Enigma"; color: #5a6270; font: 8.5pt "Segoe UI", system-ui, sans-serif; }
+  @bottom-right { content: counter(page) " из " counter(pages); color: #5a6270; font: 8.5pt "Segoe UI", system-ui, sans-serif; }
 }
 body { font-size: 9.6pt; line-height: 1.38; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 section { break-before: page; }
@@ -20,9 +24,9 @@ ul { padding-left: 4.5mm; list-style: disc; }
 ol { padding-left: 5mm; list-style: decimal; }
 li + li { margin-top: 1mm; }
 strong { font-weight: 600; }
-a { color: var(--accent); }
-code { padding: 0 .5mm; border-radius: .8mm; background: var(--panel); font: 8.8pt Consolas, monospace; }
-pre { padding: 2mm 3mm; border-radius: 1.6mm; background: var(--panel); }
+a { color: var(--focus); }
+code { padding: 0 .5mm; border-radius: .8mm; background: var(--rail); font: 8.8pt Consolas, monospace; }
+pre { padding: 2mm 3mm; border-radius: 1.6mm; background: var(--rail); }
 pre code { padding: 0; }
 em { padding: 0 1mm; background: #ffe08a; font-style: normal; } /* место, которое ещё надо дописать */
 
@@ -40,10 +44,6 @@ figcaption { margin-top: 1mm; color: var(--mute); font-size: 8.6pt; line-height:
 :is(h1, h2) { break-after: avoid; }
 
 /* Небольшие картинки стоят справа, а текст обтекает их */
-figure:is(.okoshko, .kolco, .koshelek) { float: right; width: 72mm; margin: 1mm 0 2mm 6mm; }
-figure.kolco { width: 58mm; }
+figure:is(.obuchenie, .okoshko, .kolco, .koshelek) { float: right; width: 72mm; margin: 1mm 0 2mm 6mm; }
+figure.kolco { width: 52mm; }
 figure.koshelek { width: 106mm; }
-figure:is(.kolco, .koshelek) img { object-fit: cover; object-position: bottom; } /* холмы сверху на маленькой картинке не нужны */
-figure.kolco img { height: 38mm; }
-figure.koshelek img { height: 66mm; }
-figure.riski img { max-height: 84mm; object-fit: cover; object-position: top; }

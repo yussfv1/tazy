@@ -3,8 +3,11 @@
 import { between, total } from './ledger.js';
 import { dayAndClock, money } from './words.js';
 
+const NOTHING = { text: '', left: 0, sum: null, note: '' };
+
 /**
- * @returns {{ text: string, left: number }}
+ * @returns {{ text: string, left: number, sum: number|null, note: string }}
+ * text: одной фразой. sum и note: то же по частям, чтобы сумму показать крупно, а остальное рядом
  * left: сколько из этих денег ещё не ушло с последних счетов. С таких дел стоит начинать: деньги можно успеть вернуть
  */
 export function moneyNow(rows, book) {
@@ -13,19 +16,27 @@ export function moneyNow(rows, book) {
     const came = rows.filter(row => row.to === id);
     return { id, got: total(came), spent: total(between(book.get(id).out, came.at(-1).time, Infinity)) };
   });
-  if (!ends.length) return { text: '', left: 0 };
-  if (last.channel === 'atm') return { text: `${money(last.amount)} ушли через банкомат ${dayAndClock(last.time)}. Скорее всего, их сняли наличными.`, left: 0 };
+  if (!ends.length) return NOTHING;
+  if (last.channel === 'atm') return cash(last);
   const left = ends.reduce((sum, { got, spent }) => sum + Math.max(0, got - spent), 0);
-  return { text: ends.length > 1 ? several(ends) : single(ends[0]), left };
+  return { ...(ends.length > 1 ? several(ends, left) : single(ends[0])), left, sum: left || null };
+}
+
+function cash({ amount, time }) {
+  const guess = 'Скорее всего, их сняли наличными';
+  return { text: `${money(amount)} ушли через банкомат ${dayAndClock(time)}. ${guess}.`, left: 0, sum: amount, note: `ушли через банкомат ${dayAndClock(time)}. ${guess}` };
 }
 
 function single({ id, got, spent }) {
-  if (!spent) return `Судя по файлу, ${money(got)} ещё на счёте ${id}: после этого он ничего не отправлял.`;
-  if (spent < got) return `На счёте ${id}. Из ${money(got)} с тех пор ушло ${money(spent)}.`;
-  return `Со счёта ${id} деньги уже могли уйти: потом он отправил ${money(spent)}.`;
+  if (!spent) return { text: `Судя по файлу, ${money(got)} ещё на счёте ${id}: после этого он ничего не отправлял.`, note: `ещё на счёте ${id}, судя по файлу` };
+  if (spent < got) return { text: `На счёте ${id}. Из ${money(got)} с тех пор ушло ${money(spent)}.`, note: `ещё на счёте ${id}. Остальное, ${money(spent)}, уже ушло` };
+  return { text: `Со счёта ${id} деньги уже могли уйти: потом он отправил ${money(spent)}.`, note: `Со счёта ${id} деньги уже могли уйти` };
 }
 
-function several(ends) {
-  const spent = ends.reduce((sum, end) => sum + Math.min(end.got, end.spent), 0);
-  return `Разошлись по ${ends.length}${'\u00A0'}счетам. ${spent ? `Потом с них ушло ${money(spent)}` : 'После этого они ничего не отправляли'}.`;
+function several(ends, left) {
+  const spent = ends.reduce((sum, end) => sum + Math.min(end.got, end.spent), 0), accounts = `${ends.length}${'\u00A0'}счетам`;
+  return {
+    text: `Разошлись по ${accounts}. ${spent ? `Потом с них ушло ${money(spent)}` : 'После этого они ничего не отправляли'}.`,
+    note: left ? `ещё на ${ends.length}${'\u00A0'}счетах, судя по файлу` : `Разошлись по ${accounts} и уже могли уйти дальше`,
+  };
 }

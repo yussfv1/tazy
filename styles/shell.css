@@ -1,0 +1,100 @@
+/* Каркас: панель разделов слева, рабочее место справа. Страница целиком не прокручивается, прокручиваются её части. */
+body { display: grid; grid-template: minmax(0, 1fr) / 208px minmax(0, 1fr); height: 100dvh; overflow: hidden; }
+body.bare { grid-template-columns: minmax(0, 1fr); }
+body.bare #rail { display: none; }
+#main { display: flex; flex-direction: column; min-width: 0; min-height: 0; outline: none; }
+.no-start { margin: auto; padding: 24px; max-width: 46ch; animation: late 0s 2s both; }
+@keyframes late { from { visibility: hidden; } }
+
+#rail { display: flex; flex-direction: column; padding: 14px 10px 10px; background: var(--rail); border-right: 1px solid var(--line); user-select: none; }
+#rail .brand { display: flex; align-items: center; gap: 10px; min-height: 40px; margin-bottom: 14px; padding-inline: 8px; color: inherit; font-size: 18px; font-weight: 700; letter-spacing: -.01em; text-decoration: none; }
+.logo { flex: none; width: 30px; height: 30px; overflow: visible; }
+#rail nav { display: flex; flex-direction: column; gap: 2px; }
+#rail nav > :is(a, button) { display: flex; align-items: center; gap: 11px; min-height: 40px; padding-inline: 10px; border-radius: 8px; color: #3b4350; font-size: 15px; font-weight: 500; text-decoration: none; transition: background-color var(--quick); }
+@media (hover: hover) { #rail nav > :is(a, button):hover { background: var(--hover); color: var(--ink); } }
+#rail nav > [aria-current] { background: var(--pick); color: var(--ink); font-weight: 600; }
+#rail nav > .apart { margin-top: 14px; }
+#rail nav > button { justify-content: flex-start; padding-block: 0; }
+#rail nav small { margin-left: auto; color: var(--mute); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+#rail .alarms { min-width: 20px; margin-left: auto; padding: 1px 6px; border-radius: 10px; background: var(--high); color: #fff; font-size: 12px; line-height: 18px; text-align: center; }
+#rail nav > .menu { display: none; }
+.rail-foot { display: flex; flex-direction: column; gap: 2px; margin-top: auto; }
+.rail-foot button { justify-content: flex-start; width: 100%; min-height: 40px; padding-inline: 10px; gap: 11px; font-size: 15px; font-weight: 500; }
+.rail-foot .menu { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.rail-foot .file-button { min-height: 48px; }
+.file-button svg:first-child { display: none; }
+.file { display: grid; min-width: 0; flex: 1; text-align: left; line-height: 1.3; }
+.file b, .file small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file b { color: var(--ink); font-size: 13.5px; font-weight: 600; }
+.file small { font-size: 12px; font-weight: 400; }
+.file-button svg:last-child { width: 14px; height: 14px; }
+
+/* Меню под кнопкой */
+.menu { position: relative; }
+.menu > button svg:last-child:not(:first-child) { width: 13px; height: 13px; }
+.menu-list { position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; min-width: 248px; padding: 5px; border-radius: 12px; background: var(--bg); box-shadow: 0 0 0 1px rgb(21 24 30 / .08), 0 12px 32px rgb(21 24 30 / .18); animation: pop 140ms cubic-bezier(.2, .8, .2, 1); }
+.menu-list.up { top: auto; bottom: calc(100% + 6px); right: auto; left: 0; }
+.menu-list button { display: flex; justify-content: flex-start; width: 100%; min-height: 40px; padding: 7px 10px; gap: 11px; border: 0; background: none; font-size: 14px; font-weight: 500; text-align: left; }
+.menu-list button:is(:hover, :focus-visible) { background: var(--hover); outline: none; }
+.menu-list button svg { color: var(--mute); }
+.menu-list small { display: block; color: var(--mute); font-size: 12.5px; font-weight: 400; }
+@keyframes pop { from { opacity: 0; transform: translateY(-4px); } }
+
+/* Сообщения */
+.trouble { padding: 12px 16px; border-radius: 10px; background: var(--high-soft); text-align: left; }
+.trouble > * + * { margin-top: 6px; }
+.trouble ul { font-size: 13px; }
+.trouble summary { font-weight: 600; }
+.trouble table { margin-top: 8px; font-size: 13px; }
+.trouble :is(th, td) { padding: 2px 14px 2px 0; text-align: left; font-weight: 400; }
+.trouble th { font-family: ui-monospace, Consolas, monospace; }
+.notice { position: relative; padding: 12px 20px 0; }
+.notice > button { position: absolute; top: 18px; right: 26px; }
+
+/* Первый экран */
+.welcome { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; padding: 24px; }
+.welcome-middle { display: flex; flex-direction: column; align-items: center; margin: auto; padding-block: 12px; text-align: center; }
+.welcome .dog-art { height: clamp(150px, 27vh, 236px); }
+.welcome .dog-art.sniff { height: clamp(100px, 17vh, 150px); }
+.welcome h1 { margin-top: 22px; font-size: 46px; letter-spacing: -.03em; }
+.welcome .lead { max-width: 34ch; margin-top: 8px; color: #3b4350; font-size: 18px; line-height: 1.45; text-wrap: balance; }
+.welcome .trouble { max-width: 520px; margin-top: 20px; }
+.welcome-actions { display: grid; gap: 10px; width: min(320px, 100%); margin-top: 28px; }
+.welcome-actions button { min-height: 48px; border-radius: 10px; font-size: 16px; }
+.welcome .hint { display: flex; align-items: center; gap: 7px; margin-top: 18px; }
+.welcome .hint svg { width: 15px; height: 15px; }
+.welcome-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.dropping::after { content: "Отпустите файл"; position: fixed; inset: 10px; z-index: 90; display: grid; place-items: center; border: 2px dashed var(--ink); border-radius: 16px; background: rgb(255 255 255 / .94); font-size: 26px; font-weight: 700; pointer-events: none; }
+
+/* Ноутбук с низким экраном */
+@media (max-width: 1320px), (max-height: 780px) {
+  body { grid-template-columns: 188px minmax(0, 1fr); }
+  #rail nav > :is(a, button), .rail-foot button { min-height: 38px; font-size: 14.5px; }
+}
+
+/* Планшет: от панели остаются значки */
+@media (max-width: 1040px) and (min-width: 760px) {
+  body { grid-template-columns: 60px minmax(0, 1fr); }
+  #rail .brand { padding: 0; justify-content: center; font-size: 0; gap: 0; }
+  #rail nav > :is(a, button), #rail nav > button, .rail-foot button { justify-content: center; padding: 0; gap: 0; }
+  #rail nav > :is(a, button) :is(span, small), .rail-foot button > span, .file-button svg:last-child { display: none; }
+  .file-button svg:first-child { display: block; }
+}
+
+/* Телефон: разделы строкой внизу, под большим пальцем */
+@media (max-width: 759px) {
+  body, body.bare { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
+  #main { grid-row: 1; }
+  #rail { grid-row: 2; padding: 0 4px env(safe-area-inset-bottom); border: 0; border-top: 1px solid var(--line); }
+  #rail :is(.brand, .rail-foot, nav > .rare) { display: none; }
+  #rail nav { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 0; }
+  #rail nav > :is(a, button), #rail nav > .apart, #rail nav > .menu > button { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 3px; width: 100%; min-height: 54px; margin: 0; padding: 0; border-radius: 0; background: none; color: var(--mute); font-size: 11.5px; font-weight: 500; }
+  #rail nav > [aria-current] { background: none; color: var(--ink); font-weight: 600; }
+  #rail nav svg.i, .menu > button svg:last-child:not(:first-child) { width: 21px; height: 21px; }
+  #rail nav small { display: none; }
+  #rail .alarms { position: absolute; top: 4px; left: calc(50% + 6px); margin: 0; }
+  #rail nav > .menu { display: block; }
+  #rail .menu-list.up { right: 4px; left: auto; }
+  .welcome { padding: 20px; }
+  .welcome h1 { font-size: 38px; }
+}

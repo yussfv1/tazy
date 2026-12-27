@@ -1,102 +1,84 @@
-/* Граф переводов */
-.graph-page .say { min-height: 1.5em; margin-bottom: 14px; font-size: 18px; max-width: 90ch; }
-.graph-page select { max-width: min(400px, 78vw); }
-.account-picker { display: flex; align-items: center; gap: 8px; }
-.account-picker input { width: 152px; }
-
-.board { max-height: max(420px, calc(100vh - 250px)); overflow: auto; scroll-margin: 76px 0 20px; border: 1px solid var(--line); border-radius: 12px; background: linear-gradient(#fff, #eff8f9); }
+/* Граф переводов. Кружок это счёт, цвет это риск, стрелка это перевод. */
+.graph-pane { display: flex; flex-direction: column; flex: 1; min-height: 300px; }
+.graph-bar { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding-bottom: 8px; }
+.say { min-height: 2.9em; max-width: 62ch; font-size: 15px; text-wrap: pretty; }
+.graph-tools { display: flex; flex: none; align-items: center; gap: 10px; }
+.board { flex: 1; min-height: 0; overflow: auto; margin-inline: -8px; border-radius: 10px; scrollbar-width: thin; }
 .graph { display: block; margin: 0 auto; }
-.graph, .legend { --calm-trail: #6b8f98; }
 .graph text { font-family: var(--text); }
-.node text { text-anchor: middle; }
+.node text:not(.caption) { text-anchor: middle; }
 
-/* Холмы и небо: та же снежная степь, что на первом экране */
-.hills .sky { fill: #d3f0f3; }
-.hills .far { fill: var(--hill-far); opacity: .75; }
-.hills .near { fill: var(--hill-near); }
-.hills .snow { fill: #fff; }
-
-.link .wide { fill: none; stroke: transparent; stroke-width: 16; stroke-linecap: round; }
-.link .line { fill: none; stroke: #a9c3c9; stroke-width: 1.5; }
-.link.calm:hover .line { stroke: var(--mute); stroke-width: 2.5; }
-.link.alarm { cursor: pointer; }
-.link.alarm .line { stroke: var(--high); stroke-width: 2; }
-.link.alarm:hover .line, .link.alarm.chosen .line { stroke-width: 3.5; }
 .link { outline: none; }
+.link .wide { fill: none; stroke: transparent; stroke-width: 18; stroke-linecap: round; }
+.link .line { fill: none; stroke: #c3c9d2; stroke-width: 1.4; }
+@media (hover: hover) { .link.calm:hover .line { stroke: var(--mute); stroke-width: 2; } }
+.link:is(.hot, .usual, .guess, .alarm) { cursor: pointer; }
+.link.hot .line, .link.alarm .line { stroke: var(--high); stroke-width: 2; }
+.link.alarm .line { stroke-width: 1.4; }
+.link.usual .line { stroke: var(--low); stroke-width: 2; }
+.link.guess .line { stroke: var(--focus); stroke-width: 2; stroke-dasharray: 5 4; }
+@media (hover: hover) { .link:is(.hot, .usual, .guess, .alarm):hover .wide { stroke: rgb(21 24 30 / .05); } }
+.link.chosen .wide { stroke: rgb(21 24 30 / .09); }
+.link:focus-visible .wide { stroke: rgb(47 91 211 / .22); }
+.link.calm.chosen .line { stroke: var(--ink); stroke-width: 2; }
+marker path { fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.arrow-calm { stroke: #a9b1bc; }
+.arrow-usual { stroke: var(--low); }
+.arrow-hot, .arrow-alarm { stroke: var(--high); }
+.arrow-guess { stroke: var(--focus); }
 
-/* След: дорожка с отпечатками лап. Оранжевый у подозрительных денег, серый у обычных, синий там, где деньги ушли на кошелёк */
-.link:is(.hot, .usual, .guess) { --trail: var(--fox); cursor: pointer; }
-.link.usual { --trail: var(--calm-trail); }
-.link.guess { --trail: var(--accent); }
-.link:is(.hot, .usual, .guess) .wide { stroke: var(--trail); stroke-opacity: .16; }
-.link:is(.hot, .usual, .guess):is(:hover, .chosen) .wide { stroke-opacity: .34; }
-.link:is(.hot, .usual, .guess) .line { stroke: none; }
-.link .prints { fill: var(--trail); }
-.link:focus-visible .wide { stroke: var(--collar); stroke-opacity: .45; }
-.link.calm.chosen .line { stroke: var(--ink); stroke-width: 2.5; }
-.arrow-calm { fill: #8aa9b0; }
-.arrow-usual { fill: var(--calm-trail); }
-.arrow-hot { fill: var(--fox); }
-.arrow-alarm { fill: var(--high); }
-.arrow-guess { fill: var(--accent); }
-
-/* Кошелёк из второго файла: другой цвет и другая форма, потому что это догадка */
-.node.wallet .body { fill: var(--accent); }
-.purse-icon { fill: #fff; }
-
-.link-label { font-size: 14px; paint-order: stroke; stroke: #fbfefe; stroke-width: 5px; stroke-linejoin: round; font-variant-numeric: tabular-nums; pointer-events: none; }
-.link-label .sum { font-weight: 700; }
+.link-label { font-size: 13px; paint-order: stroke; stroke: #fff; stroke-width: 5px; stroke-linejoin: round; font-variant-numeric: tabular-nums; pointer-events: none; }
+.link-label.beside { cursor: pointer; pointer-events: auto; }
+.link-label .sum { font-size: 14px; font-weight: 700; }
 .link-label .when { fill: var(--mute); }
 
 .node { cursor: pointer; outline: none; }
-.node .body { stroke: #fff; stroke-width: 2; }
-.node.high .body { fill: var(--high); }
-.node.medium .body { fill: var(--medium); }
-.node.low .body { fill: var(--low); stroke: var(--low-line); stroke-width: 1.5; }
-.node .score { font-family: var(--title); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.node.main .score { font-size: 18px; }
-.node.high .score { fill: #fff; }
-.node :is(.id, .role) { paint-order: stroke; stroke: #fbfefe; stroke-width: 4px; stroke-linejoin: round; }
-.node .id { fill: var(--mute); font-size: 12.5px; }
-.node.main .id { fill: var(--ink); font-size: 14px; font-weight: 600; }
+.node .body { fill: #fff; stroke: var(--low); stroke-width: 1.6; }
+.node.main .body { stroke-width: 2; }
+.node.medium .body { stroke: var(--medium); }
+.node.high .body { stroke: var(--high); }
+.node .face { fill: none; stroke: var(--ink); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.node .number { fill: var(--low); font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.node.medium .number { fill: var(--medium); }
+.node.high .number { fill: var(--high); }
+.node .mark rect { fill: var(--low); stroke: #fff; stroke-width: 2; }
+.node.medium .mark rect { fill: var(--medium); }
+.node.high .mark rect { fill: var(--high); }
+.node .mark text { fill: #fff; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.node :is(.id, .role, .caption) { paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+.node .id { fill: var(--mute); font-size: 12px; }
+.node.main .id { fill: var(--ink); font-size: 13.5px; font-weight: 600; }
 .node .role { fill: var(--mute); font-size: 12.5px; }
-.node .date { font-size: 13.5px; font-weight: 600; }
-.node .halo { fill: none; stroke: var(--ink); stroke-width: 2.5; }
-.node:hover .body { stroke: var(--ink); }
-.node:focus-visible .body { stroke: var(--collar); stroke-width: 4; }
-.node.more .body { fill: #fff; stroke: var(--mute); stroke-width: 1.2; stroke-dasharray: 3 3; }
-.node.more .score { fill: var(--mute); }
-.node.more.alarm .body { stroke: var(--high); stroke-width: 2; }
-.node.more.alarm .score { fill: var(--high); }
+.node .date { font-size: 13px; font-weight: 600; text-anchor: end; }
+.node.centre .body { stroke-width: 3; }
+.node .halo { fill: none; stroke: var(--ink); stroke-width: 2; }
+@media (hover: hover) { .node:hover .body { fill: var(--rail); } }
+.node:focus-visible .body { stroke: var(--focus); stroke-width: 3.5; }
+.node.more .body { stroke: var(--mute); stroke-width: 1.2; stroke-dasharray: 3 3; }
+.node.more .number { fill: var(--mute); }
+.node.more.alarm .body { stroke: var(--high); }
+.node.more.alarm .number { fill: var(--high); }
+.node.wallet .body { stroke: var(--focus); }
+.node.wallet .face { stroke: var(--focus); }
 
-/* Пока пёс бежит, впереди всё бледное, а пройденный след яркий */
-.running .link:not(.lit), .running .node:not(.lit) { opacity: .28; }
+/* Пока пёс бежит, впереди всё бледное, а за ним остаются отпечатки лап. Когда добежал, они тоже видны */
+.prints path { fill: var(--high); opacity: 0; }
+:is(.running, .walked) .prints path.on { opacity: .85; }
+:is(.running, .walked) .link.hot .line { stroke-opacity: .35; }
+.running .link:not(.lit), .running .node:not(.lit) { opacity: .3; }
+.running .link:has(.on) { opacity: 1; }
 .running :is(.link, .node) { transition: opacity .25s; }
 .runner { pointer-events: none; }
 
-.under-graph { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 22px; margin-top: 12px; font-size: 15px; }
-.legend { display: flex; flex-wrap: wrap; gap: 6px 22px; color: var(--mute); font-size: 15px; }
-.legend li { display: flex; align-items: center; gap: 8px; }
-.legend i { display: inline-block; }
-.legend .dot { width: 14px; height: 14px; border-radius: 50%; }
-.legend .high { background: var(--high); }
-.legend .medium { background: var(--medium); }
-.legend .low { background: var(--low); box-shadow: inset 0 0 0 1.5px var(--low-line); }
-.legend .trail { --trail: var(--fox); width: 30px; height: 10px; border-radius: 5px; background: radial-gradient(circle, var(--trail) 2.6px, transparent 3px) 0 0 / 10px 10px, color-mix(in srgb, var(--trail) 16%, transparent); }
-.legend .trail.usual { --trail: var(--calm-trail); }
-.legend .trail.guess { --trail: var(--accent); }
-.legend .rest { border: 1.2px dashed var(--mute); }
-.legend .alarm { width: 30px; border-top: 3px solid var(--high); }
-.legend .plain { width: 30px; border-top: 2px solid #a9c3c9; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 18px; padding-block: 8px 12px; color: var(--mute); font-size: 12.5px; }
+.legend li { display: flex; align-items: center; gap: 7px; }
+.legend .dot { width: 11px; height: 11px; border: 2px solid var(--low); border-radius: 50%; }
+.legend .dot.high { border-color: var(--high); }
+.legend .dot.medium { border-color: var(--medium); }
+.legend .dot.rest { border: 1.4px dashed var(--mute); }
+.legend .line { width: 22px; border-top: 2px solid #c3c9d2; }
+.legend .line.usual { border-color: var(--low); }
+.legend .line.guess { border-top-style: dashed; border-color: var(--focus); }
+.legend .line.alarm { border-top-width: 1.4px; border-color: var(--high); }
 
 @media (prefers-reduced-motion: reduce) { .running :is(.link, .node) { transition: none; } }
-
-/* Граф стоит на месте, а карточка рядом прокручивается вместе со страницей */
-.graph-side { position: sticky; top: 76px; align-self: start; min-width: 0; }
-.graph-page .card-side { position: static; max-height: none; overflow: visible; scroll-margin-top: 76px; }
-
-/* Уже 1180 карточка уходит под граф, и след виден целиком */
-@media (max-width: 1180px) {
-  .split.wide { grid-template-columns: minmax(0, 1fr); }
-  .graph-side { position: static; }
-}

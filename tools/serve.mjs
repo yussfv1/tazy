@@ -1,16 +1,16 @@
-// Маленький сервер, чтобы открыть приложение на своём компьютере.
-// Запуск: npm start, потом http://localhost:8000
+// Маленький сервер для тех, кто правит код или хочет установить приложение себе.
+// Запуск: npm start. Окно приложения откроется само.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { openWindow } from './window.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.csv': 'text/csv; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
-  '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon',
-  '.pdf': 'application/pdf',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon',
 };
 
 let port = Number(process.env.PORT ?? 8000);
@@ -34,5 +34,9 @@ server.on('error', error => {
   port++; // порт занят, пробуем следующий
   server.listen(port, '127.0.0.1');
 });
-server.on('listening', () => console.log(`Тазы ждёт здесь: http://localhost:${port}\nОстановить: Ctrl+C`));
+server.on('listening', () => {
+  const address = `http://localhost:${port}`;
+  console.log(`Тазы ждёт здесь: ${address}\nОстановить: Ctrl+C`);
+  if (process.argv.includes('--open')) openWindow(address);
+});
 server.listen(port, '127.0.0.1');

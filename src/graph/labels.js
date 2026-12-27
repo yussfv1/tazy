@@ -1,20 +1,33 @@
 // Подписи стрелок: что написать и куда поставить, чтобы текст не лёг на счета, на чужой след и на другую подпись.
-import { channelName, clock, day, money, transfers } from '../core/words.js';
+import { clock, day, money, transfers } from '../core/words.js';
 import { total } from '../core/ledger.js';
 import { pointAt, pointsOn } from './curve.js';
 
 export const LINE = 17;       // высота строки
-const LETTER = 7.4;           // средняя ширина буквы
+const LETTER = { sum: 8.3, rest: 7.2, id: 9, role: 7.7 }; // ширина буквы с запасом: сумма и номер жирные и крупнее
 const FROM_TRAIL = 10;        // от подписи до следа
+export const ABOVE = 12; // ровная стрелка: на сколько сумма выше неё
+export const BELOW = 22; // и на сколько время ниже
+const AIR = 6;                // а от суммы до кружков по бокам не меньше этого
 const SHIFTS = [0, -0.08, 0.08, -0.16, 0.16, -0.23, 0.23]; // места вдоль стрелки, которые пробуем
+const MAX_ID = 12, TAIL = 6; // длинный номер на графе сокращаем до «…345678»
 const FAN = 3, MANY = 7;      // веер: столько стрелок у одного счёта. Когда их совсем много, пишем только суммы
 
+export const shortId = id => (id.length > MAX_ID ? `…${id.slice(-TAIL)}` : id);
+
+/** Что написать у каждой стрелки дела: сумму, время и город, если дело в нём. */
+export function labelWords({ links, city, dated }) {
+  const hot = links.filter(link => link.hot.length), when = dated ? clock : clockOrDate(hot);
+  return new Map(hot.map(link => [link.key, labelLines(link.hot, when, city)]));
+}
+
 /** Подпись для каждой стрелки дела: строки текста и точка, где у них середина. */
-export function placeLabels(links, nodes, { city, dated, center, width }) {
-  const hot = links.filter(link => link.hot.length), when = dated ? clock : clockOrDate(hot), taken = nodes.flatMap(nodeBoxes);
+export function placeLabels(links, nodes, { words, center, width }) {
+  const beside = center ? new Map() : besideNodes(links, nodes, words);
+  const hot = links.filter(link => link.hot.length && !beside.has(link.key)), taken = nodes.flatMap(nodeBoxes);
   const labels = hot.map(link => {
     const [out, into] = ['from', 'to'].map(end => hot.filter(other => other[end] === link[end]).length);
-    const lines = Math.max(out, into) >= MANY ? [money(total(link.hot))] : labelLines(link.hot, when, city);
+    const lines = words.get(link.key).slice(0, Math.max(out, into) >= MANY ? 1 : undefined);
     const spots = spotsFor(link.curve, lines, center, into >= FAN ? 0.3 : out >= FAN ? 0.7 : 0);
     return { key: link.key, lines, trail: pointsOn(link.curve), spots, best: null };
   });
@@ -26,19 +39,37 @@ export function placeLabels(links, nodes, { city, dated, center, width }) {
         + 4 * sum(taken.map(box => overlap(spot, box)))
         + 6 * sum(others.map(({ best }) => (best ? overlap(spot, best) : 0)))
         + 60 * sum(others.map(({ trail }) => trail.filter(point => inside(spot, point)).length))
-        + 30 * label.trail.filter(point => inside(spot, point)).length
+        + (spot.split ? 0 : 30 * label.trail.filter(point => inside(spot, point)).length)
         + 90 * (Math.max(0, 4 - spot.left) + Math.max(0, spot.right - width + 4));
       label.best = label.spots.map(spot => [cost(spot), spot]).sort((a, b) => a[0] - b[0])[0][1];
     }
   }
-  return new Map(labels.map(({ key, lines, best }) => [key, { ...best, lines }]));
+  return new Map([...beside, ...labels.map(({ key, lines, best }) => [key, { ...best, lines }])]);
 }
 
-/** Сумма, время и то, что важно для этой схемы: банкомат или город. */
+/** Если номер счёта стоит сбоку от кружка, сумму пишем под ним, а стрелка остаётся чистой. */
+function besideNodes(links, nodes, words) {
+  const labels = new Map();
+  for (const node of nodes.filter(({ aside, place, wallet }) => aside && place === 'main' && !wallet)) {
+    const link = links.find(({ key, from, to, hot }) => hot.length && !labels.has(key) && (from === node.id || to === node.id));
+    if (!link) continue;
+    const lines = linesOf(node, words.get(link.key)), x = node.x + node.aside * (node.r + 9), y = node.y + 13, far = x + node.aside * lineWidth(lines);
+    labels.set(link.key, { lines, beside: node.aside, x, y, left: Math.min(x, far), right: Math.max(x, far), top: y - 13, bottom: y + 4 });
+  }
+  return labels;
+}
+
+const lineWidth = ([first, ...rest]) => first.length * LETTER.sum + (rest.length ? 7 + rest.join(', ').length * LETTER.rest : 0);
+export const roleWidth = ({ role = '', place, dense }) => (place === 'main' && !dense ? role.length * LETTER.role : 0);
+/** Ширина подписи сбоку от кружка: в первой строке номер и роль, во второй сумма и время. */
+export const captionWidth = (node, lines) => (node.more ? 0 : Math.max(shortId(node.id).length * LETTER.id + (roleWidth(node) && 7 + roleWidth(node)), node.place === 'main' && lines ? lineWidth(linesOf(node, lines)) : 0));
+const linesOf = ({ short }, lines) => (short ? lines.slice(0, 1) : lines);
+
+/** Сумма, время и город, если дело в нём. Банкомат видно по значку на счёте. */
 function labelLines(rows, when, city) {
   const [row] = rows;
   if (rows.length > 1) return [money(total(rows)), transfers(rows.length)];
-  return [money(row.amount), when(row.time), row.channel === 'atm' ? channelName('atm') : city ? row.city : ''].filter(Boolean);
+  return [money(row.amount), when(row.time), city && row.city].filter(Boolean);
 }
 
 /** Дело за один день: на стрелках хватает времени. Если оно тянулось дольше, пишем и число. */
@@ -49,11 +80,16 @@ function clockOrDate(links) {
 }
 
 /**
- * Места для подписи: над стрелкой (у кольца снаружи), под ней или прямо на следе.
+ * Места для подписи: над стрелкой (у кольца снаружи), под ней или прямо на следе. Ровной стрелке сумму ставим сверху, а время снизу.
  * В веере только на следе и ближе к отдельному счёту (fan), иначе непонятно, чья это сумма.
  */
 function spotsFor(curve, lines, center, fan) {
-  const w = Math.max(...lines.map(line => line.length)) * LETTER / 2, h = lines.length * LINE / 2, spots = [];
+  const wide = lines.map((line, i) => line.length * (i ? LETTER.rest : LETTER.sum)), w = Math.max(...wide) / 2, h = lines.length * LINE / 2, spots = [];
+  const flat = !fan && !center && lines.length > 1 && curve.every(point => Math.abs(point.y - curve[0].y) < 2) && curve[3].x - curve[0].x > wide[0] + AIR;
+  if (flat) {
+    const { x, y } = pointAt(curve, 0.5);
+    spots.push({ x, y, split: true, left: x - w, right: x + w, top: y - ABOVE - LINE, bottom: y + BELOW + (lines.length - 2) * LINE + 4, cost: -20 });
+  }
   for (const shift of SHIFTS) {
     const { x, y, angle } = pointAt(curve, (fan || 0.5) + shift), turn = angle * Math.PI / 180;
     let nx = Math.sin(turn), ny = -Math.cos(turn);
@@ -68,19 +104,18 @@ function spotsFor(curve, lines, center, fan) {
 }
 
 /** Что занял счёт: кружок, номер и роль под ним. */
-function nodeBoxes({ x, y, r, id, place, role = '', dense, more, date }) {
+export function nodeBoxes(node) {
+  const { x, y, r, id, place, role = '', dense, more, date, aside } = node;
   const box = (half, top, bottom) => ({ left: x - half, right: x + half, top: y + top, bottom: y + bottom });
   if (more) return [box(r, -r, r)];
-  const main = place === 'main';
-  return [
-    box(r + 2, -r - 2, r + 2), box(id.length * 4.1, r + 2, r + 21),
-    date && box(date.length * 3.8, -r - 24, -r - 6),
-    main && !dense && box(role.length * 3.3, r + 21, r + 36),
-  ].filter(Boolean);
+  const main = place === 'main', low = r > 20 ? 7 : 0; // на крупном кружке внизу стоит оценка, строки под ним ниже
+  if (aside) {
+    const long = 9 + captionWidth(node);
+    return [box(r + 2, -r - 2, r + 2 + low), { left: x + (aside > 0 ? r : -r - long), right: x + (aside > 0 ? r + long : -r), top: y - 14, bottom: y + 14 }];
+  }
+  return [box(r + 2, -r - 2, r + 2), box(shortId(id).length * 4.1, r + 2, r + 21 + low), date && { left: x + 10 - date.length * 7.8, right: x + 12, top: y - r - 26, bottom: y - r - 8 }, main && !dense && box(role.length * 3.3, r + 21 + low, r + 38 + low)].filter(Boolean);
 }
 
-const overlap = (a, b) =>
-  Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
-    * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+const overlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 const inside = (box, point) => point.x > box.left && point.x < box.right && point.y > box.top && point.y < box.bottom;
 const sum = list => list.reduce((all, value) => all + value, 0);

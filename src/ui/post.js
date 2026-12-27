@@ -9,18 +9,18 @@ import { bark } from '../dog/voice.js';
 import { pickFile, watchFile } from '../dog/watch-file.js';
 import { dogWindow } from '../dog/window.js';
 import { lookAtWindow } from '../eyes/look.js';
-import {
-  app, applyRows, forgetFile, go, graphTarget, isMarked, onOpen, openFile, openHandle, redraw, setMark, updateRows,
-} from './app.js';
+import { applyRows, forgetFile, go, onOpen, open, openFile, openHandle, redraw, updateRows } from './app.js';
 import { answer, target } from './dog-answers.js';
 import { DEFAULTS, clearSettings, saveSettings, savedSettings } from './dog-settings.js';
+import { isMarked, setMark } from './marks.js';
+import { app } from './state.js';
 
 const PAUSE = 7000; // сколько решение остаётся на экране, чтобы его можно было вернуть
 
 export const post = { ...savedSettings(), watching: false, looking: null, above: false, showing: false, trouble: '' };
 
 let changed = () => {};
-/** Зовём, когда у пса что-то поменялось: экран «Пёс» и вкладки обновят подписи. */
+/** Зовём, когда у пса что-то поменялось: экран «Дежурство» и меню обновят подписи. */
 export const onPost = callback => { changed = callback; };
 
 const real = { alarms: new Alarms(), duty: null };
@@ -85,10 +85,10 @@ function press(id, view) {
 
 function showPath(view) {
   applyRows();
-  const about = target(view);
+  const { type, id } = target(view);
   if (view.kind === 'alarm') { view.alarm.seen = true; dog.home(); }
   window.focus();
-  go('graph', { focus: graphTarget(about), selected: about });
+  open(type, id);
 }
 
 /** Тревогу закрывает только решение: «Это свои» или «Отметить для проверки». */

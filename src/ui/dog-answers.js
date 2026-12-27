@@ -1,6 +1,6 @@
 // Связь окошка пса с приложением: что ответить на вставленный текст и о чём сейчас говорит окошко.
 import { sniff } from '../dog/sniff.js';
-import { app, find } from './app.js';
+import { app, find } from './state.js';
 
 /** Человек вставил текст. Отвечаем только про номера из открытого файла. */
 export function answer(text) {

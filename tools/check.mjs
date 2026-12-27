@@ -1,5 +1,5 @@
 // Честная проверка пса на выдуманных городах, где правильные ответы известны.
-// Запуск: npm run check. То же самое есть в приложении на экране «Проверка».
+// Запуск: npm run check. То же самое есть в приложении на экране «Точность».
 import { addUp, checkTown } from '../src/fox/check.js';
 import { addCoins, checkCoins } from '../src/fox/coins.js';
 

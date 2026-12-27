@@ -9,7 +9,7 @@ const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'и�
 const DAY_MONTH = new RegExp(`(\\d{1,2}) (${MONTHS.join('|')})[а-я]*`, 'g');
 
 const two = value => String(value).padStart(2, '0');
-const twins = text => text.replace(/[авсеёнкмортхуі]/g, letter => TWINS[letter]);
+export const twins = text => text.replace(/[авсеёнкмортхуі]/g, letter => TWINS[letter]);
 
 /** Приводим к одному виду и то, что ищут, и то, где ищут: тогда их можно просто сравнить. */
 function simplify(text) {

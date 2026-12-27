@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Приложение может обращаться только к своим файлам. Таблица с переводами остаётся на компьютере. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nlKafyB0oaM8lrtf5yA7l67umDFs9sY87yii6IBnPf0='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QCYvM8rgvxKdbnlYAgk0/qq+g+aApJXZdPxKkhpIbss='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Тазы</title>
   <meta name="description" content="Находит подозрительные переводы, показывает путь денег и объясняет, почему">
   <meta name="theme-color" content="#f4f5f7">
@@ -2369,7 +2369,7 @@ function duration(ms) {
   const minutes = Math.round(ms / MINUTE);
   if (minutes < 1) return 'меньше минуты';
   if (minutes < 120) return plural(minutes, 'минуту', 'минуты', 'минут');
-  if (minutes < 600 && minutes % 60) return `${Math.floor(minutes / 60)}${NBSP}ч ${minutes % 60}${NBSP}мин`;
+  if (minutes < 600 && minutes % 60) return `${Math.floor(minutes / 60)}${NBSP}ч${NBSP}${minutes % 60}${NBSP}мин`;
   const hours = Math.round(ms / HOUR);
   if (hours < 48) return plural(hours, 'час', 'часа', 'часов');
   return plural(Math.round(ms / DAY), 'день', 'дня', 'дней');
@@ -3053,7 +3053,7 @@ const standard = {
     {
       id: 'teleport', name: 'Телепорт', own: true, weight: NOSE.teleport.weight,
       about: 'Картой одного счёта платят в двух городах, а времени между ними не хватит даже на самолёт. '
-        + 'Сам по себе даёт средний риск: одного города мало, чтобы поднять тревогу.',
+        + 'Без других странностей риск средний.',
     },
   ],
 
@@ -3273,7 +3273,9 @@ const NOTHING = { text: '', left: 0, sum: null, note: '' };
  */
 function moneyNow(rows, book) {
   const senders = new Set(rows.map(row => row.from)), last = rows.at(-1);
-  const ends = [...new Set(rows.map(row => row.to))].filter(id => !senders.has(id) && !book.get(id).shop).map(id => {
+  const ring = last.to === rows[0].from; // деньги обошли круг и вернулись
+  const stopped = id => (ring ? id === last.to : !senders.has(id)) && !book.get(id).shop;
+  const ends = [...new Set(rows.map(row => row.to))].filter(stopped).map(id => {
     const came = rows.filter(row => row.to === id);
     return { id, got: total(came), spent: total(between(book.get(id).out, came.at(-1).time, Infinity)) };
   });
@@ -3290,14 +3292,14 @@ function cash({ amount, time }) {
 
 function single({ id, got, spent }) {
   if (!spent) return { text: `Судя по файлу, ${money(got)} ещё на счёте ${id}: после этого он ничего не отправлял.`, note: `ещё на счёте ${id}, судя по файлу` };
-  if (spent < got) return { text: `На счёте ${id}. Из ${money(got)} с тех пор ушло ${money(spent)}.`, note: `ещё на счёте ${id}. Остальное, ${money(spent)}, уже ушло` };
+  if (spent < got) return { text: `Судя по файлу, ${money(got - spent)} ещё на счёте ${id}. Остальное, ${money(spent)}, уже ушло.`, note: `ещё на счёте ${id}. Остальное, ${money(spent)}, уже ушло` };
   return { text: `Со счёта ${id} деньги уже могли уйти: потом он отправил ${money(spent)}.`, note: `Со счёта ${id} деньги уже могли уйти` };
 }
 
 function several(ends, left) {
   const spent = ends.reduce((sum, end) => sum + Math.min(end.got, end.spent), 0), accounts = `${ends.length}${'\u00A0'}счетам`;
   return {
-    text: `Разошлись по ${accounts}. ${spent ? `Потом с них ушло ${money(spent)}` : 'После этого они ничего не отправляли'}.`,
+    text: `Разошлись по ${accounts}. ${left ? `Судя по файлу, там ещё ${money(left)}` : 'Оттуда они уже могли уйти дальше'}${left && spent ? `, а ${money(spent)} уже ушло` : ''}.`,
     note: left ? `ещё на ${ends.length}${'\u00A0'}счетах, судя по файлу` : `Разошлись по ${accounts} и уже могли уйти дальше`,
   };
 }
@@ -4416,16 +4418,13 @@ class Duty {
     const spare = waits.length ? waits.reduce((sum, wait) => sum + wait) / waits.length : null;
 
     return cases
-      .filter(item =>
-        item.score >= this.threshold
-          && item.rows.some(row => isNew.has(row.id))
-          && !item.rows.some(row => this.trusted.has(row.from))
-          && !mayBePayday(item, accounts))
+      .filter(item => item.score >= this.threshold && item.rows.some(row => isNew.has(row.id)) && !mayBePayday(item, accounts))
       .map(item => {
         const row = item.rows.filter(({ id }) => isNew.has(id)).at(-1);
         const trail = MOVING.has(item.kind) ? trailTo(row, this.rows) : item.rows;
         return { item, row, trail, next: MOVING.has(item.kind) ? nextStep(trail, spare) : null, accounts };
-      });
+      })
+      .filter(({ item, trail }) => ![...item.rows, ...trail].some(row => this.trusted.has(row.from))); // путь начали свои, значит и дальше идут их деньги
   }
 
   trust(ids) { for (const id of ids) this.trusted.add(id); }
@@ -5652,26 +5651,94 @@ async function lookAtWindow(names, { onSee, onEnd, clock = window }) {
 return { canLook, lookAtWindow };
 })();
 
+// src/core/search.js
+const src_core_search_js = (() => {
+// Поиск по счетам, операциям, датам и суммам.
+// Понимает «асс0162» русскими буквами, «24 ноября», «24.11» и «476 000».
+const { channelName, dayAndClock, money } = src_core_words_js;
+
+// Буквы, которые в русском и в латинице выглядят одинаково. Номер счёта часто набирают, забыв сменить раскладку.
+const TWINS = { а: 'a', в: 'b', с: 'c', е: 'e', ё: 'e', н: 'h', к: 'k', м: 'm', о: 'o', р: 'p', т: 't', х: 'x', у: 'y', і: 'i' };
+const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+
+const DAY_MONTH = new RegExp(`(\\d{1,2}) (${MONTHS.join('|')})[а-я]*`, 'g');
+
+const two = value => String(value).padStart(2, '0');
+const twins = text => text.replace(/[авсеёнкмортхуі]/g, letter => TWINS[letter]);
+
+/** Приводим к одному виду и то, что ищут, и то, где ищут: тогда их можно просто сравнить. */
+function simplify(text) {
+  return twins(String(text).toLowerCase().replace(/\u00A0/g, ' ')
+    .replace(DAY_MONTH, (all, day, month) => date(day, MONTHS.indexOf(month) + 1))
+    .replace(/\b\d{4}-(\d\d)-(\d\d)\b/g, (all, month, day) => date(day, month))
+    .replace(/(?<![\d.])(\d{1,2})\.(\d{1,2})(\.\d{2,4})?(?![\d.])/g, (all, day, month) => date(day, month))
+    .replace(/(?<![\d\p{L}.,:])\d{1,3}( \d{3})+(?!\d)/gu, sum => sum.replaceAll(' ', '')));
+}
+const date = (day, month) => `${two(Number(day))}.${two(Number(month))}`;
+
+const texts = new WeakMap(); // текст для поиска собираем один раз, на большом файле это заметно
+
+/** partsOf(item): кусочки текста, по которым этот предмет можно найти. */
+function search(list, query, partsOf) {
+  const words = simplify(query).split(/[\s,;₸]+/).filter(Boolean);
+  if (!words.length) return list;
+  return list.filter(item => {
+    if (!texts.has(item)) texts.set(item, simplify(partsOf(item).join(' | ')));
+    const text = texts.get(item);
+    return words.every(word => text.includes(word));
+  });
+}
+
+/** По этим словам ищем перевод и в таблице, и в списке рисков. */
+const rowParts = row => [row.id, row.from, row.to, row.city, channelName(row.channel), money(row.amount), dayAndClock(row.time)];
+
+/** Номер счёта из файла по тому, что набрал человек. null, если такого нет. */
+function findAccount(accounts, text) {
+  const typed = twins(text.trim().toLowerCase());
+  for (const id of accounts.keys()) if (twins(id.toLowerCase()) === typed) return id;
+  return null;
+}
+return { twins, search, rowParts, findAccount };
+})();
+
 // src/dog/sniff.js
 const src_dog_sniff_js = (() => {
 // Человек вставил кусок текста. Ищем в нём номера счетов и операций из открытого файла.
+const { twins } = src_core_search_js;
+
+const LONG = 10; // такие номера часто пишут кусками: «KZ75 125K ZT10 0000 0162». Короткие не склеиваем, иначе за номер сойдёт любая сумма
 const shapeOf = word => word.replace(/\p{L}/gu, 'A').replace(/\d/g, '0');
+const keyOf = word => twins(word.toLowerCase());
 
 /**
  * @returns {{ accounts: string[], rows: object[], strangers: string[] }}
  * strangers: слова, которые похожи на номер счёта, но в файле их нет
  */
 function sniff(text, { accounts, rows }) {
-  const words = [...new Set(text.toUpperCase().split(/[^\p{L}\d_-]+/u).filter(Boolean))];
-  const byName = new Map([...accounts.keys()].map(id => [id.toUpperCase(), id])), operations = new Map(rows.map(row => [row.id.toUpperCase(), row]));
-  const shapes = new Set([...byName.keys()].map(shapeOf));
-  const found = { accounts: [], rows: [], strangers: [] };
-  for (const word of words) {
-    if (byName.has(word)) found.accounts.push(byName.get(word));
-    else if (operations.has(word)) found.rows.push(operations.get(word));
-    else if (shapes.has(shapeOf(word))) found.strangers.push(word);
+  const names = new Map([...accounts.keys()].map(id => [keyOf(id), id])), operations = new Map(rows.map(row => [keyOf(row.id), row]));
+  const shapes = new Set([...names.keys()].map(shapeOf)), longest = [...names.keys()].reduce((most, { length }) => Math.max(most, length), 0);
+  const words = text.split(/[^\p{L}\d_-]+/u).filter(Boolean), found = { accounts: new Set(), rows: new Set(), strangers: new Set() };
+
+  for (let i = 0; i < words.length; i++) {
+    const tries = [{ key: keyOf(words[i]), end: i }, ...glued(words, i, longest)];
+    const known = tries.find(({ key }) => names.has(key)), alike = tries.find(({ key }) => shapes.has(shapeOf(key)));
+    if (known) found.accounts.add(names.get(known.key));
+    else if (operations.has(tries[0].key)) found.rows.add(operations.get(tries[0].key));
+    else if (alike) found.strangers.add(alike.key.toUpperCase());
+    i = (known ?? alike ?? tries[0]).end;
   }
-  return found;
+  return { accounts: [...found.accounts], rows: [...found.rows], strangers: [...found.strangers] };
+}
+
+/** Это слово вместе со следующими, без пробелов. end: номер последнего из них. */
+function glued(words, start, longest) {
+  const list = [];
+  let key = keyOf(words[start]);
+  for (let end = start + 1; end < words.length && key.length + words[end].length <= longest; end++) {
+    key += keyOf(words[end]);
+    if (key.length >= LONG) list.push({ key, end });
+  }
+  return list;
 }
 return { sniff };
 })();
@@ -6037,56 +6104,6 @@ onOpen(() => {
 return { post, onPost, waitingAlarms, data, dog, stand, watch, look, startShow, stopShow, setLimit, setSound, setHide, forget };
 })();
 
-// src/core/search.js
-const src_core_search_js = (() => {
-// Поиск по счетам, операциям, датам и суммам.
-// Понимает «асс0162» русскими буквами, «24 ноября», «24.11» и «476 000».
-const { channelName, dayAndClock, money } = src_core_words_js;
-
-// Буквы, которые в русском и в латинице выглядят одинаково. Номер счёта часто набирают, забыв сменить раскладку.
-const TWINS = { а: 'a', в: 'b', с: 'c', е: 'e', ё: 'e', н: 'h', к: 'k', м: 'm', о: 'o', р: 'p', т: 't', х: 'x', у: 'y', і: 'i' };
-const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
-
-const DAY_MONTH = new RegExp(`(\\d{1,2}) (${MONTHS.join('|')})[а-я]*`, 'g');
-
-const two = value => String(value).padStart(2, '0');
-const twins = text => text.replace(/[авсеёнкмортхуі]/g, letter => TWINS[letter]);
-
-/** Приводим к одному виду и то, что ищут, и то, где ищут: тогда их можно просто сравнить. */
-function simplify(text) {
-  return twins(String(text).toLowerCase().replace(/\u00A0/g, ' ')
-    .replace(DAY_MONTH, (all, day, month) => date(day, MONTHS.indexOf(month) + 1))
-    .replace(/\b\d{4}-(\d\d)-(\d\d)\b/g, (all, month, day) => date(day, month))
-    .replace(/(?<![\d.])(\d{1,2})\.(\d{1,2})(\.\d{2,4})?(?![\d.])/g, (all, day, month) => date(day, month))
-    .replace(/(?<![\d\p{L}.,:])\d{1,3}( \d{3})+(?!\d)/gu, sum => sum.replaceAll(' ', '')));
-}
-const date = (day, month) => `${two(Number(day))}.${two(Number(month))}`;
-
-const texts = new WeakMap(); // текст для поиска собираем один раз, на большом файле это заметно
-
-/** partsOf(item): кусочки текста, по которым этот предмет можно найти. */
-function search(list, query, partsOf) {
-  const words = simplify(query).split(/[\s,;₸]+/).filter(Boolean);
-  if (!words.length) return list;
-  return list.filter(item => {
-    if (!texts.has(item)) texts.set(item, simplify(partsOf(item).join(' | ')));
-    const text = texts.get(item);
-    return words.every(word => text.includes(word));
-  });
-}
-
-/** По этим словам ищем перевод и в таблице, и в списке рисков. */
-const rowParts = row => [row.id, row.from, row.to, row.city, channelName(row.channel), money(row.amount), dayAndClock(row.time)];
-
-/** Номер счёта из файла по тому, что набрал человек. null, если такого нет. */
-function findAccount(accounts, text) {
-  const typed = twins(text.trim().toLowerCase());
-  for (const id of accounts.keys()) if (twins(id.toLowerCase()) === typed) return id;
-  return null;
-}
-return { search, rowParts, findAccount };
-})();
-
 // src/crypto/words.js
 const src_crypto_words_js = (() => {
 // Что сказать про кошелёк: история, совет и строки для карточек. Везде «похоже», потому что это только совпадение суммы и времени.
@@ -6442,20 +6459,29 @@ const { askOwner } = src_core_cases_js;
 const { distinct, total } = src_core_ledger_js;
 
 const MAX_IDS = 6, MAX_FACTS = 5;
+const HACKED = new Set(['burst', 'card']); // картой или телефоном мог пользоваться кто-то чужой
 
 /**
  * @returns {{ who: string, facts: [{ text, rows }], calm: [{ text, rows }], unknown: string, questions: string[] }}
  * rows: операции, на которых держится факт
  */
 function explainAccount(account) {
-  const { risk, role, shop, notes: [main] } = account, facts = account.notes.slice(0, MAX_FACTS).map(note => fact(account.id, note));
+  const { risk, role } = account, facts = account.notes.slice(0, MAX_FACTS).map(note => fact(account.id, note));
   return {
     who: `Счёт ${account.id}: ${role}. Риск ${risk.score} из 100, ${risk.level.name}.${account.victim ? ' Этот человек мог сам пострадать.' : ''}`,
     facts: facts.length ? facts : [{ text: 'В подозрительных схемах этот счёт не участвует.', rows: [] }],
     calm: calmFacts(account),
     unknown: facts.length ? 'По переводам не видно, знал ли владелец, откуда эти деньги и куда они идут дальше.' : '',
-    questions: shop || !main ? [] : QUESTIONS[main.role](ownRows(account.id, main.item), { hub: account.id }),
+    questions: questionsFor(account),
   };
+}
+
+/** О чём спросить владельца. Если счёт могли взломать, начинаем с этого: тогда и остальное сделал не он. */
+function questionsFor({ id, shop, notes }) {
+  if (shop || !notes.length) return [];
+  const main = notes.find(({ role }) => HACKED.has(role)) ?? notes[0], next = notes.find(note => note.role !== main.role);
+  const ask = ({ role, item }) => QUESTIONS[role](ownRows(id, item), { hub: id });
+  return [...new Set([...ask(main), ...(next ? ask(next).slice(0, 1) : [])])];
 }
 
 /** Тот же черновик одним текстом: чтобы скопировать в письмо. */
@@ -6551,7 +6577,7 @@ const QUESTIONS = {
   ],
   splitter: rows => [`Почему ${sum(rows)} отправили частями, а не одним переводом?`, FROM_WHOM[0]],
   target: rows => [`Вам пришло ${transfers(rows.length)} подряд, вместе ${sum(rows)}. От кого и за что?`, FROM_WHOM[1]],
-  burst: rows => [`Карта и телефон сейчас у вас?`, `Это вы отправляли деньги ${when(rows[0])}?`, 'Говорили ли вы кому-нибудь код из СМС?'],
+  burst: rows => [`Ночью ${day(rows[0].time)} с вашего счёта ушло ${sum(rows)}. Это были вы?`, 'Карта и телефон сейчас у вас?', 'Говорили ли вы кому-нибудь код из СМС?'],
   card: rows => [`Карта сейчас у вас? Где вы были ${day(rows[0].time)}?`, 'Говорили ли вы кому-нибудь номер карты или код из СМС?'],
 };
 return { explainAccount, explainText, adviceFor, adviceForRow, idsOf };

@@ -42,6 +42,12 @@ test('возможному пострадавшему сочувствуем, а
   assert.match(draft.questions.join(' '), /кто-нибудь звонил/);
 });
 
+test('если счёт могли взломать, спрашиваем об этом первым, а про остальное потом', () => {
+  const { questions } = explainAccount(accounts.get('ACC0188')); // ночью с него ушло пять переводов, а на следующий день он стал звеном кольца
+  assert.equal(questions[0].replaceAll('\u00A0', ' '), 'Ночью 23 ноября с вашего счёта ушло 502 300 ₸. Это были вы?');
+  assert.match(questions.at(-1).replaceAll('\u00A0', ' '), /214 000 ₸ 24 ноября/);
+});
+
 test('группы: дела связаны через тех, кто двигал чужие деньги, а пострадавшие их не связывают', () => {
   assert.deepEqual(groups.map(group => group.shared.map(({ id }) => id)), [['ACC0090'], ['ACC0188'], ['ACC0208']]);
   for (const group of groups.slice(0, 2)) {

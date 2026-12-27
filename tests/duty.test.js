@@ -74,7 +74,7 @@ test('человек сказал «это свои»: дальше пёс мо�
   const start = rows.findIndex(row => row.id === 'T000743'), watch = new Duty(rows.slice(0, start));
   const [bark] = watch.add([rows[start]]);
   assert.equal(bark.item.kind, 'amount');
-  watch.trust([bark.row.from, bark.row.to]);
+  watch.trust(bark.trail.map(row => row.from)); // так же делает кнопка в окошке: она знает только тех, кто уже отправил
   assert.deepEqual(rows.slice(start + 1).filter(row => row.time < rows[start].time + 90 * MINUTE).flatMap(row => watch.add([row])).filter(({ trail }) => trail[0].id === 'T000743'), []);
 });
 
@@ -116,6 +116,13 @@ test('вставленный текст: находим счета и опера
   assert.deepEqual(found.accounts, ['ACC0162']);
   assert.deepEqual(found.rows.map(row => row.id), ['T000743']);
   assert.deepEqual(found.strangers, ['ACC9999']);
+});
+
+test('номер счёта могут написать с пробелами или русскими буквами, а сумма за номер не сойдёт', () => {
+  const file = analyze([pay('2026-11-10 12:00', 'KZ75125KZT1000000162', 'ACC0148', 5000), pay('2026-11-10 13:00', 'ACC0148', '476000', 5000)]);
+  assert.deepEqual(sniff('Счёт KZ75 125K ZT10 0000 0162, сумма 476 000 ₸', file).accounts, ['KZ75125KZT1000000162']);
+  assert.deepEqual(sniff('асс0148', file).accounts, ['ACC0148']);
+  assert.deepEqual(sniff('KZ75 125K ZT10 0000 9999', file), { accounts: [], rows: [], strangers: ['KZ75125KZT1000009999'] });
 });
 
 test('очередь тревог: знакомый след обновляется, а чужая тревога ждёт своей очереди', () => {

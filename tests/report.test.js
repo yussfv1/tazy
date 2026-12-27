@@ -140,7 +140,7 @@ test('отчёт по счёту: кто это, что нашёл пёс, чт�
   assert.deepEqual(sheet.cases.map(item => plain(item.title)), ['Кольцо: 4 счёта', 'Ночная серия: 5 переводов', 'Ночная серия: 5 переводов']);
   assert.equal(sheet.transfers.length, 21);
   assert.deepEqual(sheet.transfers[0].id < sheet.transfers.at(-1).id, true);
-  assert.equal(sheet.questions.length, 3);
+  assert.equal(sheet.questions.length, 4);
   assert.ok(sheet.graph.nodes.some(node => node.id === 'ACC0188'));
 });
 

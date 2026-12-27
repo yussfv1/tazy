@@ -5,20 +5,29 @@ import { askOwner } from './cases.js';
 import { distinct, total } from './ledger.js';
 
 const MAX_IDS = 6, MAX_FACTS = 5;
+const HACKED = new Set(['burst', 'card']); // картой или телефоном мог пользоваться кто-то чужой
 
 /**
  * @returns {{ who: string, facts: [{ text, rows }], calm: [{ text, rows }], unknown: string, questions: string[] }}
  * rows: операции, на которых держится факт
  */
 export function explainAccount(account) {
-  const { risk, role, shop, notes: [main] } = account, facts = account.notes.slice(0, MAX_FACTS).map(note => fact(account.id, note));
+  const { risk, role } = account, facts = account.notes.slice(0, MAX_FACTS).map(note => fact(account.id, note));
   return {
     who: `Счёт ${account.id}: ${role}. Риск ${risk.score} из 100, ${risk.level.name}.${account.victim ? ' Этот человек мог сам пострадать.' : ''}`,
     facts: facts.length ? facts : [{ text: 'В подозрительных схемах этот счёт не участвует.', rows: [] }],
     calm: calmFacts(account),
     unknown: facts.length ? 'По переводам не видно, знал ли владелец, откуда эти деньги и куда они идут дальше.' : '',
-    questions: shop || !main ? [] : QUESTIONS[main.role](ownRows(account.id, main.item), { hub: account.id }),
+    questions: questionsFor(account),
   };
+}
+
+/** О чём спросить владельца. Если счёт могли взломать, начинаем с этого: тогда и остальное сделал не он. */
+function questionsFor({ id, shop, notes }) {
+  if (shop || !notes.length) return [];
+  const main = notes.find(({ role }) => HACKED.has(role)) ?? notes[0], next = notes.find(note => note.role !== main.role);
+  const ask = ({ role, item }) => QUESTIONS[role](ownRows(id, item), { hub: id });
+  return [...new Set([...ask(main), ...(next ? ask(next).slice(0, 1) : [])])];
 }
 
 /** Тот же черновик одним текстом: чтобы скопировать в письмо. */
@@ -114,6 +123,6 @@ const QUESTIONS = {
   ],
   splitter: rows => [`Почему ${sum(rows)} отправили частями, а не одним переводом?`, FROM_WHOM[0]],
   target: rows => [`Вам пришло ${transfers(rows.length)} подряд, вместе ${sum(rows)}. От кого и за что?`, FROM_WHOM[1]],
-  burst: rows => [`Карта и телефон сейчас у вас?`, `Это вы отправляли деньги ${when(rows[0])}?`, 'Говорили ли вы кому-нибудь код из СМС?'],
+  burst: rows => [`Ночью ${day(rows[0].time)} с вашего счёта ушло ${sum(rows)}. Это были вы?`, 'Карта и телефон сейчас у вас?', 'Говорили ли вы кому-нибудь код из СМС?'],
   card: rows => [`Карта сейчас у вас? Где вы были ${day(rows[0].time)}?`, 'Говорили ли вы кому-нибудь номер карты или код из СМС?'],
 };

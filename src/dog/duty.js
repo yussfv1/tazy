@@ -31,16 +31,13 @@ export class Duty {
     const spare = waits.length ? waits.reduce((sum, wait) => sum + wait) / waits.length : null;
 
     return cases
-      .filter(item =>
-        item.score >= this.threshold
-          && item.rows.some(row => isNew.has(row.id))
-          && !item.rows.some(row => this.trusted.has(row.from))
-          && !mayBePayday(item, accounts))
+      .filter(item => item.score >= this.threshold && item.rows.some(row => isNew.has(row.id)) && !mayBePayday(item, accounts))
       .map(item => {
         const row = item.rows.filter(({ id }) => isNew.has(id)).at(-1);
         const trail = MOVING.has(item.kind) ? trailTo(row, this.rows) : item.rows;
         return { item, row, trail, next: MOVING.has(item.kind) ? nextStep(trail, spare) : null, accounts };
-      });
+      })
+      .filter(({ item, trail }) => ![...item.rows, ...trail].some(row => this.trusted.has(row.from))); // путь начали свои, значит и дальше идут их деньги
   }
 
   trust(ids) { for (const id of ids) this.trusted.add(id); }

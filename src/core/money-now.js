@@ -12,7 +12,9 @@ const NOTHING = { text: '', left: 0, sum: null, note: '' };
  */
 export function moneyNow(rows, book) {
   const senders = new Set(rows.map(row => row.from)), last = rows.at(-1);
-  const ends = [...new Set(rows.map(row => row.to))].filter(id => !senders.has(id) && !book.get(id).shop).map(id => {
+  const ring = last.to === rows[0].from; // деньги обошли круг и вернулись
+  const stopped = id => (ring ? id === last.to : !senders.has(id)) && !book.get(id).shop;
+  const ends = [...new Set(rows.map(row => row.to))].filter(stopped).map(id => {
     const came = rows.filter(row => row.to === id);
     return { id, got: total(came), spent: total(between(book.get(id).out, came.at(-1).time, Infinity)) };
   });
@@ -29,14 +31,14 @@ function cash({ amount, time }) {
 
 function single({ id, got, spent }) {
   if (!spent) return { text: `Судя по файлу, ${money(got)} ещё на счёте ${id}: после этого он ничего не отправлял.`, note: `ещё на счёте ${id}, судя по файлу` };
-  if (spent < got) return { text: `На счёте ${id}. Из ${money(got)} с тех пор ушло ${money(spent)}.`, note: `ещё на счёте ${id}. Остальное, ${money(spent)}, уже ушло` };
+  if (spent < got) return { text: `Судя по файлу, ${money(got - spent)} ещё на счёте ${id}. Остальное, ${money(spent)}, уже ушло.`, note: `ещё на счёте ${id}. Остальное, ${money(spent)}, уже ушло` };
   return { text: `Со счёта ${id} деньги уже могли уйти: потом он отправил ${money(spent)}.`, note: `Со счёта ${id} деньги уже могли уйти` };
 }
 
 function several(ends, left) {
   const spent = ends.reduce((sum, end) => sum + Math.min(end.got, end.spent), 0), accounts = `${ends.length}${'\u00A0'}счетам`;
   return {
-    text: `Разошлись по ${accounts}. ${spent ? `Потом с них ушло ${money(spent)}` : 'После этого они ничего не отправляли'}.`,
+    text: `Разошлись по ${accounts}. ${left ? `Судя по файлу, там ещё ${money(left)}` : 'Оттуда они уже могли уйти дальше'}${left && spent ? `, а ${money(spent)} уже ушло` : ''}.`,
     note: left ? `ещё на ${ends.length}${'\u00A0'}счетах, судя по файлу` : `Разошлись по ${accounts} и уже могли уйти дальше`,
   };
 }

@@ -38,7 +38,7 @@ export function duration(ms) {
   const minutes = Math.round(ms / MINUTE);
   if (minutes < 1) return 'меньше минуты';
   if (minutes < 120) return plural(minutes, 'минуту', 'минуты', 'минут');
-  if (minutes < 600 && minutes % 60) return `${Math.floor(minutes / 60)}${NBSP}ч ${minutes % 60}${NBSP}мин`;
+  if (minutes < 600 && minutes % 60) return `${Math.floor(minutes / 60)}${NBSP}ч${NBSP}${minutes % 60}${NBSP}мин`;
   const hours = Math.round(ms / HOUR);
   if (hours < 48) return plural(hours, 'час', 'часа', 'часов');
   return plural(Math.round(ms / DAY), 'день', 'дня', 'дней');

@@ -116,9 +116,19 @@ table { border-collapse: collapse; }
 
 /* Как считает */
 .rules > * + * { margin-top: 18px; }
-.rules h2 { margin-top: 34px; }
+.rules .columns-2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 40px 64px; margin-top: 44px; }
+.rules section { display: grid; gap: 12px; }
+.rules section + section { margin-top: 40px; }
+.ladder { margin: 0; }
+.ladder li { display: grid; grid-template-columns: minmax(0, 1fr) 40% 34px; align-items: center; gap: 0 16px; padding: 8px 0; border-top: 1px solid var(--line); }
+.ladder figcaption { margin-bottom: 8px; }
+.ladder .step { display: flex; height: 14px; border-radius: 4px; background: var(--low); overflow: hidden; }
+.ladder .step i { background: var(--high); }
+.ladder .step .done { background: #e9b9a5; }
+.ladder strong { font: 700 20px var(--title); text-align: right; font-variant-numeric: tabular-nums; }
 .rules :is(p, li) { max-width: 68ch; }
 .rules ul:not(.signs, .levels) { padding-left: 20px; list-style: disc; }
+.rules code { font-size: .92em; }
 .rules li + li { margin-top: 6px; }
 .lead { font-size: 19px; }
 .signs { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 0 44px; }

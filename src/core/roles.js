@@ -55,7 +55,8 @@ const BY_KIND = {
   split({ rows }, note) {
     const text = `${transfers(rows.length)} чуть ниже круглой суммы, вместе ${money(total(rows))}`;
     note(rows[0].from, 'splitter', `Отправил ${text}`);
-    note(rows[0].to, 'target', `Получил ${text}`);
+    if (distinct(rows, 'to') === 1) note(rows[0].to, 'target', `Получил ${text}`);
+    else for (const row of rows) note(row.to, 'receiver', `Получил ${money(row.amount)}: это часть суммы, которую разделили`);
   },
   night({ rows }, note) {
     note(rows[0].from, 'burst', `Ночью ушло ${transfers(rows.length)} разным людям на ${money(total(rows))}. Возможно, счёт взломали`);
@@ -82,7 +83,7 @@ function noteTrail({ rows }, note) {
       note(id, 'transit', `Получил ${money(total(income))} и через ${wait} отправил дальше ${percent}%`);
     } else {
       const cash = income.some(row => row.channel === 'atm');
-      note(id, 'end', `Сюда пришёл конец следа: ${money(total(income))}${cash ? ', деньги сняли через банкомат' : ''}`);
+      note(id, 'end', `Сюда пришёл конец следа: ${money(total(income))}${cash ? ' через банкомат' : ''}`);
     }
   }
 }

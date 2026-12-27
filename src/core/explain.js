@@ -94,8 +94,8 @@ const QUESTIONS = {
   spike: ([row]) => [...OWN_HANDS(row), 'За что вы платили и знаете ли вы получателя лично?', 'Перед переводом вам кто-нибудь звонил?'],
   transit: RECEIVED,
   end: rows => (rows[0].channel === 'atm' ? [
-    `Это вы сняли ${money(rows[0].amount)} в банкомате ${when(rows[0])}?`,
-    'Кому вы отдали эти деньги и кто попросил их снять?', FROM_WHOM[1],
+    `${money(rows[0].amount)} прошли через банкомат ${when(rows[0])}. Это вы их сняли?`,
+    'Кому вы отдали эти деньги и кто вас об этом попросил?', FROM_WHOM[1],
   ] : RECEIVED(rows)),
   receiver: RECEIVED,
   collector: (rows, { hub }) => [

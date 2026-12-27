@@ -31,6 +31,7 @@ const wide = matchMedia('(min-width: 981px)'); // на широком экран
 export function risksScreen() {
   const root = app.path[0] ?? app.selected; // открыли перевод из карточки дела: слева остаются дела
   if (root) view.list = root.type;
+  else if (view.list === 'case' && !app.result.cases.length) view.list = 'row'; // дел нет: сразу показываем переводы
   if (!app.selected?.id && wide.matches) app.selected = first();
   const { summary, cases } = app.result, left = cases.reduce((sum, item) => sum + item.now.left, 0);
   const list = el('ul.list'), more = el('div.more'), filters = el('div.filters');
@@ -66,6 +67,7 @@ export function risksScreen() {
       el('h1', null, `${heading} из ${number(summary.count)}`),
       el('div.actions', null, reportButtons(), scoresButton())),
     el('div.lead-in', null,
+      !summary.suspicious && el('p', null, 'Высокого риска в этом файле нет. Самые заметные переводы стоят сверху.'),
       left > 0 && el('p', null, `Судя по файлу, ${money(left)} из этих дел ещё не ушли с последних счетов. `,
         !byMoney() && el('button.link', { type: 'button', onclick: startWithMoney }, 'Начать с них')),
       el('p', null, 'Оценка подсказывает, куда посмотреть. Она ничего не доказывает: решение принимает человек.')),

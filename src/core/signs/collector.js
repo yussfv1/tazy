@@ -7,7 +7,7 @@ export default {
   finds: [
     {
       id: 'collector', name: 'Сборщик', own: false, weight: NOSE.collector.weight,
-      about: 'За двое суток деньги прислали пять и больше разных людей, и почти всё ушло дальше.',
+      about: 'За двое или трое суток деньги прислали пять и больше разных людей, и ещё за сутки почти всё ушло дальше.',
     },
   ],
 
@@ -15,22 +15,34 @@ export default {
     const free = row => !alibi.has(row.id) && !report.isTaken(row);
     for (const account of book.accounts.values()) {
       if (account.shop) continue;
-      const income = account.in.filter(free), sum = sums(income);
-      let noted = 0; // до этого места входящие уже получили слабую пометку
-      eachWindow(income, NOSE.collector.period, ['from'], (start, end, payers) => {
-        if (payers < NOSE.collector.payers) return;
-        const out = whereItWent(account, income[end - 1].time, sum(start, end), free);
-        if (out) {
-          openCase(income.slice(start, end), out, report);
-          return end;
-        }
-        for (noted = Math.max(noted, start); noted < end; noted++) {
-          report.note(income[noted], 'collector', NOSE.collector.quietWeight, `На этот счёт за двое суток прислали деньги ${people(payers)}`);
-        }
-      });
+      gather(account, NOSE.collector.period, free, report);
+      gather(account, NOSE.collector.slow, free, report);
+      quietNotes(account, free, report);
     }
   },
 };
+
+function gather(account, period, free, report) {
+  const income = account.in.filter(free), sum = sums(income);
+  eachWindow(income, period, ['from'], (start, end, payers) => {
+    const out = payers >= NOSE.collector.payers && whereItWent(account, income[end - 1].time, sum(start, end), free);
+    if (!out) return;
+    openCase(income.slice(start, end), out, report);
+    return end;
+  });
+}
+
+/** Платили многие, но деньги остались на счёте. Это ещё не дело, только слабая пометка. */
+function quietNotes(account, free, report) {
+  const income = account.in.filter(free);
+  let noted = 0; // до этого места входящие уже получили пометку
+  eachWindow(income, NOSE.collector.period, ['from'], (start, end, payers) => {
+    if (payers < NOSE.collector.payers) return;
+    for (noted = Math.max(noted, start); noted < end; noted++) {
+      report.note(income[noted], 'collector', NOSE.collector.quietWeight, `На этот счёт за двое суток прислали деньги ${people(payers)}`);
+    }
+  });
+}
 
 /** Какими переводами собранное ушло дальше. null, если деньги остались или ушло намного больше, чем собрали. */
 function whereItWent({ out }, last, sum, free) {

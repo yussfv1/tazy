@@ -1,5 +1,6 @@
 // Риск-скор от 0 до 100 и уровень.
 import { ALIBI_LIMIT } from './nose.js';
+import { lowerFirst } from './words.js';
 
 export const LEVELS = [
   { id: 'high', from: 70, name: 'высокий' },
@@ -9,7 +10,8 @@ export const LEVELS = [
 
 export const SUSPICIOUS = 70;
 
-const MAX_REASONS = 3, MAX_TOGETHER = 3;
+const MAX_REASONS = 3, MAX_TOGETHER = 4;
+const SMALL = 15; // такой вес сам по себе ничего не значит
 
 export const levelOf = score => LEVELS.find(level => score >= level.from);
 
@@ -34,7 +36,8 @@ export const mainReason = reasons => reasons.reduce((best, reason) => (reason.we
 export function topReasons(reasons) {
   const sorted = [...reasons].sort((a, b) => b.weight - a.weight);
   if (sorted.length <= MAX_REASONS) return sorted;
-  const rest = sorted.slice(MAX_REASONS - 1);
-  const text = rest.slice(0, MAX_TOGETHER).map(reason => reason.text).join('. ');
+  const rest = sorted.slice(MAX_REASONS - 1), texts = rest.slice(0, MAX_TOGETHER).map(reason => reason.text);
+  const small = rest.every(({ weight }) => weight > 0 && weight <= SMALL);
+  const text = small ? `Мелкие странности: ${texts.map(lowerFirst).join('; ')}` : texts.join('. ');
   return [...sorted.slice(0, MAX_REASONS - 1), { ...rest[0], weight: combine(rest), text }];
 }

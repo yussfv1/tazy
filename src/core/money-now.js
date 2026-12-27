@@ -1,5 +1,5 @@
-// Где деньги сейчас: лежат на последнем счёте, ушли с него дальше или их уже сняли.
-// Знаем только то, что есть в файле, поэтому и говорим «судя по файлу».
+// Где деньги сейчас: лежат на последнем счёте, ушли с него дальше или ушли через банкомат.
+// Знаем только то, что есть в файле, поэтому и говорим «судя по файлу». Про наличные в файле ни слова: что их сняли, это наша догадка.
 import { between, total } from './ledger.js';
 import { dayAndClock, money } from './words.js';
 
@@ -14,7 +14,7 @@ export function moneyNow(rows, book) {
     return { id, got: total(came), spent: total(between(book.get(id).out, came.at(-1).time, Infinity)) };
   });
   if (!ends.length) return { text: '', left: 0 };
-  if (last.channel === 'atm') return { text: `${money(last.amount)} сняли в банкомате ${dayAndClock(last.time)}.`, left: 0 };
+  if (last.channel === 'atm') return { text: `${money(last.amount)} ушли через банкомат ${dayAndClock(last.time)}. Скорее всего, их сняли наличными.`, left: 0 };
   const left = ends.reduce((sum, { got, spent }) => sum + Math.max(0, got - spent), 0);
   return { text: ends.length > 1 ? several(ends) : single(ends[0]), left };
 }

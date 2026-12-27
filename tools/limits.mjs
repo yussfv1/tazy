@@ -7,18 +7,18 @@ import { analyze } from '../src/core/analyze.js';
 import { decodeFile, readTransactions } from '../src/core/csv.js';
 import { NOSE } from '../src/core/nose.js';
 import { SUSPICIOUS } from '../src/core/score.js';
-import { DAY, MINUTE, transfers } from '../src/core/words.js';
+import { DAY, HOUR, transfers } from '../src/core/words.js';
 import { addUp, checkTown } from '../src/fox/check.js';
 
 /** Что двигаем: название, где лежит граница, меньше и больше нынешней, в каких единицах. */
 export const LIMITS = [
-  ['Цепочка: сколько минут деньги лежат на счёте', NOSE.chain, 'wait', [90, 360], MINUTE],
+  ['Цепочка: сколько часов деньги лежат на счёте', NOSE.chain, 'wait', [3, 24], HOUR],
   ['Скачок суммы: во сколько раз выше обычной', NOSE.amount, 'ratio', [7, 16], 1],
   ['Сборщик: сколько разных людей', NOSE.collector, 'payers', [3, 8], 1],
   ['Дробление: сколько переводов', NOSE.split, 'count', [2, 5], 1],
   ['Дробление: сколько процентов до круглой суммы', NOSE.split, 'near', [90, 98], 0.01],
   ['Ночная серия: сколько переводов', NOSE.night, 'count', [2, 5], 1],
-  ['Телепорт: скорость, км/ч', NOSE.teleport, 'speed', [500, 1500], 1],
+  ['Телепорт: скорость самолёта, км/ч', NOSE.teleport, 'flight', [500, 1500], 1],
   ['Кольцо: за сколько суток', NOSE.ring, 'period', [0.5, 7], DAY],
 ];
 

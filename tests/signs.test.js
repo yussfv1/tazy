@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pay, study, usualLife } from './help.js';
 
-const alarm = rows => rows.every(row => row.risk.score >= 70);
+const alarm = rows => rows.every(row => row.risk.score >= 70), medium = rows => rows.every(row => row.risk.level.id === 'medium');
 
 test('цепочка: деньги прошли через три счёта за час', () => {
   const path = [
@@ -23,6 +23,23 @@ test('деньги полежали два дня: это уже не цепоч
   assert.deepEqual(study(rows).kinds, []);
 });
 
+test('цепочка из небольших сумм, деньги лежали по полдня', () => {
+  const path = [pay('2026-11-10 08:00', 'A', 'B', 25_000), pay('2026-11-10 18:30', 'B', 'C', 24_000), pay('2026-11-11 05:30', 'C', 'D', 23_000)];
+  const { kinds, cases } = study(path);
+  assert.deepEqual(kinds, ['chain']);
+  assert.ok(alarm(path));
+  assert.match(cases[0].story, /Дольше всего они пролежали на одном счёте 11.часов/, 'не говорим, что деньги не задержались');
+});
+
+test('пришли и ушли один раз: за час это средний риск, за полдня обычное дело', () => {
+  const quick = [pay('2026-11-10 12:00', 'A', 'B', 90_000), pay('2026-11-10 13:00', 'B', 'C', 88_000)];
+  assert.deepEqual(study(quick).kinds, []);
+  assert.ok(medium(quick));
+  const slow = [pay('2026-11-10 08:00', 'A', 'B', 90_000), pay('2026-11-10 18:00', 'B', 'C', 88_000)];
+  study(slow);
+  assert.ok(slow.every(row => row.risk.score < 40));
+});
+
 test('ромб: сумму разделили и снова собрали', () => {
   const path = [
     pay('2026-11-10 12:00', 'A', 'B', 900_000),
@@ -34,16 +51,43 @@ test('ромб: сумму разделили и снова собрали', () 
   assert.ok(alarm(path));
 });
 
+test('сумму разделили, но не собрали: это не ромб', () => {
+  const parts = [pay('2026-11-10 12:10', 'B', 'C1', 440_000), pay('2026-11-10 12:12', 'B', 'C2', 430_000)];
+  const path = [pay('2026-11-10 12:00', 'A', 'B', 900_000), ...parts];
+  assert.ok(!study(path).kinds.includes('diamond'));
+  assert.ok(path.every(row => row.risk.reasons.every(({ text }) => !text.includes('собрали'))));
+  const longer = [...path, pay('2026-11-10 12:40', 'C1', 'D', 430_000)];
+  assert.ok(study(longer).kinds.includes('chain'), 'одна часть пошла дальше: это цепочка');
+});
+
 test('кольцо: деньги вернулись к началу', () => {
   const path = [pay('2026-11-10 10:00', 'A', 'B', 200_000), pay('2026-11-10 15:00', 'B', 'C', 198_000), pay('2026-11-11 09:00', 'C', 'A', 196_000)];
   assert.deepEqual(study(path).kinds, ['ring']);
   assert.ok(alarm(path));
 });
 
-test('дробление: четыре раза чуть меньше пятидесяти тысяч', () => {
-  const path = ['10:00', '10:40', '11:30', '12:10'].map(time => pay(`2026-11-10 ${time}`, 'A', 'B', 49_900));
-  assert.deepEqual(study(path).kinds, ['split']);
-  assert.ok(alarm(path));
+test('дробление: четыре раза чуть меньше круглой суммы', () => {
+  for (const amount of [49_900, 149_900, 690_000]) {
+    const path = ['10:00', '10:40', '11:30', '12:10'].map(time => pay(`2026-11-10 ${time}`, 'A', 'B', amount));
+    assert.deepEqual(study(path).kinds, ['split']);
+    assert.ok(alarm(path));
+  }
+});
+
+test('дробление на разных людей: порог у всех частей один и тот же', () => {
+  const send = amounts => amounts.map((amount, i) => pay(`2026-11-10 1${i}:00`, 'A', `R${i}`, amount));
+  const same = send([99_900, 98_500, 97_000, 99_000]), { kinds, accounts } = study([...usualLife('A', 60_000), ...same]);
+  assert.deepEqual(kinds, ['split']);
+  assert.ok(alarm(same));
+  assert.ok(accounts.get('R1').risk.score < 70, 'кто получил часть суммы, может ничего не знать');
+  assert.deepEqual(study([...usualLife('A', 60_000), ...send([99_900, 49_900, 199_000])]).kinds, []);
+});
+
+test('три покупки по 99 990 в магазинах: это просто цена', () => {
+  const shops = ['S1', 'S2', 'S3'], customers = shops.flatMap(shop => Array.from({ length: 12 }, (_, i) =>
+    pay(`2026-11-${10 + i % 9} 13:${10 + i}`, `${shop}K${i}`, shop, 7000 + i * 100)));
+  const rows = shops.map((shop, i) => pay(`2026-11-12 1${i}:00`, 'A', shop, 99_990));
+  assert.deepEqual(study([...customers, ...usualLife('A', 60_000), ...rows]).kinds, []);
 });
 
 test('сборщик: семь человек прислали, и всё ушло дальше', () => {
@@ -53,6 +97,12 @@ test('сборщик: семь человек прислали, и всё ушл
   assert.deepEqual(kinds, ['collector']);
   assert.ok(alarm(path));
   assert.equal(accounts.get('P1').risk.level.id, 'medium', 'тот, кто прислал деньги сборщику, скорее сам пострадал');
+});
+
+test('сборщик не спешит: деньги собирал трое суток', () => {
+  const times = ['09 10:00', '10 02:00', '10 18:00', '11 09:00', '11 20:00', '12 05:00'];
+  const income = times.map((time, i) => pay(`2026-11-${time}`, `P${i}`, 'H', 20_000 + i * 1500));
+  assert.deepEqual(study([...income, pay('2026-11-12 09:00', 'H', 'Z', 130_000)]).kinds, ['collector']);
 });
 
 test('сбор на подарок: суммы одинаковые, деньги остались', () => {
@@ -68,6 +118,12 @@ test('ночная серия: ночью пять переводов разны
   assert.ok(alarm(path));
 });
 
+test('ночью трое друзей скинулись по мелочи: дела нет, риск средний', () => {
+  const rows = [1, 2, 3].map(i => pay(`2026-11-10 01:0${i}`, 'A', `N${i}`, 4000));
+  assert.deepEqual(study(rows).kinds, []);
+  assert.ok(medium(rows));
+});
+
 test('один перевод ночью: просто не спится', () => {
   const row = pay('2026-11-10 03:05', 'A', 'B', 6000);
   study([...usualLife('A'), row]);
@@ -75,14 +131,29 @@ test('один перевод ночью: просто не спится', () =>
 });
 
 test('телепорт: Актобе и Алматы за двадцать минут', () => {
-  const before = pay('2026-11-10 12:00', 'A', 'M', 4000), after = pay('2026-11-10 12:20', 'A', 'M', 9000, { city: 'Алматы' });
+  const before = pay('2026-11-10 12:00', 'A', 'M', 4000, { channel: 'card' }), after = pay('2026-11-10 12:20', 'A', 'M', 9000, { channel: 'card', city: 'Алматы' });
   const { kinds } = study([...usualLife('A', 4000), before, after]);
   assert.deepEqual(kinds, ['teleport']);
   assert.ok(after.risk.score >= 70 && before.risk.score < 70);
 });
 
+test('телепорт без других странностей: средний риск, одного города для тревоги мало', () => {
+  const trip = (channel, time) => {
+    const after = pay(`2026-11-10 ${time}`, 'A', 'новый магазин', 4100, { channel, city: 'Алматы' });
+    return { after, ...study([...usualLife('A', 4000), pay('2026-11-10 12:00', 'A', 'M', 4000, { channel }), after]) };
+  };
+  for (const channel of ['card', 'atm']) {
+    const { kinds, after } = trip(channel, '12:20');
+    assert.deepEqual(kinds, ['teleport']);
+    assert.ok(medium([after]), `вышло ${after.risk.score}`);
+  }
+  assert.deepEqual(trip('card', '14:30').kinds, ['teleport'], 'за два с половиной часа до Алматы не успеть: лететь два часа и ещё аэропорт');
+  assert.deepEqual(trip('card', '15:30').kinds, []);
+  for (const channel of ['mobile', 'web']) assert.deepEqual(trip(channel, '12:20').kinds, [], 'с телефона и с сайта платят откуда угодно');
+});
+
 test('на следующий день в Алматы можно и долететь', () => {
-  const rows = [...usualLife('A', 4000), pay('2026-11-10 12:00', 'A', 'M', 4000), pay('2026-11-11 12:20', 'A', 'M', 4500, { city: 'Алматы' })];
+  const card = { channel: 'card' }, rows = [...usualLife('A', 4000), pay('2026-11-10 12:00', 'A', 'M', 4000, card), pay('2026-11-11 12:20', 'A', 'M', 4500, { ...card, city: 'Алматы' })];
   assert.deepEqual(study(rows).kinds, []);
 });
 
@@ -120,7 +191,8 @@ test('перевод самому себе не делает ни кольца, 
 });
 
 test('города понимает на казахском и латиницей, а незнакомые не путает', () => {
-  const trip = (from, to) => study([...usualLife('A', 4000), pay('2026-11-10 12:00', 'A', 'M', 4000, { city: from }), pay('2026-11-10 12:20', 'A', 'M', 4000, { city: to })]).kinds;
+  const visit = (time, city) => pay(`2026-11-10 ${time}`, 'A', 'M', 4000, { channel: 'card', city });
+  const trip = (from, to) => study([...usualLife('A', 4000), visit('12:00', from), visit('12:20', to)]).kinds;
   assert.deepEqual(trip('Ақтөбе', 'Қарағанды'), ['teleport']);
   assert.deepEqual(trip('Aktobe', 'г. Алматы'), ['teleport']);
   assert.deepEqual(trip('Ақтөбе', 'Актобе'), []);

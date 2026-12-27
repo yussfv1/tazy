@@ -1,9 +1,12 @@
-// СВОЙ ПРИЗНАК. Телепорт: один счёт заплатил в двух городах так быстро, что доехать туда нельзя.
-// Значит, картой или приложением пользуется кто-то ещё. Дело не в самом городе, а в скорости.
+// СВОЙ ПРИЗНАК. Телепорт: картой одного счёта заплатили в двух городах так быстро, что доехать туда нельзя.
+// Значит, картой пользуется кто-то ещё. Дело не в самом городе, а в том, что на дорогу не было времени.
 import { HOUR, duration, number } from '../words.js';
 import { NOSE } from '../nose.js';
 
-// Города Казахстана: названия на русском, казахском и латиницей, широта и долгота
+// Для этих каналов приходить никуда не надо, поэтому город ничего не доказывает
+const FROM_ANYWHERE = new Set(['mobile', 'web']);
+
+// Города: названия на русском, казахском и латиницей, широта и долгота
 const CITIES = new Map([
   ['актобе/ақтөбе/aktobe', 50.28, 57.17], ['алматы/almaty', 43.24, 76.95],
   ['астана/нур-султан/astana', 51.16, 71.47], ['шымкент/shymkent', 42.34, 69.59],
@@ -17,6 +20,11 @@ const CITIES = new Map([
   ['жезказган/жезқазған/zhezkazgan', 47.80, 67.71], ['экибастуз/екібастұз/ekibastuz', 51.72, 75.32],
   ['рудный/rudny', 52.96, 63.13], ['темиртау/теміртау/temirtau', 50.05, 72.96],
   ['балхаш/балқаш/balkhash', 46.85, 74.98], ['жанаозен/жаңаөзен/zhanaozen', 43.34, 52.86],
+  ['москва/мәскеу/moscow', 55.76, 37.62], ['санкт-петербург/saint petersburg', 59.94, 30.31],
+  ['новосибирск/novosibirsk', 55.03, 82.92], ['омск/omsk', 54.99, 73.37],
+  ['ташкент/toshkent/tashkent', 41.30, 69.24], ['бишкек/bishkek', 42.87, 74.59],
+  ['стамбул/istanbul', 41.01, 28.98], ['анталья/antalya', 36.90, 30.70],
+  ['дубай/dubai', 25.20, 55.27], ['пекин/beijing', 39.90, 116.41],
 ].flatMap(([names, lat, lon]) => names.split('/').map(name => [name, [lat, lon]])));
 
 const place = city => CITIES.get(city.toLowerCase().replace(/^(г\.|город|қ\.)\s*/, ''));
@@ -25,17 +33,19 @@ export default {
   finds: [
     {
       id: 'teleport', name: 'Телепорт', own: true, weight: NOSE.teleport.weight,
-      about: 'Один счёт платит в двух городах, а между операциями времени меньше, чем нужно самолёту.',
+      about: 'Картой одного счёта платят в двух городах, а времени между ними не хватит даже на самолёт. '
+        + 'Сам по себе даёт средний риск: одного города мало, чтобы поднять тревогу.',
     },
   ],
 
   find(book, report) {
-    const { speed, weight, firstWeight } = NOSE.teleport;
-    for (const { out } of book.accounts.values()) {
-      for (let i = 1; i < out.length; i++) {
-        const before = out[i - 1], after = out[i];
+    const { flight, airport, weight, firstWeight } = NOSE.teleport;
+    for (const account of book.accounts.values()) {
+      const visits = account.out.filter(row => !FROM_ANYWHERE.has(row.channel));
+      for (let i = 1; i < visits.length; i++) {
+        const before = visits[i - 1], after = visits[i];
         const km = distance(before.city, after.city), pause = after.time - before.time;
-        if (km < 100 || km / (pause / HOUR) < speed) continue;
+        if (km < 100 || pause >= airport + km / flight * HOUR) continue;
         report.open('teleport', [before, after], { km });
         report.note(after, 'teleport', weight, `${before.city} → ${after.city}: ${number(km)} км за ${duration(pause)}, так быстро не доехать`);
         report.note(before, 'teleport', firstWeight, `Через ${duration(pause)} с этого же счёта заплатили в городе ${after.city}`);

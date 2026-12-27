@@ -1,6 +1,6 @@
 // СВОЙ ПРИЗНАК. Кольцо: деньги прошли через несколько счетов и вернулись туда, откуда вышли.
 // Так накручивают обороты и запутывают след. В списке примеров из условия этого признака нет.
-import { duration, plural } from '../words.js';
+import { duration, money, plural } from '../words.js';
 import { between } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
@@ -8,7 +8,7 @@ export default {
   finds: [
     {
       id: 'ring', name: 'Кольцо', own: true, weight: NOSE.ring.weight,
-      about: 'Деньги прошли по кругу через 3–6 счетов и почти целиком вернулись к началу.',
+      about: `Деньги, от ${money(NOSE.ring.minAmount)}, прошли по кругу через 3–6 счетов и за трое суток почти целиком вернулись к началу.`,
     },
   ],
 

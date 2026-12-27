@@ -22,4 +22,8 @@ export class Report {
   isTaken(row) {
     return this.taken.has(row.id);
   }
+
+  has(row, sign) {
+    return (this.reasons.get(row.id) ?? []).some(reason => reason.sign === sign);
+  }
 }

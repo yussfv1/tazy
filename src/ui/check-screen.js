@@ -39,7 +39,7 @@ function hero(refresh, run) {
           view.hard = hard;
           build(Number(input.value) || view.seed);
         })),
-      view.hard && el('p.hint', null, 'Осторожные держат деньги на счёте до двух суток и берут себе до 28%, чтобы след потерялся.')));
+      view.hard && el('p.hint', null, 'Осторожные знают, на что лает пёс: ждут до двух суток, делят сумму между людьми и берут себе до 28%.')));
 }
 
 function oneTown(result) {
@@ -58,7 +58,8 @@ function oneTown(result) {
       el('span.count', null, `${line.found} из ${line.all}`)))),
     el('p.legend-line', null, print(true), ' нашёл ', print(false), ' пропустил'),
     el('div.columns-2', null,
-      mistakes('Что пропустил', missed, 'В этом городе пёс нашёл всё.'),
+      mistakes('Что пропустил', missed, 'В этом городе пёс нашёл всё.', null, missed.some(({ row }) => row.risk.score >= 40)
+        && 'Переводы с оценкой от 40 до 69 пёс заметил, но до высокого риска им не хватило. Здесь это тоже пропуск.'),
       mistakes('На что залаял зря', extra, 'Ни на одного честного человека.')),
   ];
 }
@@ -66,7 +67,7 @@ function oneTown(result) {
 const kindsOf = ({ kinds }) => Object.entries(kinds).sort((a, b) => b[1].all - a[1].all);
 const print = found => el(`svg.print${found ? '.hit' : ''}`, { viewBox: '-5 -6 12 12' }, el('path', { d: PAW }));
 
-function mistakes(title, list, empty, onPick = null) {
+function mistakes(title, list, empty, onPick = null, note = null) {
   return el('div', null, el('h3', null, title),
     list.length === 0 ? el('p.hint', null, empty) : el('ul.mistakes', null, list.slice(0, 8).map(({ row, kind }) => el('li', null,
       badge(row.risk.score),
@@ -74,7 +75,8 @@ function mistakes(title, list, empty, onPick = null) {
         el('strong', null, money(row.amount)), `, ${kind}`,
         onPick && [' ', el('button.link', { type: 'button', onclick: () => onPick(row) }, row.id)]),
       el('span.note', null, row.risk.reasons[0].text)))),
-    list.length > 8 && el('p.hint', null, `И ещё ${number(list.length - 8)}.`));
+    list.length > 8 && el('p.hint', null, `И ещё ${number(list.length - 8)}.`),
+    note && el('p.hint', null, note));
 }
 
 function manyTowns(refresh) {

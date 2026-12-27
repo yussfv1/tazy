@@ -1,6 +1,6 @@
 // Серии: много переводов разным людям за несколько минут. Ночью это особенно похоже на взломанный счёт.
-import { clock, duration, transfers } from '../words.js';
-import { eachWindow, hour } from '../ledger.js';
+import { clock, duration, money, transfers } from '../words.js';
+import { eachWindow, hour, total } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
 export const isNight = time => hour(time) >= NOSE.night.from || hour(time) < NOSE.night.to;
@@ -9,7 +9,8 @@ export default {
   finds: [
     {
       id: 'night', name: 'Ночная серия', own: false, weight: NOSE.night.weight,
-      about: 'Ночью со счёта за полчаса ушло три и больше перевода разным людям. Днём нужна серия плотнее, и вес у неё меньше.',
+      about: `Ночью со счёта за час ушло три и больше перевода разным людям, вместе от ${money(NOSE.night.minTotal)}. `
+        + `Днём серия даёт только средний риск, ${NOSE.burst.weight}.`,
     },
   ],
 
@@ -20,22 +21,23 @@ export default {
       nightSeries(out.filter(row => isNight(row.time)), report);
       daySeries(out.filter(row => !isNight(row.time)), report);
       for (const row of account.out) {
-        if (isNight(row.time) && !report.isTaken(row)) report.note(row, 'night', NOSE.night.singleWeight, `Перевод ночью, в ${clock(row.time)}`);
+        if (!isNight(row.time) || report.isTaken(row) || report.has(row, 'night')) continue;
+        report.note(row, 'night', NOSE.night.singleWeight, `Перевод ночью, в ${clock(row.time)}`);
       }
     }
   },
 };
 
 function nightSeries(rows, report) {
-  const { count, period, pause, weight } = NOSE.night;
+  const { count, period, pause, minTotal, weight } = NOSE.night;
   eachWindow(rows, period, ['to'], (start, end, receivers) => {
     if (receivers < count) return;
-    // Серия длиннее получаса: добираем хвост, пока паузы между переводами короткие
+    // Серия длиннее часа: добираем хвост, пока паузы между переводами короткие
     while (end < rows.length && rows[end].time - rows[end - 1].time <= pause) end++;
-    const batch = rows.slice(start, end), time = batch.at(-1).time - batch[0].time;
-    report.open('night', batch);
+    const batch = rows.slice(start, end), time = batch.at(-1).time - batch[0].time, large = total(batch) >= minTotal;
+    if (large) report.open('night', batch);
     const text = `Ночью за ${duration(time)} со счёта ушло ${transfers(batch.length)} разным людям`;
-    for (const row of batch) report.note(row, 'night', weight, text);
+    for (const row of batch) report.note(row, 'night', large ? weight : NOSE.burst.weight, text);
     return end;
   });
 }

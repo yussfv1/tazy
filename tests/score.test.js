@@ -30,17 +30,19 @@ test('лишние причины собраны в одну строку, а о
   const reasons = [80, 15, 12, 10, 10].map((weight, i) => ({ weight, text: `Причина ${i}` }));
   const short = topReasons(reasons);
   assert.equal(short.length, 3);
-  assert.equal(short[2].text, 'Причина 2. Причина 3. Причина 4');
+  assert.equal(short[2].text, 'Мелкие странности: причина 2; причина 3; причина 4');
   assert.equal(combine(short), combine(reasons));
+  const large = topReasons([80, 60, 50, 40].map((weight, i) => ({ weight, text: `Причина ${i}` })));
+  assert.equal(large[2].text, 'Причина 2. Причина 3', 'большие причины мелочью не называем');
 });
 
 test('оценка дела равна оценке его самого подозрительного перевода', () => {
   for (const item of cases) assert.ok(item.rows.includes(item.top) && item.top.risk.score === item.score);
 });
 
-test('где деньги: сняли, ещё на счёте или уже ушли', () => {
+test('где деньги: ушли через банкомат, ещё на счёте или уже ушли дальше', () => {
   const now = id => plain(cases.find(item => item.rows.some(row => row.id === id)).now.text);
-  assert.equal(now('T000750'), '405 600 ₸ сняли в банкомате 24 ноября, 13:13.');
+  assert.equal(now('T000750'), '405 600 ₸ ушли через банкомат 24 ноября, 13:13. Скорее всего, их сняли наличными.');
   assert.match(now('T000626'), /^Судя по файлу, 413 400 ₸ ещё на счёте ACC0164/);
   assert.match(now('T000365'), /^Со счёта ACC0208 деньги уже могли уйти/);
 });

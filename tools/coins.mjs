@@ -13,7 +13,7 @@ const put = (wallet, time, amount) => coins.push({ wallet, time, amount: Math.ro
 /** На кошелёк пришли деньги из этих переводов. how: через сколько минут и какая часть осталась после комиссии */
 const follow = (wallet, list, how) => list.forEach((row, i) => put(wallet, row.time + how[i][0] * MINUTE + 21_000, row.amount * how[i][1]));
 
-// Из четырёх цепочек деньги сняли в банкоматах, и потом они пришли на один кошелёк. Ещё три крупных перевода привели на другой.
+// Из четырёх цепочек деньги ушли через банкомат, и потом они пришли на один кошелёк. Ещё три крупных перевода привели на другой.
 // В банковском файле эти дела ничем не связаны, поэтому увидеть это можно только по второму файлу.
 const cash = cases.filter(item => item.kind === 'chain' && item.rows.at(-1).channel === 'atm').map(item => item.rows.at(-1));
 const alone = item => !groups.some(group => group.cases.includes(item));

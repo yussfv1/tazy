@@ -1,18 +1,19 @@
-// Цепочка посредников: деньги пришли на счёт и почти сразу ушли дальше, и так несколько раз подряд.
+// Цепочка посредников: деньги пришли на счёт и скоро ушли дальше, и так несколько раз подряд.
 // СВОЙ ПРИЗНАК внутри: «ромб». По дороге деньги разделили на части, а потом снова собрали на одном счёте.
-import { MINUTE, after, duration, transfers } from '../words.js';
-import { between, total } from '../ledger.js';
+import { HOUR, MINUTE, after, duration, money, transfers } from '../words.js';
+import { between, distinct, total } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
 export default {
   finds: [
     {
       id: 'chain', name: 'Цепочка', own: false, weight: NOSE.chain.weight,
-      about: 'Деньги пришли и в течение трёх часов почти целиком ушли дальше, на следующий счёт.',
+      about: `Три и больше перевода подряд, от ${money(NOSE.chain.minAmount)}: деньги приходят на счёт и не позже чем через ${NOSE.chain.wait / HOUR} часов `
+        + 'почти целиком уходят дальше. Всего два таких перевода за три часа дают средний риск.',
     },
     {
       id: 'diamond', name: 'Ромб', own: true, weight: NOSE.chain.weight,
-      about: 'Сумму разделили на части, провели через разные счета и снова собрали на одном.',
+      about: 'Сумму разделили на части, провели через разные счета и снова собрали на одном. Сроки те же, что у цепочки.',
     },
   ],
 
@@ -23,8 +24,9 @@ export default {
     for (const row of book.rows) {
       if (!next.has(row.id) || continued.has(row.id)) continue; // начинаем только с начала следа
       const path = follow(row, next);
-      if (path.length < NOSE.chain.minSteps) notePair(path, report);
-      else noteChain(path, next, report);
+      if (isGathered(path, next)) noteTrail('diamond', path, next, report);
+      else if (countSteps(path, next) >= NOSE.chain.minSteps) noteTrail('chain', path, next, report);
+      else notePair(path, report);
     }
   },
 };
@@ -53,30 +55,42 @@ function linkTransfers(book, report, alibi) {
   return next;
 }
 
+const onward = (row, next) => next.get(row.id) ?? [];
+
 function follow(start, next) {
   const found = new Set([start]);
-  for (const row of found) for (const following of next.get(row.id) ?? []) found.add(following);
+  for (const row of found) for (const following of onward(row, next)) found.add(following);
   return [...found].sort((a, b) => a.time - b.time);
 }
 
-/** Всего два перевода: пришло и ушло. Подозрительно, но это ещё не цепочка. */
-function notePair(path, report) {
-  const wait = duration(path.at(-1).time - path[0].time);
-  for (const row of path) report.note(row, 'chain', NOSE.chain.pairWeight, `Деньги пришли на счёт и через ${wait} почти целиком ушли дальше`);
+/** Сколько раз подряд деньги переходили дальше: самый длинный путь по следу. Строки идут по времени, поэтому хватает одного прохода. */
+function countSteps(path, next) {
+  const steps = new Map([[path[0].id, 1]]);
+  for (const row of path) for (const { id } of onward(row, next)) steps.set(id, Math.max(steps.get(id) ?? 0, steps.get(row.id) + 1));
+  return Math.max(...steps.values());
 }
 
-function noteChain(path, next, report) {
-  const splits = path.some(row => (next.get(row.id) ?? []).length > 1);
-  const kind = splits ? 'diamond' : 'chain';
-  const length = Math.max(1, Math.round((path.at(-1).time - path[0].time) / MINUTE)) * MINUTE;
-  report.open(kind, path, { next: Object.fromEntries(path.map(row => [row.id, (next.get(row.id) ?? []).map(item => item.id)])) });
+/** Деньги разделили, и хотя бы две части потом пришли на один и тот же счёт от разных людей. */
+function isGathered(path, next) {
+  if (!path.some(row => onward(row, next).length > 1)) return false;
+  return [...Map.groupBy(path, row => row.to).values()].some(rows => distinct(rows, 'from') > 1);
+}
 
-  path.forEach((row, i) => {
-    const text = i === 0
-      ? `Отсюда пошёл след: ${transfers(path.length)} друг за другом за ${duration(length)}`
-      : splits
-        ? 'Деньги разделили на части, провели через разные счета и снова собрали'
-        : `Шаг ${i + 1} из ${path.length}: деньги пришли и ${after(row.time - path[i - 1].time)} ушли дальше`;
+/** Деньги пришли и ушли, но дальше следа нет. Подозрительно, но это ещё не цепочка. */
+function notePair(path, report) {
+  const wait = path.at(-1).time - path[0].time;
+  if (wait > NOSE.chain.pairWait) return;
+  for (const row of path) report.note(row, 'chain', NOSE.chain.pairWeight, `Деньги пришли на счёт и ${after(wait)} почти целиком ушли дальше`);
+}
+
+function noteTrail(kind, path, next, report) {
+  const length = Math.max(MINUTE, path.at(-1).time - path[0].time), straight = path.every(row => onward(row, next).length < 2);
+  report.open(kind, path, { next: Object.fromEntries(path.map(row => [row.id, onward(row, next).map(item => item.id)])) });
+  report.note(path[0], kind, NOSE.chain.weight, `Отсюда пошёл след: ${transfers(path.length)} друг за другом за ${duration(length)}`);
+  path.slice(1).forEach((row, i) => {
+    const text = kind === 'diamond' ? 'Деньги разделили на части, провели через разные счета и снова собрали'
+      : straight ? `Шаг ${i + 2} из ${path.length}: деньги пришли и ${after(row.time - path[i].time)} ушли дальше`
+        : 'Деньги пришли на счёт, их разделили и частями отправили дальше';
     report.note(row, kind, NOSE.chain.weight, text);
   });
 }

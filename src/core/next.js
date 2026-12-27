@@ -18,7 +18,7 @@ export const usualWait = trail => (trail.length > 1 ? (trail.at(-1).time - trail
 
 /**
  * Когда ждать следующий шаг. Считаем по этому же следу, а если он только начался, по прошлым цепочкам из файла (spare).
- * null, если деньги уже сняли или судить не по чему.
+ * null, если деньги ушли через банкомат или судить не по чему.
  */
 export function nextStep(trail, spare = null) {
   const last = trail.at(-1), own = usualWait(trail), wait = own ?? spare;

@@ -7,7 +7,7 @@ export default {
   finds: [
     {
       id: 'amount', name: 'Скачок суммы', own: false, weight: NOSE.amount.weight,
-      about: `Сумма в ${NOSE.amount.ratio} и больше раз выше обычной для счёта, а получатель не магазин.`,
+      about: `Сумма от ${money(NOSE.amount.minAmount)}, в ${NOSE.amount.ratio} и больше раз выше обычной для счёта, а получатель не магазин.`,
     },
   ],
 

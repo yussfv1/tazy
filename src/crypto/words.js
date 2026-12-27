@@ -23,9 +23,9 @@ export function aboutWallet({ id, links, cases, amount, tries, lucky }) {
   };
 }
 
-/** Одно совпадение: «15 ноября в 15:30 сняли в банкомате, счёт ACC0060. В 16:04 пришли на кошелёк» */
+/** Одно совпадение: «15 ноября в 15:30 ушли через банкомат, счёт ACC0060. В 16:04 пришли на кошелёк» */
 export function aboutMatch({ coin, row }) {
-  const how = row.channel === 'atm' ? 'сняли в банкомате, счёт' : 'ушли на счёт';
+  const how = row.channel === 'atm' ? 'ушли через банкомат, счёт' : 'ушли на счёт';
   return `${day(row.time)} в ${clock(row.time)} ${how} ${row.to}. В ${clock(coin.time)} пришли на кошелёк`;
 }
 

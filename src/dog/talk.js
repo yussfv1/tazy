@@ -25,7 +25,14 @@ const SHORT = {
       out ? `, и ${Math.round(out / amount * 100)}% уже ушло дальше.` : ' на один счёт.',
     ];
   },
-  split: ({ amount }) => [{ strong: `${money(amount)} отправили кусками` }, ' чуть ниже круглой суммы', { wide: ', и всё на один счёт' }, '.'],
+  split: ({ amount, rows }) => {
+    const receivers = distinct(rows, 'to');
+    return [
+      { strong: `${money(amount)} отправили кусками` },
+      ' чуть ниже круглой суммы',
+      { wide: receivers > 1 ? `, на ${bills(receivers)}` : ', и всё на один счёт' }, '.',
+    ];
+  },
   night: ({ amount, rows }) => [
     { strong: `В ${clock(rows[0].time)} ушли ${money(amount)}` },
     `: ${transfers(rows.length)} разным людям за ${span(rows)}.`,
@@ -47,7 +54,7 @@ export function alarmText({ item, trail, next }) {
   }
   if (last.channel === 'atm') {
     return [
-      { strong: `${money(last.amount)} сняли в банкомате` },
+      { strong: `${money(last.amount)} ушли через банкомат` },
       `. Весь путь занял ${minutes(first.time, last.time)}`,
       { wide: `, деньги прошли через ${bills(passed)}` }, '.',
     ];

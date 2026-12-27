@@ -2,21 +2,27 @@
 // Вес 0–100 показывает, насколько признак подозрителен сам по себе. Веса складываются в score.js.
 import { MINUTE, HOUR, DAY } from './words.js';
 
+const steps = (from, to, step) => Array.from({ length: (to - from) / step + 1 }, (_, i) => from + i * step);
+
 export const NOSE = {
-  // Цепочка: деньги пришли на счёт и почти сразу ушли дальше
-  chain: { minAmount: 60_000, wait: 3 * HOUR, share: 0.8, part: 0.1, minSteps: 3, weight: 80, pairWeight: 45 },
+  // Цепочка: деньги пришли на счёт и скоро ушли дальше. pairWait: два перевода подряд бывают у всех, поэтому для них срок короче
+  chain: { minAmount: 20_000, wait: 12 * HOUR, share: 0.8, part: 0.1, minSteps: 3, weight: 80, pairWait: 3 * HOUR, pairWeight: 45 },
   // Кольцо: деньги прошли по кругу и вернулись к началу
-  ring: { minAmount: 60_000, period: 3 * DAY, share: 0.9, maxSteps: 6, weight: 80 },
-  // Сборщик: много разных людей → один счёт → всё ушло дальше
-  collector: { payers: 5, period: 48 * HOUR, drain: DAY, share: 0.7, weight: 75, quietWeight: 15 },
-  // Дробление: несколько переводов чуть ниже круглой суммы
-  split: { rounds: [50_000, 100_000, 200_000, 300_000, 500_000, 1_000_000], near: 0.97, count: 3, period: DAY, weight: 80 },
-  // Ночная серия разным людям
-  night: { from: 23, to: 6, count: 3, period: 30 * MINUTE, pause: 10 * MINUTE, weight: 75, singleWeight: 12 },
+  ring: { minAmount: 20_000, period: 3 * DAY, share: 0.9, maxSteps: 6, weight: 80 },
+  // Сборщик: много разных людей → один счёт → всё ушло дальше. slow: второй проход для тех, кто собирает не спеша
+  collector: { payers: 5, period: 2 * DAY, slow: 3 * DAY, drain: DAY, share: 0.7, weight: 75, quietWeight: 15 },
+  // Дробление: несколько переводов чуть ниже круглой суммы. rounds: какие суммы считаем круглыми
+  split: {
+    rounds: [...steps(50_000, 500_000, 50_000), ...steps(600_000, 1_000_000, 100_000), ...steps(1_500_000, 5_000_000, 500_000)],
+    near: 0.95, count: 3, period: 2 * DAY, weight: 80,
+  },
+  // Ночная серия разным людям. minTotal: на меньшую сумму друзья могли просто скинуться, это ещё не дело
+  night: { from: 23, to: 6, count: 3, period: HOUR, pause: 20 * MINUTE, minTotal: 50_000, weight: 75, singleWeight: 12 },
   // Дневная серия разным людям за несколько минут
   burst: { count: 4, period: 10 * MINUTE, weight: 45 },
-  // Телепорт: один счёт платит в двух городах быстрее самолёта
-  teleport: { speed: 1000, weight: 66, firstWeight: 35 },
+  // Телепорт: картой одного счёта платят в двух городах, а на дорогу времени не было. flight: км/ч в самолёте, airport: дорога до него и посадка.
+  // Вес меньше 70, чтобы город не был единственной причиной высокого риска
+  teleport: { flight: 800, airport: HOUR, weight: 65, firstWeight: 35 },
   // Сумма намного выше обычной для счёта. noHistory: во сколько раз выше заметных сумм файла, если у счёта ещё нет своих
   amount: {
     minAmount: 100_000, ratio: 12, noHistory: 8, weight: 72, someRatio: 5, someMin: 40_000, someWeight: 40, shopWeight: 35,

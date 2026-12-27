@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { readTransactions } from '../src/core/csv.js';
+import { readTransactions, splitLine } from '../src/core/csv.js';
 import { analyze } from '../src/core/analyze.js';
 import { buildAccountReport } from '../src/report/account.js';
 import { buildReport, ENDING, MAX_ROWS } from '../src/report/content.js';
@@ -74,7 +74,7 @@ test('в деле есть история, причины, переводы и �
   const [item] = report(['case:6']).cases;
   assert.equal(plain(item.title), 'Цепочка: 5 переводов');
   assert.match(plain(item.story), /^476 000 ₸ за 81 минуту прошли через 4 счёта/);
-  assert.equal(plain(item.now), '405 600 ₸ сняли в банкомате 24 ноября, 13:13.');
+  assert.equal(plain(item.now), '405 600 ₸ ушли через банкомат 24 ноября, 13:13. Скорее всего, их сняли наличными.');
   assert.equal(plain(item.ask), 'Спросите владельца ACC0158, сам ли он отправил 476 000 ₸.');
   assert.deepEqual(item.rows.map(row => row.id), ['T000743', 'T000744', 'T000748', 'T000749', 'T000750']);
   assert.deepEqual(plain(JSON.stringify(item.rows[4])), plain(JSON.stringify({ id: 'T000750', when: '24 ноября, 13:13', from: 'ACC0012', to: 'ACC0093', amount: '405 600 ₸', place: 'Астана, банкомат', score: 88, reasons: ['Шаг 5 из 5: деньги пришли и через 19 минут ушли дальше'] })));
@@ -168,16 +168,16 @@ test('таблица: метка для Excel, все колонки и все �
 });
 
 test('таблица: от самых рискованных, оценки те же, что на экране', () => {
-  const scores = lines.slice(1).map(line => Number(line.split(';')[SCORE]));
+  const table = lines.slice(1).map(line => splitLine(line, ';').cells), scores = table.map(cells => Number(cells[SCORE]));
   assert.equal(scores.length, 1000);
   assert.deepEqual(scores, [...scores].sort((a, b) => b - a));
   const byId = new Map(rows.map(row => [row.id, row.risk]));
-  for (const line of lines.slice(1)) {
-    const cells = line.split(';'), risk = byId.get(cells[0]);
+  for (const cells of table) {
+    const risk = byId.get(cells[0]);
     assert.equal(cells.length, 10);
     assert.equal(Number(cells[SCORE]), risk.score);
     assert.equal(cells[LEVEL], risk.level.name);
-    assert.ok(cells[WHY].length > 10, line);
+    assert.ok(cells[WHY].length > 10, cells[0]);
   }
 });
 

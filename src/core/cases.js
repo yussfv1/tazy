@@ -2,6 +2,7 @@
 import { MINUTE, clock, day, duration, money, number, people, plural, transfers } from './words.js';
 import { distinct, highest, total } from './ledger.js';
 import { moneyNow } from './money-now.js';
+import { NOSE } from './nose.js';
 
 export function describeCases(found, book) {
   const cases = found.map(item => {
@@ -22,14 +23,23 @@ export function describeCases(found, book) {
 }
 
 const span = rows => duration(Math.max(MINUTE, rows.at(-1).time - rows[0].time));
+/** Сколько счетов только передали деньги дальше. */
+const middlemen = rows => distinct(rows.filter(row => rows.some(item => item.from === row.to)), 'to');
+
+function longestStop({ next }, rows) {
+  const times = new Map(rows.map(row => [row.id, row.time]));
+  const longest = highest(rows, row => Math.max(0, ...next[row.id].map(id => times.get(id) - row.time)));
+  return longest > NOSE.chain.pairWait ? `Дольше всего они пролежали на одном счёте ${duration(longest)}.` : 'Нигде деньги не задержались.';
+}
+
 const cashOut = rows => (rows.at(-1).channel === 'atm' ? ' В конце деньги ушли через банкомат.' : '');
 export const askOwner = row => `Спросите владельца ${row.from}, сам ли он отправил ${money(row.amount)}`;
 
 const TEXT = {
   chain: (item, rows) => ({
     title: `Цепочка: ${transfers(rows.length)}`,
-    story: `${money(rows[0].amount)} за ${span(rows)} прошли через ${plural(rows.length - 1, 'счёт', 'счёта', 'счетов')}. `
-      + `Нигде деньги не задержались.${cashOut(rows)}`,
+    story: `${money(rows[0].amount)} за ${span(rows)} прошли через ${plural(middlemen(rows), 'счёт', 'счёта', 'счетов')}. `
+      + `${longestStop(item, rows)}${cashOut(rows)}`,
     ask: askOwner(rows[0]),
   }),
   diamond: (item, rows) => ({
@@ -59,7 +69,8 @@ const TEXT = {
   },
   split: (item, rows) => ({
     title: `Дробление: ${transfers(rows.length)}`,
-    story: `${money(total(rows))} отправили кусками чуть ниже круглой суммы за ${span(rows)}, и всё на один счёт ${rows[0].to}.`,
+    story: `${money(total(rows))} отправили кусками чуть ниже круглой суммы за ${span(rows)}, `
+      + (distinct(rows, 'to') > 1 ? `на ${plural(distinct(rows, 'to'), 'счёт', 'счёта', 'счетов')}.` : `и всё на один счёт ${rows[0].to}.`),
     ask: `Узнайте у владельца ${rows[0].from}, почему сумму разделили`,
     amount: total(rows),
   }),

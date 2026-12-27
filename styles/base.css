@@ -68,7 +68,7 @@ button.main { border-color: var(--accent); background: var(--accent); color: #ff
 button.main:hover { background: #055566; }
 button.marked { border-color: var(--accent); background: var(--panel); font-weight: 600; }
 button.marked::before { content: "✓ "; }
-button.link { min-height: 0; padding: 0; border: 0; background: none; color: var(--accent); text-decoration: underline; text-decoration-color: #8cc3ce; text-underline-offset: 3px; }
+button.link { min-height: 0; padding: 0; border: 0; background: none; color: var(--accent); text-align: inherit; text-decoration: underline; text-decoration-color: #8cc3ce; text-underline-offset: 3px; }
 button.link:hover { text-decoration-color: currentColor; }
 input:not([type=file]), select { min-height: 40px; padding: 6px 12px; border: 1px solid #a9c3c9; border-radius: 8px; background: var(--bg); }
 input[type=search] { width: 280px; max-width: 100%; }

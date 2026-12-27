@@ -9,6 +9,7 @@ import { sameTarget } from './same.js';
 export const TABS = ['data', 'risks', 'graph', 'dog', 'check', 'rules'];
 const FREE = ['data', 'dog', 'check', 'rules']; // эти экраны работают и без файла
 const MAX_PATH = 9;
+const NO_EXAMPLE = 'Проверьте, что приложение запущено, и нажмите ещё раз.';
 
 const NOTHING = {
   file: null,       // имя открытого файла
@@ -75,9 +76,14 @@ export const openFile = async (file, handle = null, tab = 'data') => openText(de
 export const openHandle = async (handle, tab) => openFile(await handle.getFile(), handle, tab);
 
 export async function openExample() {
-  const answer = await fetch('data/transactions.csv');
-  if (!answer.ok) return showError('Не нашёл файл с примером: data/transactions.csv');
-  return openText(decodeFile(await answer.arrayBuffer()), 'transactions.csv');
+  const text = await readExample('data/transactions.csv');
+  return text ? openText(text, 'transactions.csv') : showError(NO_EXAMPLE, 'пример');
+}
+
+/** Файл, который лежит рядом с приложением. Сервер выключен или файл удалили: вернём null. */
+async function readExample(path) {
+  const answer = await fetch(path).catch(() => null);
+  return answer?.ok ? decodeFile(await answer.arrayBuffer()) : null;
 }
 
 export async function openText(text, name, handle = null, tab = 'data') {
@@ -108,8 +114,10 @@ export function openCoins(text, name, example = false) {
 }
 
 export async function openCoinsExample() {
-  const answer = await fetch('data/crypto.csv');
-  openCoins(answer.ok ? decodeFile(await answer.arrayBuffer()) : '', 'crypto.csv', true);
+  const text = await readExample('data/crypto.csv');
+  if (text) return openCoins(text, 'crypto.csv', true);
+  app.crypto = { file: 'пример', error: NO_EXAMPLE, problems: [] };
+  go('data');
 }
 
 /** Убрать второй файл. Если смотрели на кошелёк, показывать больше нечего. */

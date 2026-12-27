@@ -8,6 +8,7 @@ const FILES = [
   'index.html',
   'manifest.webmanifest',
   'data/transactions.csv',
+  'data/crypto.csv',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/icon-apple-180.png',

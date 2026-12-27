@@ -7,7 +7,7 @@ const ROOT = new URL('../', import.meta.url), WORKER = new URL('sw.js', ROOT);
 const LIST = /const FILES = \[[^\]]*\];/;
 
 export const appFiles = () => [
-  'index.html', 'manifest.webmanifest', 'data/transactions.csv',
+  'index.html', 'manifest.webmanifest', 'data/transactions.csv', 'data/crypto.csv',
   ...['icons', 'styles', 'src'].flatMap(folder => readdirSync(new URL(folder, ROOT), { recursive: true, withFileTypes: true })
     .filter(item => item.isFile() && /\.(js|css|svg|png)$/.test(item.name))
     .map(item => `${item.parentPath}/${item.name}`.replaceAll('\\', '/').replace(/^.*\/(icons|styles|src)\b/, '$1'))

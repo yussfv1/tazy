@@ -56,8 +56,7 @@ function accountScore(notes) {
 /** Самая странная операция счёта без дел. От неё идёт оценка, но до тревоги она не доходит. */
 function strangest({ shop, in: income, out }) {
   let best = { row: null, score: 0, own: true };
-  if (shop) return best;
-  for (const [rows, share, own] of [[out, QUIET.out, true], [income, QUIET.in, false]]) {
+  for (const [rows, share, own] of [[out, QUIET.out, true], [shop ? [] : income, QUIET.in, false]]) {
     for (const row of rows) if (row.risk.score * share > best.score) best = { row, score: row.risk.score * share, own };
   }
   return best;

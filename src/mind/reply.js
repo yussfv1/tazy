@@ -49,7 +49,8 @@ let net = null; // сеть распаковываем при первом во�
 
 /**
  * @param question что спросил человек
- * @param world что пёс знает сейчас: { result, crypto, file, now, subject, marked, shown, watching, waiting, above, looking, hide, speaking, limit, eyes, can }
+ * @param world что пёс знает сейчас: { result, crypto, file, now, subject, marked, shown, watching, waiting, above, looking, hide,
+ *   speaking, limit, eyes, can }
  *   subject: { type, id } о чём говорили или что открыто на экране; shown: сколько карточек прошлого ответа уже видно, и сами карточки
  * @returns {{ topic, say, more: string[], items: object[], buttons: object[], chips: string[], subject, now, draft }}
  *   say произносят вслух и пишут в облачко, more видно только в чате, now надо сделать сразу

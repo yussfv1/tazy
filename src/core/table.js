@@ -16,13 +16,14 @@ export function decodeFile(buffer) {
 
 /**
  * Разбирает текст CSV.
- * @param columns какие колонки нужны: { key, names }, где names это другие названия той же колонки
+ * @param columns какие колонки нужны: { key, names, free }, где names это другие названия той же колонки, а free значит
+ *   «можно и без неё»: тогда value(key) вернёт undefined
  * @param read превращает значения одной строки в { row } или { problem }
- * @returns {{rows: object[], problems: {line: number, text: string}[], problemCount: number, error: string|null}}
- * error не пустой, если файл прочитать нельзя совсем.
+ * @returns {{rows: object[], problems: {line: number, text: string}[], problemCount: number, absent: string[], error: string|null}}
+ * absent: каких необязательных колонок нет. error не пустой, если файл прочитать нельзя совсем.
  */
 export function readTable(text, columns, read) {
-  const fail = error => ({ rows: [], problems: [], problemCount: 0, error });
+  const fail = error => ({ rows: [], problems: [], problemCount: 0, absent: [], error });
   const clean = String(text ?? '').replace(/^\uFEFF/, '');
 
   if (!clean.trim()) return fail('Файл пустой. Нужна таблица с переводами в формате CSV.');
@@ -33,7 +34,7 @@ export function readTable(text, columns, read) {
   const lines = splitLines(clean), { top, delimiter, header } = readTop(lines);
   if (top < 0) return fail('В файле нет шапки с названиями колонок.');
   const find = ({ key, names = [] }) => header.findIndex(name => name === key || names.includes(name));
-  const missing = columns.filter(column => find(column) < 0);
+  const absent = columns.filter(column => find(column) < 0), missing = absent.filter(({ free }) => !free);
   if (missing.length) {
     return fail(`В файле не хватает колонок: ${missing.map(column => column.key).join(', ')}.`);
   }
@@ -52,10 +53,9 @@ export function readTable(text, columns, read) {
   for (let i = top + 1; i < lines.length; i++) {
     const { cells, open } = splitLine(lines[i], delimiter);
     if (!cells.some(cell => cell.trim())) continue; // пустая строка или хвост «;;;;» из Excel
-    const value = key => tidy(cells[place[key]]);
-    const broken = open
-      ? `${value(first)}: кавычка открыта, но не закрыта`
-      : wrongLength(cells, header.length, value(first));
+    const value = key => (place[key] < 0 ? undefined : tidy(cells[place[key]]));
+    const name = value(first) ? `${value(first)}: ` : '';
+    const broken = open ? `${name}кавычка открыта, но не закрыта` : wrongLength(cells, header.length, name);
     const result = broken ? { problem: broken } : read(value, seen, i + 1);
     if (result.problem) {
       problemCount++;
@@ -72,8 +72,9 @@ export function readTable(text, columns, read) {
       : 'В файле только названия колонок, а переводов нет.';
     return { ...fail(why), problems, problemCount };
   }
-  rows.sort((a, b) => a.time - b.time || (a.id < b.id ? -1 : 1));
-  return { rows, problems, problemCount, error: null };
+  const named = place[first] >= 0; // своих номеров нет: переводы одной минуты стоят в том же порядке, что и в файле
+  rows.sort((a, b) => a.time - b.time || (named ? (a.id < b.id ? -1 : 1) : 0));
+  return { rows, problems, problemCount, absent: absent.map(({ key }) => key), error: null };
 }
 
 /** Названия колонок из шапки: по ним видно, что это за файл. */
@@ -93,10 +94,12 @@ function wrongLength(cells, columns, name) {
   const count = cells.length < columns ? cells.length : withoutTail(cells).length;
   if (count === columns || (count < columns && cells.length >= columns)) return null;
   const guess = count < columns ? 'похоже, она обрезана' : 'похоже, внутри значения лишний разделитель';
-  return `${name}: в строке ${plural(count, 'значение', 'значения', 'значений')} вместо ${columns}, ${guess}`;
+  return `${name}в строке ${plural(count, 'значение', 'значения', 'значений')} вместо ${columns}, ${guess}`;
 }
 
-const normalizeName = name => tidy(name).toLowerCase().replace(/\s+/g, '_');
+/** «Сумма, ₸» и «Сумма (тенге)» это «сумма», а «Счёт получателя» это «счет_получателя». */
+const normalizeName = name =>
+  tidy(name).toLowerCase().replaceAll('ё', 'е').replace(/\s*[,(].*$/, '').replace(/[\s_]+/g, '_');
 
 /** Значение без пробелов по краям. Кавычку без пары убираем: это опечатка, а «ТЦ "Керуен"» не трогаем. */
 function tidy(cell = '') {

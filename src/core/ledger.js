@@ -5,7 +5,7 @@ import { CALM, NOSE } from './nose.js';
 export function buildLedger(rows) {
   const accounts = new Map();
   const open = id => {
-    if (!accounts.has(id)) accounts.set(id, { id, in: [], out: [], age: null, shop: false, hub: false, sorted: null });
+    if (!accounts.has(id)) accounts.set(id, { id, in: [], out: [], age: null, shop: false, hub: false, once: false, sorted: null });
     return accounts.get(id);
   };
   for (const row of rows) {
@@ -17,7 +17,8 @@ export function buildLedger(rows) {
 
   const span = rows.length ? (rows.at(-1).time - rows[0].time) / DAY : 0;
   for (const account of accounts.values()) {
-    account.shop = looksLikeShop(account, span);
+    account.once = comeOnce(account);
+    account.shop = looksLikeShop(account, span) || looksLikeTrade(account);
     account.hub = looksLikeHub(account);
   }
 
@@ -50,6 +51,47 @@ function looksLikeShop(account, span) {
   const payers = new Set(account.in.map(row => row.from)).size;
   const days = new Set(account.in.map(row => Math.floor(row.time / DAY))).size;
   return payers >= enough && days >= Math.max(least, Math.min(most, span * share));
+}
+
+/**
+ * Торговая точка с расходами: поставщик, аренда, зарплаты. Платят ей почти каждый день, покупатели возвращаются, а
+ * выручка сразу не уходит.
+ */
+function looksLikeTrade({ in: income, out, once }) {
+  const { payers: enough, days: least, often, left, calm, back } = CALM.trade;
+  if (income.length < enough || !out.length || once) return false;
+  const payers = new Set(income.map(row => row.from)), came = byDay(income), gone = byDay(out);
+  const life = dayOf(income.at(-1)) - dayOf(income[0]) + 1;
+  if (payers.size < enough || came.size < Math.max(least, life * often)) return false;
+  const quiet = [...came].filter(([day, sum]) => (gone.get(day) ?? 0) < sum * left).length;
+  const returned = new Set(out.map(row => row.to).filter(id => payers.has(id))).size;
+  return quiet >= came.size * calm && returned <= payers.size * back;
+}
+
+const dayOf = row => Math.floor(row.time / DAY);
+/** Платит много людей, и почти никто не вернулся в другой день. К продавцу часть покупателей приходит снова. */
+function comeOnce({ in: income }) {
+  const first = new Map(), loyal = new Set(), { payers, again } = CALM.trade;
+  for (const row of income) {
+    if (!first.has(row.from)) first.set(row.from, dayOf(row));
+    else if (first.get(row.from) !== dayOf(row)) loyal.add(row.from);
+  }
+  return first.size >= payers && loyal.size < first.size * again;
+}
+function byDay(rows) {
+  const days = new Map();
+  for (const row of rows) days.set(dayOf(row), (days.get(dayOf(row)) ?? 0) + row.amount);
+  return days;
+}
+
+/** Кому счёт платит не первый день: работник, поставщик, родственник. */
+export function regularsOf({ out }) {
+  const first = new Map(), regulars = new Set();
+  for (const { to, time } of out) {
+    if (!first.has(to)) first.set(to, time);
+    else if (time - first.get(to) >= DAY) regulars.add(to);
+  }
+  return regulars;
 }
 
 /** Касса организации: сотни переводов за день. Там нельзя сказать, что ушли те же самые деньги, которые пришли. */

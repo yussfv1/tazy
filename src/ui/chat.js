@@ -75,7 +75,8 @@ function drawLog() {
   if (!talk.messages.length) return fill(log, dogSays({ answer: hello(), count: FIRST }), hints);
   if (!drawn.length) fill(log);
   hints.remove();
-  for (const message of talk.messages.slice(drawn.length)) log.append(message.who === 'you' ? el('p.chat-you', null, words(message.text)) : dogSays(message));
+  for (const message of talk.messages.slice(drawn.length))
+    log.append(message.who === 'you' ? el('p.chat-you', null, words(message.text)) : dogSays(message));
   drawn = [...talk.messages];
   log.append(hints);
   const asked = [...log.querySelectorAll('.chat-you')].at(-1);
@@ -94,8 +95,12 @@ function dogSays(message) {
 /** Карточки дел, счетов и переводов. Длинный список открывается по частям. */
 function cards(message) {
   const { items } = message.answer, box = el('div.chat-cards');
-  const draw = () => fill(box, items.slice(0, message.count).map(card),
-    items.length > message.count && el('button.quiet', { type: 'button', onclick: () => { message.count += 10; draw(); } }, `Показать ещё ${Math.min(10, items.length - message.count)} из ${items.length}`));
+  const showMore = () => { message.count += 10; draw(); };
+  const draw = () => {
+    const next = Math.min(10, items.length - message.count);
+    fill(box, items.slice(0, message.count).map(card),
+      next > 0 && el('button.quiet', { type: 'button', onclick: showMore }, `Показать ещё ${next} из ${items.length}`));
+  };
   draw();
   return box;
 }
@@ -120,7 +125,8 @@ function leaveFor({ what }) {
   if (LEAVES.has(what) && !matchMedia(WIDE).matches) closeChat();
 }
 
-const words = text => splitSecrets(text, word => isNumber(word, app.result)).map(({ text: part, secret }) => (secret ? el('span.secret', { tabindex: post.hide ? 0 : null }, part) : part));
+const words = text => splitSecrets(text, word => isNumber(word, app.result))
+  .map(({ text: part, secret }) => (secret ? el('span.secret', { tabindex: post.hide ? 0 : null }, part) : part));
 
 function drawTools() {
   const typed = Boolean(input.value.trim()), { listening, speaking, heard } = voice;

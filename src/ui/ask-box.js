@@ -24,7 +24,8 @@ export function askBox(account) {
   return el('details.ask', { open: Boolean(input.value) },
     el('summary', null, 'Спросить нейросеть'),
     el('p.hint', null,
-      'Скопируйте вопрос в ChatGPT, Claude или другую нейросеть, а ответ вставьте сюда. Вместо номеров счетов и переводов в вопросе метки. Само приложение ничего не отправляет.'),
+      'Скопируйте вопрос в ChatGPT, Claude или другую нейросеть, а ответ вставьте сюда. Вместо номеров счетов и переводов в вопросе '
+        + 'метки. Само приложение ничего не отправляет.'),
     el('details', null, el('summary', null, 'Что в вопросе'), el('pre', null, question.text)),
     copy,
     el('label', { for: 'answer' }, 'Ответ нейросети'), input, result);

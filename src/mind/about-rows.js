@@ -38,17 +38,22 @@ export const ABOUT_ROWS = {
     const list = pickRows(rows, asked).filter(isNight).sort(byRisk), bad = list.filter(risky).length;
     if (!list.length) return { say: 'Ночью никто ничего не переводил.', chips: ['Что нашлось в файле?'] };
     return {
-      say: `Ночью, с ${NOSE.night.from} до ${NOSE.night.to} часов, прошло ${transfers(list.length)}. ${bad ? `Опасных среди них ${number(bad)}.` : 'Опасных среди них нет.'}`,
+      say: `Ночью, с ${NOSE.night.from} до ${NOSE.night.to} часов, прошло ${transfers(list.length)}. `
+        + `Опасных среди них ${bad ? number(bad) : 'нет'}.`,
       more: ['Сама по себе ночь не опасна. Плохо, когда со счёта за час уходит несколько переводов разным людям.'],
       items: cards('row', list), chips: ['Что такое ночная серия?', 'Покажи опасные переводы'],
     };
   },
 
   cash({ result: { rows }, asked }) {
+    if (!rows.some(row => row.channel)) return {
+      say: 'В этом файле не записано, как отправили деньги, поэтому банкоматы я не вижу.', chips: ['Где сейчас деньги?'],
+    };
     const list = pickRows(rows, asked).filter(row => row.channel === 'atm').sort(byRisk), bad = list.filter(risky);
     if (!list.length) return { say: 'Переводов через банкомат здесь нет.', chips: ['Где сейчас деньги?'] };
     return {
-      say: `Через банкомат прошло ${transfers(list.length)} на ${money(total(list))}.${bad.length ? ` Из них в подозрительных делах ${money(total(bad))}.` : ''}`,
+      say: `Через банкомат прошло ${transfers(list.length)} на ${money(total(list))}.`
+        + (bad.length ? ` Из них в подозрительных делах ${money(total(bad))}.` : ''),
       more: ['Наличные уже не отследить. Поэтому мошенники спешат к банкомату, а мы должны успеть раньше.'],
       items: cards('row', list), chips: ['Сколько времени осталось?', 'Покажи опасные переводы'],
     };
@@ -72,6 +77,7 @@ export const ABOUT_ROWS = {
 
   city(world) {
     if (world.asked.city) return chosen(world, ['Покажи опасные переводы', 'В каком городе больше опасных?']);
+    if (!world.result.rows.some(row => row.city)) return { say: 'В этом файле не записаны города.', chips: ['Самый опасный день'] };
     const [first, ...rest] = groupBy(world.result.rows.filter(risky), row => row.city);
     if (!first) return { say: 'Опасных переводов нет ни в одном городе.', chips: ['Что нашлось в файле?'] };
     const others = rest.map(({ key, rows }) => `${key} ${rows.length}`).join(', ');

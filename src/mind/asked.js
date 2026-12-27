@@ -8,7 +8,9 @@ import { orderOf } from './numbers.js';
 const HALF = { полмиллиона: 0.5, полтора: 1.5, полторы: 1.5, полутора: 1.5 };
 const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
 const WEEK = [/^воскресен/, /^понедельник/, /^вторник/, /^сред[ауы]$/, /^четверг/, /^пятниц/, /^суббот/];
-const NOUNS = { account: /^(сч[её]т[а-я]{0,3}|клиент[а-я]{0,2}|acc|асс)$/, row: /^(перевод[а-я]{0,2}|операци[а-я]{0,2}|транзакци[а-я]{0,2}|плат[её]ж[а-я]{0,2})$/,
+const NOUNS = {
+  account: /^(сч[её]т[а-я]{0,3}|клиент[а-я]{0,2}|acc|асс)$/,
+  row: /^(перевод[а-я]{0,2}|операци[а-я]{0,2}|транзакци[а-я]{0,2}|плат[её]ж[а-я]{0,2})$/,
   case: /^(дел[оауе]|делом|случа[йяюе]|случаем)$/, group: /^групп[ауые]$/ };
 const UNIT = /^(миллион|млн|лям|тыс|к$)/, MEASURE = /^(тенге|тг|руб|доллар|евро|процент|раз|минут|час|дн[яей]|день|год|лет|человек|перевод|операци)/;
 const KINDS = {
@@ -41,8 +43,11 @@ export function askedAbout(text, result) {
   const asked = { accounts: [...accounts], rows: [...rows], cases: pick(cases, spoken.case), groups: pick(groups, spoken.group), strangers };
   for (const number of spoken.case) if (number > cases.length) strangers.push(`дело ${number}`);
   for (const number of spoken.account) if (number < 10_000 && !tails(result).accounts.has(number)) strangers.push(`счёт ${number}`);
-  return { ...asked, one: single(asked), period: periodOf(words, result), city: cityOf(words, result), kind: kindOf(words), ...sumsOf(words),
-    bare: words.every(word => /\d/.test(word) || word.length < 2 || [...accounts, ...found.rows.map(({ id }) => id)].some(id => twins(id.toLowerCase()).includes(twins(word)))) };
+  const names = [...accounts, ...found.rows.map(({ id }) => id)].map(id => twins(id.toLowerCase()));
+  const bare = words.every(word => /\d/.test(word) || word.length < 2 || names.some(name => name.includes(twins(word))));
+  return {
+    ...asked, one: single(asked), period: periodOf(words, result), city: cityOf(words, result), kind: kindOf(words), ...sumsOf(words), bare,
+  };
 }
 
 /** Ничего не открыто или спросили не про файл. */
@@ -93,13 +98,22 @@ const tail = (words, result) => words.flatMap((word, i) => (/^(acc|асс|аcc|�
 const known = new WeakMap(); // разбор файла → короткие номера: 162 → ACC0162. Если на 162 кончаются два счёта, такой номер не понимаем
 function tails(result) {
   if (!known.has(result)) {
-    const index = (list, idOf) => { const map = new Map(); for (const item of list) { const number = Number(/\d{1,9}$/.exec(idOf(item))?.[0] ?? NaN); map.set(number, map.has(number) ? null : item); } return map; };
+    const index = (list, idOf) => {
+      const map = new Map();
+      for (const item of list) {
+        const number = Number(/\d{1,9}$/.exec(idOf(item))?.[0] ?? NaN);
+        map.set(number, map.has(number) ? null : item);
+      }
+      return map;
+    };
     known.set(result, { accounts: index([...result.accounts.keys()], id => id), rows: index(result.rows, row => row.id) });
   }
   return known.get(result);
 }
 
-const monthAt = word => (word && word.length > 2 ? MONTHS.findIndex((name, i) => (i === 4 ? /^ма[йяею]$/.test(word) : word.startsWith(name.slice(0, 3)))) : -1);
+const monthAt = word => (word && word.length > 2
+  ? MONTHS.findIndex((name, i) => (i === 4 ? /^ма[йяею]$/.test(word) : word.startsWith(name.slice(0, 3))))
+  : -1);
 const dayStart = time => Math.floor(time / DAY) * DAY;
 
 /** Какие дни имеют в виду. Считаем от последнего дня в файле: «за неделю» это последние семь дней выписки. */

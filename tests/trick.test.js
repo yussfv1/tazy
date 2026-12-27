@@ -31,7 +31,8 @@ test('сумму разделили на десять частей и ждут �
   assert.match(bark.why, /сразу \d+.человек/);
 }));
 
-test('обмануть пса можно: мало взять, мелко разделить и долго ждать', () => each({ sum: 100_000, parts: 5, wait: DAY, fresh: false }, ({ bark, late, top, own }) => {
+const QUIET = { sum: 100_000, parts: 5, wait: DAY, fresh: false };
+test('обмануть пса можно: мало взять, мелко разделить и долго ждать', () => each(QUIET, ({ bark, late, top, own }) => {
   assert.equal(bark, null);
   assert.equal(late, false);
   assert.ok(top.risk.score < 70);

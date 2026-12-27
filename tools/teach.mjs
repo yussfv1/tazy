@@ -10,7 +10,8 @@ const ROUNDS = 260, STEP = 0.35, SOFT = 0.06; // сколько раз прох�
 const EXTRA = ['тазы', 'слушай', 'скажи', 'подскажи', 'пожалуйста', 'а', 'ну', 'можешь', 'мне', 'пёс', 'вот', 'короче', 'блин', 'сейчас'];
 
 /** Отпечаток фраз. Лежит рядом с сетью, и по нему тест видит, что её забыли переучить. */
-export const printOf = questions => createHash('sha256').update(questions.map(({ topic, text }) => `${topic}: ${text}`).join('\n')).digest('hex').slice(0, 16);
+export const printOf = questions => createHash('sha256')
+  .update(questions.map(({ topic, text }) => `${topic}: ${text}`).join('\n')).digest('hex').slice(0, 16);
 
 /** Фразы из файла: [{ topic, text }] */
 export function readQuestions(name) {
@@ -97,10 +98,13 @@ export function exam(net, questions) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const lessons = readQuestions('teach'), began = Date.now(), packed = { lessons: printOf(lessons), ...pack(teach(lessons)) }, net = unpack(packed);
-  const file = `// Нейросеть пса. Файл собран машиной (npm run teach), руками его не правят. Как она работает, написано в net.js.\nexport const NET = ${JSON.stringify(packed, null, 2)};\n`;
+  const file = `// Нейросеть пса. Файл собран машиной (npm run teach), руками его не правят. Как она работает, написано в net.js.\nexport `
+    + `const NET = ${JSON.stringify(packed, null, 2)};\n`;
   writeFileSync(new URL('../src/mind/weights.js', import.meta.url), file);
-  console.log(`Выучил ${lessons.length} фраз и шаблонов на ${packed.topics.length} тем за ${Math.round((Date.now() - began) / 1000)} с. Размер ${Math.round(file.length / 1024)} КБ.`);
+  console.log(`Выучил ${lessons.length} фраз и шаблонов на ${packed.topics.length} тем за ${Math.round((Date.now() - began) / 1000)} с. `
+    + `Размер ${Math.round(file.length / 1024)} КБ.`);
   const { all, right, near, wrong } = exam(net, readQuestions('exam')), share = count => `${(count / all * 100).toFixed(1).replace('.', ',')}%`;
   console.log(`Экзамен: понял ${right} из ${all}, ${share(right)}. Верная тема среди трёх первых: ${share(near)}.`);
-  if (process.argv.includes('--wrong')) for (const { text, topic, said } of wrong) console.log(`  «${text}»: это ${topic}, а сеть решила ${said[0].topic} (${Math.round(said[0].share * 100)}%)`);
+  if (process.argv.includes('--wrong')) for (const { text, topic, said } of wrong) console.log(`  «${text}»: это ${topic}, а сеть решила `
+    + `${said[0].topic} (${Math.round(said[0].share * 100)}%)`);
 }

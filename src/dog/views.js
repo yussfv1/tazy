@@ -76,7 +76,7 @@ export const VIEWS = {
       title: `${id}, ${account.role}`, score, level: `${capital(level.name)} риск.`, text: accountText(account),
       close: true,
     };
-    if (account.shop) {
+    if (account.shop && !score) {
       const count = new Set(account.in.map(row => row.from)).size;
       return {
         ...base,
@@ -156,12 +156,21 @@ export const VIEWS = {
 
   /** Пёс отвечает: слова стоят в облачке. talks: пока звучит голос, пасть двигается. */
   talk: ({ answer: { say, more, items, buttons }, talks }) => {
-    const [first] = buttons, actions = [first ? { id: 'answer', title: first.title, main: true } : items.length && { id: 'item', title: 'Показать', main: true }, (more.length > 0 || items.length > 0) && { id: 'chat', title: 'Подробнее' }].filter(Boolean);
-    return { bubble: true, text: [say], close: true, actions: actions.length ? actions : null, picture: { ...ALONE, pose: 'stand', spot: 0.4, size: 1.1, inBubble: true, talks } };
+    const [first] = buttons,
+      actions = [
+        first ? { id: 'answer', title: first.title, main: true } : items.length && { id: 'item', title: 'Показать', main: true },
+        (more.length > 0 || items.length > 0) && { id: 'chat', title: 'Подробнее' },
+      ].filter(Boolean);
+    return {
+      bubble: true, text: [say], close: true, actions: actions.length ? actions : null,
+      picture: { ...ALONE, pose: 'stand', spot: 0.4, size: 1.1, inBubble: true, talks },
+    };
   },
 
   /** Слушает один вопрос. heard: что уже услышал. */
-  listening: ({ heard }) => ({ bubble: true, text: [heard || 'Слушаю вас…'], close: true, picture: { ...ALONE, pose: 'stand', spot: 0.4, size: 1.1, inBubble: true } }),
+  listening: ({ heard }) => ({
+    bubble: true, text: [heard || 'Слушаю вас…'], close: true, picture: { ...ALONE, pose: 'stand', spot: 0.4, size: 1.1, inBubble: true },
+  }),
 
   /** Первый раз просим разрешение прямо в окошке. */
   permit: ({ title, text }) => ({

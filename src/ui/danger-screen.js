@@ -42,20 +42,26 @@ export function dangerScreen() {
       el('button', { type: 'button', onclick: markAll }, icon('tick'), 'Отметить все'))),
     el('dl.facts', null,
       fact(number(rows.length), plural(rows.length, 'перевод', 'перевода', 'переводов').split('\u00A0').at(-1), 'high'),
-      fact(money(total(rows)), 'вместе'), left > 0 && fact(money(left), 'ещё на счетах'), fact(number(cases.length), plural(cases.length, 'дело', 'дела', 'дел').split('\u00A0').at(-1))),
+      fact(money(total(rows)), 'вместе'), left > 0 && fact(money(left), 'ещё на счетах'),
+      fact(number(cases.length), plural(cases.length, 'дело', 'дела', 'дел').split('\u00A0').at(-1))),
     urgent.length > 0 && el(
       'section', null, el('h2', null, 'Сначала это: деньги ещё на счёте'), el('ul.urgent', null, urgent.slice(0, URGENT).map(urgentCard))
     ),
     el('section', null, el('h2', null, 'Все опасные переводы'),
       el('div.table-tools', null, picks,
-        el('label.search', null, icon('search'), el('input', { type: 'search', placeholder: 'Счёт, операция, дата или сумма', 'aria-label': 'Поиск по таблице', value: view.query, oninput: event => change({ query: event.target.value }) }))),
+        el('label.search', null, icon('search'), el('input', {
+          type: 'search', placeholder: 'Счёт, операция, дата или сумма', 'aria-label': 'Поиск по таблице', value: view.query,
+          oninput: event => change({ query: event.target.value }),
+        }))),
       table.node));
 }
 
 const fact = (value, name, style = '') => el('div', null, el('dt', null, name), el('dd', { class: style }, value));
 
 const urgentCard = item => el('li', null, el('button', { type: 'button', onclick: () => open('case', item.number) },
-  badge(item.score), el('b', null, money(item.now.left)), el('span', null, item.title), el('small', null, `${item.ask}.`), el('time', null, shortDay(item.start))));
+  badge(item.score), el('b', null, money(item.now.left)), el('span', null, item.title), el('small', null, `${item.ask}.`),
+  el('time', null, shortDay(item.start))));
 
 const calm = () => el('section.page.danger', null, el('header.page-head', null, el('h1', null, 'Опасные')),
-  el('div.all-calm', null, hound('rest'), el('p', null, 'Опасных переводов в этом файле нет.'), el('p.hint', null, 'Опасным пёс считает перевод с риском от 70.')));
+  el('div.all-calm', null, hound('rest'), el('p', null, 'Опасных переводов в этом файле нет.'),
+    el('p.hint', null, 'Опасным пёс считает перевод с риском от 70.')));

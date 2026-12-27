@@ -21,7 +21,7 @@ export async function pickFile() {
 }
 
 /**
- * onRows(все строки файла, сколько из них пропустили, первая ошибка) зовём, когда файл изменился.
+ * onRows(все строки файла, сколько из них пропустили, первая ошибка, каких колонок нет) зовём, когда файл изменился.
  * onTrouble(текст), когда прочитать не получилось.
  * clock: чьими часами пользоваться. Возвращает функцию, которая останавливает слежку.
  */
@@ -31,9 +31,9 @@ export function watchFile(handle, { onRows, onTrouble, clock = window }) {
     try {
       const file = await handle.getFile(), mark = `${file.size} ${file.lastModified}`;
       if (mark !== last) {
-        const { rows, error, problemCount, problems } = readTransactions(decodeFile(await file.arrayBuffer()));
+        const { rows, error, problemCount, problems, absent } = readTransactions(decodeFile(await file.arrayBuffer()));
         if (over) return;
-        if (!error) { last = mark; broken = null; onRows(rows, problemCount, problems); }
+        if (!error) { last = mark; broken = null; onRows(rows, problemCount, problems, absent); }
         // может быть, файл как раз сохраняют, поэтому жалуемся, только если через три секунды он всё такой же
         else if (mark === broken) onTrouble(`Не могу прочитать файл, новых переводов пока не вижу. ${error}`);
         else { broken = mark; last = null; }

@@ -1,46 +1,102 @@
 // Файл с банковскими переводами: какие в нём колонки и как прочитать номер, дату и сумму.
 // Саму таблицу разбирает table.js.
-import { MINUTE } from './words.js';
+import { MINUTE, upperFirst } from './words.js';
 import { readTable } from './table.js';
 
+// names: как ещё называют эту колонку в обычных таблицах. free: файл читаем и без неё, но пёс увидит меньше
 export const COLUMNS = [
-  { key: 'transaction_id', title: 'Номер операции', example: 'T000123' },
-  { key: 'timestamp', title: 'Дата и время', example: '2026-11-14 03:12:45' },
-  { key: 'sender_account', title: 'Счёт отправителя', example: 'ACC0042' },
-  { key: 'receiver_account', title: 'Счёт получателя', example: 'ACC0187' },
-  { key: 'amount', title: 'Сумма в тенге', example: '49900' },
-  { key: 'channel', title: 'Канал: mobile, atm, card, web', example: 'mobile' },
-  { key: 'city', title: 'Город операции', example: 'Актобе' },
-  { key: 'sender_account_age_days', title: 'Возраст счёта отправителя, дней', example: '12' },
+  {
+    key: 'transaction_id', title: 'Номер операции', example: 'T000123', free: true,
+    names: ['операция', 'номер_операции', 'id_операции', 'id'],
+  },
+  {
+    key: 'timestamp', title: 'Дата и время', example: '2026-11-14 03:12:45',
+    names: ['дата_и_время', 'дата', 'дата_операции', 'дата_перевода', 'date', 'datetime', 'date_time'],
+  },
+  {
+    key: 'sender_account', title: 'Счёт отправителя', example: 'ACC0042',
+    names: ['счет_отправителя', 'отправитель', 'откуда', 'плательщик', 'sender', 'from', 'from_account'],
+  },
+  {
+    key: 'receiver_account', title: 'Счёт получателя', example: 'ACC0187',
+    names: ['счет_получателя', 'получатель', 'куда', 'receiver', 'to', 'to_account', 'beneficiary'],
+  },
+  {
+    key: 'amount', title: 'Сумма в тенге', example: '49900',
+    names: ['сумма', 'сумма_в_тенге', 'сумма_операции', 'сумма_перевода', 'amount_kzt'],
+  },
+  {
+    key: 'channel', title: 'Канал: mobile, atm, card, web', example: 'mobile', free: true,
+    names: ['канал', 'способ', 'способ_оплаты', 'способ_перевода', 'payment_type'],
+  },
+  { key: 'city', title: 'Город операции', example: 'Актобе', free: true, names: ['город', 'город_операции'] },
+  {
+    key: 'sender_account_age_days', title: 'Возраст счёта отправителя, дней', example: '12', free: true,
+    names: ['возраст_счета', 'возраст_счета_отправителя', 'дней_счету', 'account_age_days'],
+  },
 ];
+/** Время иногда стоит в своей колонке, рядом с датой. */
+const CLOCK = { key: 'clock', names: ['время', 'время_операции', 'время_перевода', 'time'], free: true };
+
+// каналы, как их пишут в обычных таблицах. Остальные слова оставляем как есть
+const CHANNELS = new Map(Object.entries({
+  atm: ['банкомат', 'снятие наличных', 'cash withdrawal'], card: ['карта', 'картой', 'оплата картой', 'credit card', 'debit card'],
+  mobile: ['телефон', 'приложение', 'мобильное приложение'], web: ['сайт', 'интернет', 'интернет-банк'],
+}).flatMap(([channel, words]) => words.map(word => [word, channel])));
 
 const MAX_AMOUNT = 1e12; // триллион тенге: таких переводов не бывает, это сбой в файле
 
-/** Банковские переводы. */
-export const readTransactions = text => readTable(text, COLUMNS, readRow);
+/** Банковские переводы. absent: каких колонок в файле нет, что это значит, скажет aboutGaps(). */
+export function readTransactions(text) {
+  const table = readTable(text, [...COLUMNS, CLOCK], readRow);
+  return { ...table, absent: table.absent.filter(key => key !== CLOCK.key) };
+}
 
-function readRow(value, seen) {
-  const id = value('transaction_id'), from = value('sender_account'), to = value('receiver_account');
-  const when = value('timestamp'), sum = value('amount');
+function readRow(value, seen, line) {
+  const own = value('transaction_id'), id = own ?? `№${line}`, name = own ? `${own}: ` : ''; // своего номера нет: берём номер строки
+  const from = value('sender_account'), to = value('receiver_account');
+  const when = moment(value('timestamp'), value(CLOCK.key)), sum = value('amount');
   const time = parseTime(when), amount = parseAmount(sum);
-  const age = value('sender_account_age_days');
+  const channel = (value('channel') ?? '').toLowerCase(), age = value('sender_account_age_days');
 
   if (!id) return { problem: 'нет номера операции' };
   // номер попадёт в results.csv как есть, а Excel по знаку «=» запустил бы его как формулу
   if (/^(=|@|[+-]\D)/.test(id)) return { problem: `номер «${id}» похож на формулу Excel` };
   if (seen.has(id)) return { problem: `номер ${id} уже встречался выше` };
-  if (!from || !to) return { problem: `${id}: не указан счёт отправителя или получателя` };
-  if (time === null) return { problem: `${id}: ${aboutTime(when)}` };
-  if (amount === null) return { problem: `${id}: ${aboutAmount(sum)}` };
+  if (!from || !to) return { problem: `${name}не указан счёт отправителя или получателя` };
+  if (time === null) return { problem: `${name}${aboutTime(when)}` };
+  if (amount === null) return { problem: `${name}${aboutAmount(sum)}` };
 
   return {
     row: {
       id, time, from, to, amount,
-      channel: value('channel').toLowerCase(),
-      city: value('city'),
+      channel: CHANNELS.get(channel) ?? channel,
+      city: value('city') ?? '',
       age: /^\d+([.,]0+)?$/.test(age) ? Number.parseInt(age, 10) : null, // «365.0» пишет Python
     },
   };
+}
+
+/** «24.11.2026» и «11:52» из двух колонок. К дате без времени Excel иногда дописывает «0:00». */
+function moment(date, clock) {
+  const day = date.replace(/[ T]0?0:00(:00)?$/, '');
+  return clock && !day.includes(':') ? `${day} ${clock}` : date;
+}
+
+const GAPS = { transaction_id: 'номер операции', channel: 'канал', city: 'город', sender_account_age_days: 'возраст счёта' };
+
+/** Чего пёс не увидит, если в файле нет каких-то колонок. Пусто, если всё на месте. */
+export function aboutGaps(absent) {
+  if (!absent.length) return '';
+  const no = key => absent.includes(key);
+  const lost = [
+    no('transaction_id') && 'вместо номеров операций стоят номера строк',
+    (no('city') || no('channel')) && '«Телепорт» проверить нельзя',
+    no('channel') && 'не видно, где деньги сняли в банкомате и где проверяли чужие карты',
+    no('sender_account_age_days') && 'новый счёт не отличить от старого',
+  ].filter(Boolean).join(', ');
+  const names = absent.map(key => GAPS[key]).join(', ');
+  return `В файле нет колонок: ${names}. ${upperFirst(lost)}. Остальное проверено как обычно.`;
 }
 
 const HOME = 5 * 60; // время Казахстана: UTC+5, в минутах

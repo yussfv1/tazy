@@ -43,6 +43,7 @@ if (settings.dog) {
 process.stdin.on('data', () => openApp({ do: 'chat' })).on('error', () => {});
 
 console.log(`\nНа посту. В таблице ${transfers(count)}, жду новые. Enter: открыть приложение с этой таблицей.\n`);
+if (guard.gaps) console.log(`${guard.gaps}\n`);
 if (future) pour(future, { onEnd: () => console.log('\nУчебный день закончился. Остановить: Ctrl+C') });
 let morning = nextMorning();
 setInterval(async () => {
@@ -78,7 +79,8 @@ function openApp(news) {
 function show(rows) {
   dog?.tell({ kind: 'sniff' });
   for (const { row, score, bark: loud } of rows.slice(-SHOWN)) {
-    console.log(`${clock(row.time)}  ${row.from} → ${row.to}  ${money(row.amount).padStart(12)}  риск ${String(score).padStart(2)}${loud ? '  ГАВ!' : ''}`);
+    console.log(`${clock(row.time)}  ${row.from} → ${row.to}  ${money(row.amount).padStart(12)}  риск `
+      + `${String(score).padStart(2)}${loud ? '  ГАВ!' : ''}`);
   }
   if (rows.length > SHOWN) console.log(`… всего новых: ${rows.length}, последний ${dayAndClock(rows.at(-1).row.time)}`);
 }

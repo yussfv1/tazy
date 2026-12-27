@@ -51,9 +51,9 @@ export async function openText(text, name, { handle = null, tab = 'cases', examp
   }
   if (!example && !(await mayReplace())) return;
   await calmly(name, () => {
-    const { rows, problems, problemCount, error } = readTransactions(text);
+    const { rows, problems, problemCount, absent, error } = readTransactions(text);
     if (error) return showError(error, name, problems);
-    openRows(rows, name, { problems, problemCount, handle, tab, example, ...changes });
+    openRows(rows, name, { problems, problemCount, absent, handle, tab, example, ...changes });
   });
 }
 

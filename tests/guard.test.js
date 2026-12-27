@@ -10,7 +10,7 @@ import { readTransactions } from '../src/core/csv.js';
 import { Duty } from '../src/dog/duty.js';
 import { awakeBy } from '../tools/guard/awake.mjs';
 import { Guard } from '../tools/guard/guard.mjs';
-import { alarmLetter, firstLetter, morningLetter } from '../tools/guard/letters.mjs';
+import { alarmLetter, firstLetter, morningLetter, pathOf } from '../tools/guard/letters.mjs';
 import { explain, isAddress, postOf, sendMail } from '../tools/guard/mail.mjs';
 import { placeOf } from '../tools/guard/place.mjs';
 import { Postbox } from '../tools/guard/postbox.mjs';
@@ -37,9 +37,14 @@ async function post({ password = 'secret', busy = 0 } = {}) {
         talk.push(line);
         const word = line.split(' ')[0];
         if (word === 'EHLO') socket.write('250-test\r\n250-SIZE 1000000\r\n250 AUTH PLAIN\r\n');
-        else if (word === 'AUTH') socket.write(Buffer.from(line.split(' ')[2], 'base64').toString() === `\0dog@test.kz\0${password}` ? '235 ok\r\n' : '535 5.7.8 bad password\r\n');
+        else if (word === 'AUTH') {
+          const right = Buffer.from(line.split(' ')[2], 'base64').toString() === `\0dog@test.kz\0${password}`;
+          socket.write(right ? '235 ok\r\n' : '535 5.7.8 bad password\r\n');
+        }
         else if (word === 'MAIL' && busy-- > 0) socket.write('451 try later\r\n');
-        else if (word === 'DATA') { data = []; socket.write('354 go\r\n'); } else if (word === 'QUIT') { socket.write('221 bye\r\n'); socket.end(); } else socket.write('250 ok\r\n');
+        else if (word === 'DATA') { data = []; socket.write('354 go\r\n'); }
+        else if (word === 'QUIT') { socket.write('221 bye\r\n'); socket.end(); }
+        else socket.write('250 ok\r\n');
       }
     });
   });
@@ -48,8 +53,10 @@ async function post({ password = 'secret', busy = 0 } = {}) {
     talk, letters, mail: { server: '127.0.0.1', port: server.address().port, user: 'dog@test.kz', password: 'secret' }, close: () => server.close(),
   };
 }
-const words = letter => letter.split(/\r\n--tazy-[^\r]+/).filter(part => part.includes('base64\r\n\r\n')).map(part => Buffer.from(part.split('\r\n\r\n')[1], 'base64').toString());
-const subjectOf = letter => [...letter.match(/Subject: ([\s\S]*?)\r\n\S/)[1].matchAll(/=\?UTF-8\?B\?(.*?)\?=/g)].map(([, code]) => Buffer.from(code, 'base64').toString()).join('');
+const words = letter => letter.split(/\r\n--tazy-[^\r]+/).filter(part => part.includes('base64\r\n\r\n'))
+  .map(part => Buffer.from(part.split('\r\n\r\n')[1], 'base64').toString());
+const subjectOf = letter => [...letter.match(/Subject: ([\s\S]*?)\r\n\S/)[1].matchAll(/=\?UTF-8\?B\?(.*?)\?=/g)]
+  .map(([, code]) => Buffer.from(code, 'base64').toString()).join('');
 
 test('письмо доходит целым: русская тема, текст и вид для почты', async () => {
   const server = await post(), letter = alarmLetter(chain[0], { numbers: true });
@@ -115,6 +122,15 @@ test('сумм и номеров счетов в письме нет, пока �
     for (const place of [subject, body, html]) assert.doesNotMatch(place, /ACC\d|T\d{6}|₸|undefined|NaN/, place);
   }
   assert.match(alarmLetter(chain[1], { numbers: true }).text, /ACC0162/);
+});
+
+test('путь в письме: деньги шли по очереди, сразу многим или к одному', () => {
+  const steps = text => text.split(' ').map(([from, to]) => ({ from, to }));
+  assert.equal(pathOf(steps('AB BC')), 'A → B → C');
+  assert.equal(pathOf(steps('AB AC AB')), 'A → B, C');
+  assert.equal(pathOf(steps('AC BC')), 'A, B → C');
+  assert.equal(pathOf(steps('AB AC BD CD')), 'A → B, A → C, B → D, C → D');
+  assert.equal(pathOf(steps('AZ BZ CZ DZ EZ FZ GZ HZ')), 'A, B, C, D, E, F и ещё 2 → Z');
 });
 
 test('в письмах нет ссылок, вложений и обвинений', () => {

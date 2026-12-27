@@ -1,4 +1,5 @@
 // Первый экран. Файла ещё нет: открыть свой, взять пример или пройти обучение.
+import { COLUMNS } from '../core/csv.js';
 import { go } from './app.js';
 import { openExample } from './files.js';
 import { app } from './state.js';
@@ -37,8 +38,10 @@ export function errorBox() {
     el('details', null, el('summary', null, 'Какие колонки нужны'),
       el('table', null,
         error.columns.map(column => el('tr', null, el('th', null, column.key),
-          el('td', null, column.title),
-          el('td', null, column.example))))));
+          el('td', null, column.title, column.free && ' (можно без неё)'),
+          el('td', null, column.example)))),
+      error.columns === COLUMNS
+        && el('p', null, 'Названия можно писать и по-русски: «Дата», «Отправитель», «Получатель», «Сумма».')));
 }
 
 export const problemList = problems => el('ul', null,

@@ -32,7 +32,8 @@ export function checkScreen() {
 }
 
 /** Каких мошенников прятать в городах. Прежние результаты к новым не относятся. */
-const foxes = refresh => el('div.controls', null, 'Мошенники:', choice('Какие мошенники', [{ id: false, title: 'Обычные' }, { id: true, title: 'Осторожные' }], view.hard, hard => {
+const FOXES = [{ id: false, title: 'Обычные' }, { id: true, title: 'Осторожные' }];
+const foxes = refresh => el('div.controls', null, 'Мошенники:', choice('Какие мошенники', FOXES, view.hard, hard => {
   Object.assign(view, { hard, one: checkTown(view.seed, { hard }), many: null });
   refresh();
 }));

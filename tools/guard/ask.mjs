@@ -16,7 +16,10 @@ export async function ask(question, check = () => null) {
   }
 }
 
-export const yes = async (question, usual) => { const answer = await ask(`${question} (${usual ? 'Enter: да, н: нет' : 'д: да, Enter: нет'})`); return answer ? /^[дy]/i.test(answer) : usual; };
+export const yes = async (question, usual) => {
+  const answer = await ask(`${question} (${usual ? 'Enter: да, н: нет' : 'д: да, Enter: нет'})`);
+  return answer ? /^[дy]/i.test(answer) : usual;
+};
 
 /** Пароль: вместо букв на экране звёздочки. */
 export function askSecret(question) {
@@ -34,7 +37,10 @@ export function askSecret(question) {
           stdin.off('data', hear); stdin.setRawMode(false); stdin.pause(); stdout.write('\n');
           return ready(secret.replace(/\s/g, '')); // Gmail показывает пароль с пробелами, а ждёт без них
         }
-        if (key === '\b' || key === '\u007f') { if (secret) stdout.write('\b \b'); secret = secret.slice(0, -1); } else if (key >= ' ') { secret += key; stdout.write('*'); }
+        if (key === '\b' || key === '\u007f') {
+          if (secret) stdout.write('\b \b');
+          secret = secret.slice(0, -1);
+        } else if (key >= ' ') { secret += key; stdout.write('*'); }
       }
     };
     stdin.on('data', hear);

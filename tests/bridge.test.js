@@ -35,7 +35,8 @@ test('таблица доходит до приложения целиком, а
 test('без ключа, с чужого сайта и к настройкам сторожа хода нет', async () => {
   const { bridge, at, heard } = await build();
   try {
-    for (const path of ['/post/', '/post/table', `/post/${'A'.repeat(24)}/table`, '/guard.json', '/GUARD.JSON', '/tools/../guard.json', '/.git/config']) {
+    const wrong = `/post/${'A'.repeat(24)}/table`;
+    for (const path of ['/post/', '/post/table', wrong, '/guard.json', '/GUARD.JSON', '/tools/../guard.json', '/.git/config']) {
       assert.equal((await fetch(bridge.address + path)).status, 404, path);
     }
     const { status, headers } = await new Promise(ready => { // чужой сайт, который прикинулся нашим адресом

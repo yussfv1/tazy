@@ -45,7 +45,8 @@ export async function mailman(mail, hello) {
   if (!mail) return async ({ subject, text }) => console.log(`\n┌ ПИСЬМО: ${subject}\n${text.split('\n').map(line => `│ ${line}`).join('\n')}\n└\n`);
   const how = postOf(mail.user)?.how, given = process.env.TAZY_PASSWORD;
   for (let left = TRIES; left; left--) {
-    const password = given ?? await askSecret(`Пароль приложения для ${mail.user}. Это не пароль от ящика.${how ? ` Где взять: ${how}.` : ''} Я его нигде не записываю.`);
+    const password = given ?? await askSecret(
+      `Пароль приложения для ${mail.user}. Это не пароль от ящика.${how ? ` Где взять: ${how}.` : ''} Я его нигде не записываю.`);
     const send = letter => sendMail({ ...mail, password }, letter);
     try {
       await send(hello);

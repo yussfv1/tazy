@@ -15,7 +15,7 @@ import { ABOUT_APP } from '../src/mind/about-app.js';
 import { unpack } from '../src/mind/net.js';
 import { NET } from '../src/mind/weights.js';
 import { simpleRules } from '../src/fox/rivals.js';
-import { checkTowns } from '../tools/check.mjs';
+import { checkPlain, checkTowns } from '../tools/check.mjs';
 import { addMonths, liveMonth, middle } from '../tools/duty.mjs';
 import { EXAMS, runExam } from '../tools/exam.mjs';
 import { exam, readQuestions } from '../tools/teach.mjs';
@@ -145,6 +145,13 @@ test('docs/pdf.md: проверка на 60 городах и сравнение
   const rival = id => usual.rivals.find(item => item.id === id);
   checkLine('Те же города, шесть простых правил из условия', rival('any'));
   checkLine('Те же города, машинное обучение (лес изоляции)', rival('forest'));
+});
+
+test('README.md: сколько пёс находит, если в таблице только обязательные колонки', () => {
+  const { recall, extra } = checkPlain(60);
+  assert.equal(extra, usual.extra, 'в тексте сказано «столько же»');
+  has('README.md', `пёс нашёл ${percent(recall)} подозрительных переводов вместо ${percent(usual.recall)}, `
+    + `а ложных тревог было столько же, ${extra}`);
 });
 
 const noPython = spawnSync('python3', ['--version']).status !== 0 && 'нет Python 3';

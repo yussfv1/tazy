@@ -56,7 +56,8 @@ export function html(text) {
     const picture = /^!\[(.*)\]\((.+)\)$/.exec(first);
     if (title) return `<h${title[1].length}>${inline(title[2])}</h${title[1].length}>`;
     if (picture)
-      return `<figure class="${/(\w+)\.\w+$/.exec(picture[2])[1]}"><img src="${picture[2]}" alt=""><figcaption>${inline(picture[1])}</figcaption></figure>`;
+      return `<figure class="${/(\w+)\.\w+$/.exec(picture[2])[1]}"><img src="${picture[2]}" `
+        + `alt=""><figcaption>${inline(picture[1])}</figcaption></figure>`;
     if (first.startsWith('```')) return `<pre><code>${escape(lines.slice(1, -1).join('\n'))}</code></pre>`;
     if (first.startsWith('| ') || first.startsWith('|')) return tableOf(lines);
     if (first.startsWith('- ')) return `<ul>${lines.map(line => `<li>${inline(line.slice(2))}</li>`).join('')}</ul>`;
@@ -74,7 +75,8 @@ function tableOf([head, , ...rows]) {
     `<tr>${list.map((cell, i) => `<${tag}${number[i] ? ' class="number"' : ''}>${inline(cell)}</${tag}>`).join('')}</tr>`;
   // название и числа: такой таблице вся ширина не нужна
   const narrow = number.filter(Boolean).length === number.length - 1;
-  return `<table${narrow ? ' class="narrow"' : ''}><thead>${line('th', cells(head))}</thead><tbody>${body.map(row => line('td', row)).join('')}</tbody></table>`;
+  const top = line('th', cells(head)), rest = body.map(row => line('td', row)).join('');
+  return `<table${narrow ? ' class="narrow"' : ''}><thead>${top}</thead><tbody>${rest}</tbody></table>`;
 }
 
 const escape = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;');

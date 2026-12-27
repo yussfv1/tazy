@@ -3,6 +3,7 @@ import { Duty } from '../dog/duty.js';
 import { pickFile, watchFile } from '../dog/watch-file.js';
 import { lookAtWindow } from '../eyes/look.js';
 import { printOf } from '../core/ledger.js';
+import { isUnnamed, keepIds } from '../core/unnamed.js';
 import { plural } from '../core/words.js';
 import { app } from './state.js';
 import { updateRows } from './app.js';
@@ -29,6 +30,7 @@ export async function watch(on) {
 }
 
 export function guard() {
+  let seen = app.result.rows; // что прочитали в прошлый раз
   stopWatching();
   stopWatching = watchFile(app.handle, {
     clock: here(),
@@ -38,7 +40,8 @@ export function guard() {
       if (desk.dog.view.kind === 'doze') desk.dog.home();
       changed();
     },
-    onRows: (rows, skipped, problems) => {
+    onRows: (read, skipped, problems, absent) => {
+      const rows = seen = isUnnamed(absent) ? keepIds(read, seen) : read;
       const now = new Set(rows.map(printOf));
       const stays = row => now.has(printOf(row));
       const old = app.result.rows;

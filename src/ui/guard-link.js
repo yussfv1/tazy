@@ -13,7 +13,9 @@ import { app, find } from './state.js';
 const READ = { least: 7000, letter: 75 }; // сколько облачко стоит на столе: чем длиннее ответ, тем дольше его читать, мс
 
 /** Суммы и номера спрятаны? Тогда и на рабочем столе вместо них точки. */
-const safe = text => (post.hide ? splitSecrets(text, word => isNumber(word, app.result)).map(part => (part.secret ? '•••' : part.text)).join('') : text);
+const safe = text => (post.hide
+  ? splitSecrets(text, word => isNumber(word, app.result)).map(part => (part.secret ? '•••' : part.text)).join('')
+  : text);
 
 /** Возвращает true, если нас и правда открыл сторож. */
 export async function joinGuard() {

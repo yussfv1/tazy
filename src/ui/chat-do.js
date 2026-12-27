@@ -69,7 +69,9 @@ const DO = {
 };
 
 /** Действия, после которых человек смотрит уже не на чат. На телефоне чат перед ними закрываем. */
-export const LEAVES = new Set(['danger', 'go', 'open', 'explain', 'run', 'report', 'file', 'example', 'coins', 'coinsExample', 'trick', 'tour', 'forget']);
+export const LEAVES = new Set([
+  'danger', 'go', 'open', 'explain', 'run', 'report', 'file', 'example', 'coins', 'coinsExample', 'trick', 'tour', 'forget',
+]);
 
 /** Возвращает, что написать на кнопке после нажатия, или пусто. */
 export const act = ({ what, ...rest }) => DO[what](rest);

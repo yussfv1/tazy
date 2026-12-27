@@ -11,7 +11,8 @@ export const ABOUT_FILE = {
     const last = Math.floor(summary.to / DAY) * DAY, isToday = last === Math.floor(now / DAY) * DAY;
     const came = rows.filter(row => row.time >= last), bad = came.filter(risky).sort(byRisk), sleeps = !watching && can.watch;
     const start = isToday ? `За сегодня ${transfers(came.length)}.` : `Сегодня новых переводов нет, последний был ${dayAndClock(summary.to)}.`;
-    const check = bad.length ? `Проверьте ${plural(bad.length, 'подозрительный', 'подозрительных', 'подозрительных')}${isToday ? '' : ' за тот день'}.`
+    const check = bad.length
+      ? `Проверьте ${plural(bad.length, 'подозрительный', 'подозрительных', 'подозрительных')}${isToday ? '' : ' за тот день'}.`
       : isToday ? 'Подозрительных среди них нет.' : 'Подозрительных в тот день не было.';
     return {
       say: [waiting > 0 && `Вашего решения ждёт ${plural(waiting, 'тревога', 'тревоги', 'тревог')}.`, start, check].filter(Boolean).join(' '),

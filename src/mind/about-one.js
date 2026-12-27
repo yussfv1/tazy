@@ -22,7 +22,8 @@ const proof = rows => rows.length > 0 && `${rows.length > 1 ? 'Операции'
 /** Дело, к которому относится счёт или перевод. У счёта берём самое опасное. */
 const caseOf = ({ type }, item) => (type === 'case' ? item : type === 'group' ? item.cases[0] : item.cases[0] ?? null);
 /** Кому звонить: владельцу счёта, а в деле тому, с кого всё началось. */
-const ownerOf = ({ result }, { type }, item) => (type === 'account' ? item : result.accounts.get(type === 'row' ? item.from : caseOf({ type }, item).rows[0].from));
+const ownerOf = ({ result }, { type }, item) =>
+  (type === 'account' ? item : result.accounts.get(type === 'row' ? item.from : caseOf({ type }, item).rows[0].from));
 
 /** Ответу нужен предмет. Нет его: переспрашиваем. */
 const about = answer => world => {
@@ -45,15 +46,19 @@ function draftOf(account) {
     chips: ['Почему такой риск?', 'О чём спросить владельца?', 'Есть связанные дела?'],
   };
 }
-const proofOf = (type, item) => (type === 'account' ? [...new Set(explainAccount(item).facts.flatMap(({ rows }) => rows))] : type === 'case' ? item.rows : []);
+const proofOf = (type, item) => {
+  if (type === 'account') return [...new Set(explainAccount(item).facts.flatMap(({ rows }) => rows))];
+  return type === 'case' ? item.rows : [];
+};
 
 export const ABOUT_ONE = {
   about: about((world, item, { type }) => {
     const chips = ['Почему такой риск?', 'Что с ним делать?', 'Где сейчас деньги?'];
     if (type === 'row') {
       return {
-        say: `Перевод ${item.id}: ${money(item.amount)} со счёта ${item.from} на ${item.to}. Риск ${item.risk.score} из 100, ${item.risk.level.name}.`,
-        more: [`${dayAndClock(item.time)}, ${item.city}, ${channelName(item.channel)}.`, ...sentences(item.risk.reasons)],
+        say: `Перевод ${item.id}: ${money(item.amount)} со счёта ${item.from} на ${item.to}. Риск ${item.risk.score} из 100, `
+          + `${item.risk.level.name}.`,
+        more: [`${[dayAndClock(item.time), item.city, channelName(item.channel)].filter(Boolean).join(', ')}.`, ...sentences(item.risk.reasons)],
         items: [card('row', item), ...cards('case', item.cases, 1)], chips,
       };
     }
@@ -132,7 +137,8 @@ export const ABOUT_ONE = {
     if (!step) return { ...base, say: found.now.text || duty, more: [found.now.text && duty] };
     return {
       ...base,
-      say: `В деле «${found.name}» деньги лежали на каждом счёте в среднем ${duration(step.wait)}. Значит, дальше ${step.time < now ? 'их ждали' : 'они уйдут'} около ${dayAndClock(step.time)}.`,
+      say: `В деле «${found.name}» деньги лежали на каждом счёте в среднем ${duration(step.wait)}. Значит, дальше `
+        + `${step.time < now ? 'их ждали' : 'они уйдут'} около ${dayAndClock(step.time)}.`,
       more: [step.time < now && 'Это время уже прошло, а следующего перевода в файле нет. Возможно, деньги ещё на месте.', found.now.text, duty],
     };
   },
@@ -148,7 +154,9 @@ export const ABOUT_ONE = {
       say: calm
         ? `По этому файлу счёт ${id} спокойный: риск ${risk.score} из 100.`
         : `Осторожно: у счёта ${id} риск ${risk.score} из 100. ${risk.reasons[0].text}.`,
-      more: [calm ? 'Но я вижу только один файл. Если сомневаетесь, позвоните человеку по номеру, который знаете сами.' : 'Не переводите, пока не узнаете, кто это и за что платите.'],
+      more: [calm
+        ? 'Но я вижу только один файл. Если сомневаетесь, позвоните человеку по номеру, который знаете сами.'
+        : 'Не переводите, пока не узнаете, кто это и за что платите.'],
       subject, items: [card('account', account)], chips: ['Почему такой риск?', 'Как защититься от мошенников?'],
     };
   },

@@ -40,7 +40,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const found = alarms(), same = found.length === usual.size && found.every(id => usual.has(id));
     const { recall, extra } = addUp(Array.from({ length: 60 }, (_, i) => checkTown(5000 + i)));
     console.log(
-      `  ${String(value).padEnd(14)} файл: ${transfers(found.length)}${same ? ', те же самые' : ', ДРУГИЕ'}. 60 городов: нашёл ${(recall * 100).toFixed(1).replace('.', ',')}%, зря залаял ${extra}`);
+      `  ${String(value).padEnd(14)} файл: ${transfers(found.length)}${same ? ', те же самые' : ', ДРУГИЕ'}. 60 городов: нашёл `
+        + `${(recall * 100).toFixed(1).replace('.', ',')}%, зря залаял ${extra}`);
   };
   console.log('Границы как сейчас');
   show('');

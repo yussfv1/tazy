@@ -1,4 +1,5 @@
 // Экран «Переводы»: главные числа файла и вся таблица.
+import { aboutGaps } from '../core/csv.js';
 import { rowParts, search } from '../core/search.js';
 import { fullPeriod, money, number, plural } from '../core/words.js';
 import { open } from './app.js';
@@ -40,6 +41,7 @@ export function rowsScreen() {
       fact(number(summary.suspicious), 'подозрительных', null, summary.suspicious ? 'high' : ''),
       fact(fullPeriod(summary.from, summary.to), 'период')),
     !summary.suspicious && el('p.hint', null, 'Высокого риска в этом файле нет. Самые заметные переводы стоят сверху.'),
+    app.absent.length > 0 && el('p.hint', null, aboutGaps(app.absent)),
     skipped(),
     el('div.table-tools', null, levels,
       el('label.search', null, icon('search'),

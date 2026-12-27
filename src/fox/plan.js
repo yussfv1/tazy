@@ -11,7 +11,8 @@ const NAME = 'ваша схема', BEFORE = 12; // сколько дней го
 /**
  * Построить город и спрятать в нём схему.
  * plan: sum сколько украсть, parts на сколько частей разделить, middlemen через сколько счетов провести каждую, wait сколько ждать на каждом,
- * fee сколько оставляет себе посредник (0–1), end чем закончить: 'atm' банкомат, 'account' чужой счёт, 'home' обратно хозяину, fresh: счета посредников новые.
+ * fee сколько оставляет себе посредник (0–1), end чем закончить: 'atm' банкомат, 'account' чужой счёт, 'home' обратно хозяину,
+ * fresh: счета посредников новые.
  * got: сколько денег дошло, ends: переводы, которыми их забрали.
  */
 export function hide({ sum, parts, middlemen, wait, fee, end, fresh }, seed) {
@@ -47,7 +48,8 @@ export function hide({ sum, parts, middlemen, wait, fee, end, fresh }, seed) {
 
 /**
  * Пустить пса в этот город. Возвращает { town, got, own: переводы схемы по порядку, bark, rest, late, top }
- * bark: { step, row, score, why } на каком переводе залаял, rest: сколько денег к этой минуте ещё не дошло. late: не успел, но нашёл потом по всей таблице. top: самый подозрительный перевод.
+ * bark: { step, row, score, why } на каком переводе залаял, rest: сколько денег к этой минуте ещё не дошло.
+ * late: не успел, но нашёл потом по всей таблице. top: самый подозрительный перевод.
  */
 export function chase(plan, seed) {
   const { town, got, ends } = hide(plan, seed), { rows, truth } = town, own = rows.filter(row => truth.has(row.id));

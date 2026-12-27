@@ -66,7 +66,8 @@ function script(text, marks = '') {
 
 export function build() {
   const code = `\n${bundle('src/main.js')}`;
-  const rule = `default-src 'none'; script-src ${print(code)}; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'`;
+  const rule = `default-src 'none'; script-src ${print(code)}; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; `
+    + `worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'`;
   const inside = [
     ...DATA.map(path => script(read(path), ` type="text/csv" id="${path}"`)),
     script(`\n${bundle(WORKER)}`, ` type="text/plain" id="${WORKER}"`),

@@ -29,7 +29,8 @@ export function dutyRights() {
 
   return {
     node: el('div.rights', null, trouble,
-      el('section', { 'data-tour': 'rights' }, el('h2', null, 'Что псу можно'), el('p.hint', null, 'Пока вы не разрешили, пёс этого не делает.'), el('ul.settings', null,
+      el('section', { 'data-tour': 'rights' }, el('h2', null, 'Что псу можно'), el('p.hint', null, 'Пока вы не разрешили, пёс '
+        + 'этого не делает.'), el('ul.settings', null,
         row(
           'Замечать новые переводы', canWatch() ? 'Когда в открытый файл допишут строки' : 'Умеет в Chrome и Edge на компьютере',
           canWatch() && follow.node
@@ -39,7 +40,8 @@ export function dutyRights() {
         ),
         row('Слушать вопросы', canHear() ? permission().text : 'Этот браузер не умеет слушать', canHear() && hear.node),
         talk.node,
-        row('Присылать уведомления', canNotify() ? 'Если приложение свёрнуто. Без сумм и номеров' : 'Этот браузер не умеет', canNotify() && tell.node))),
+        row('Присылать уведомления', canNotify() ? 'Если приложение свёрнуто. Без сумм и номеров' : 'Этот браузер не умеет',
+          canNotify() && tell.node))),
       el('section', null, el('h2', null, 'Как себя вести'), el('ul.settings', null,
         loudness(),
         row('Лаять вслух', null, sound.node),

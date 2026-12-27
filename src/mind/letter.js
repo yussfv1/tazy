@@ -40,7 +40,8 @@ const LETTERS = {
   file: ({ cases, summary }) => ({
     title: `${plural(cases.length, 'дело', 'дела', 'дел')} за ${fullPeriod(summary.from, summary.to)}`,
     lines: [
-      `За ${fullPeriod(summary.from, summary.to)} нашлось ${plural(cases.length, 'подозрительное дело', 'подозрительных дела', 'подозрительных дел')}. Самые важные:`,
+      `За ${fullPeriod(summary.from, summary.to)} нашлось `
+        + `${plural(cases.length, 'подозрительное дело', 'подозрительных дела', 'подозрительных дел')}. Самые важные:`,
       '', ...cases.slice(0, TOP).flatMap(item => [`– ${item.name}, риск ${item.score}. ${item.now.text}`]),
     ],
   }),

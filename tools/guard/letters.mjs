@@ -3,6 +3,7 @@ import { clock, dayAndClock, lowerFirst, plural, transfers } from '../../src/cor
 import { alarmText } from '../../src/dog/talk.js';
 
 const MOST = 10; // больше случаев в одно письмо не пишем: их проще посмотреть в приложении
+const STEPS = 6; // и больше шагов одного пути тоже
 const MEANS = {
   chain: 'Деньги быстро идут через несколько счетов и нигде не задерживаются.',
   ring: 'Деньги прошли по кругу и вернулись туда, откуда вышли.',
@@ -20,16 +21,25 @@ const END = 'Оценка показывает, куда посмотреть, �
 const say = alarm => alarmText(alarm).map(part => part.strong ?? part.wide ?? part).join('');
 const cases = count => plural(count, 'опасный случай', 'опасных случая', 'опасных случаев');
 
+/** Деньги шли дальше по очереди: «A → B → C». От одного сразу многим: «A → B, C, D». Иначе называем каждый перевод. */
+export function pathOf(trail) {
+  if (trail.every((step, i) => !i || step.from === trail[i - 1].to)) return [trail[0].from, ...trail.map(step => step.to)].join(' → ');
+  const names = key => [...new Set(trail.map(row => row[key]))], senders = names('from'), receivers = names('to');
+  if (senders.length === 1) return `${senders[0]} → ${some(receivers)}`;
+  if (receivers.length === 1) return `${some(senders)} → ${receivers[0]}`;
+  return some([...new Set(trail.map(row => `${row.from} → ${row.to}`))]);
+}
+const some = list => `${list.slice(0, STEPS).join(', ')}${list.length > STEPS ? ` и ещё ${list.length - STEPS}` : ''}`;
+
 /** Одна тревога: что это, когда и, если можно, подробности с числами. told: переводы, о которых пёс уже писал. */
 function story(alarm, { numbers, told }) {
   const { item, row, trail, next } = alarm, known = [...item.rows, ...trail].some(({ id }) => told.has(id));
-  const path = [trail[0].from, ...trail.map(step => step.to)].filter((id, i, all) => id !== all[i - 1]);
   return {
     score: item.score, name: lowerFirst(item.title), known, title: `${item.title}, ${dayAndClock(row.time)}`,
     lines: [
       known && 'Об этом следе я уже писал, теперь он продолжился.',
       numbers ? say(alarm) : MEANS[item.kind],
-      numbers && trail.length > 1 && `Путь: ${path.join(' → ')}.`,
+      numbers && trail.length > 1 && `Путь: ${pathOf(trail)}.`,
       next && !(numbers && trail.length === 1) && `Дальше деньги, похоже, уйдут около ${clock(next.time)}.`, // о первом переводе это уже сказано выше
       numbers && `Что сделать: ${lowerFirst(item.ask)}.`,
     ].filter(Boolean),

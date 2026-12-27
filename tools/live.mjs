@@ -31,7 +31,8 @@ export function pour(future, { onLine = () => {}, onEnd = () => {}, speed = SPEE
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { past, future } = prepare();
   console.log(
-    `Файл готов: ${LIVE}\nСейчас в нём ${past} строк, дальше они будут приходить сами.\n\n1. Откройте этот файл в приложении.\n2. В разделе «Дежурство» разрешите «Новые переводы».\n3. Нажмите Enter, и лента пойдёт. Остановить: Ctrl+C\n`);
+    `Файл готов: ${LIVE}\nСейчас в нём ${past} строк, дальше они будут приходить сами.\n\n1. Откройте этот файл в приложении.\n2. В `
+      + `разделе «Дежурство» разрешите «Новые переводы».\n3. Нажмите Enter, и лента пойдёт. Остановить: Ctrl+C\n`);
   process.stdin.once('data', () => pour(future, {
     onLine: line => console.log(line),
     onEnd: () => { console.log('\nДень закончился.'); process.exit(); },

@@ -11,7 +11,8 @@ const COLORS = { coat: '#1d1b1a', light: '#e0b57e', dark: '#0a0909', collar: '#2
 export const canSit = () => process.platform === 'win32';
 
 /** Строка для PowerShell: русские буквы кодами, потому что кодировка консоли бывает любой. */
-export const lineOf = news => `${JSON.stringify(news).replace(/[\u007f-\uffff]/g, letter => `\\u${letter.charCodeAt(0).toString(16).padStart(4, '0')}`)}\n`;
+const asCode = letter => `\\u${letter.charCodeAt(0).toString(16).padStart(4, '0')}`;
+export const lineOf = news => `${JSON.stringify(news).replace(/[\u007f-\uffff]/g, asCode)}\n`;
 export const art = () => ({ kind: 'art', poses: POSES, gallop: GALLOP, colors: COLORS });
 
 /** Слова для облачка. hide: суммы и номера счетов заменяем точками, потому что на экран могут смотреть и другие. */

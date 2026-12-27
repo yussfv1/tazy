@@ -67,7 +67,8 @@ export function aboutFile({ summary }, file, crypto, now) {
   const date = `${day(today)} ${year(today)}`;
   return {
     date,
-    file: `Файл ${file}, переводы за ${fullPeriod(summary.from, summary.to)} года${crypto?.wallets ? `. Кошельки из ${crypto.example ? 'учебного файла' : 'файла'} ${crypto.file}` : ''}`,
+    file: `Файл ${file}, переводы за ${fullPeriod(summary.from, summary.to)} года`
+      + (crypto?.wallets ? `. Кошельки из ${crypto.example ? 'учебного файла' : 'файла'} ${crypto.file}` : ''),
     made: `Отчёт собран ${date} года в ${clock(today)}`,
   };
 }

@@ -16,7 +16,8 @@ export function dutyFeed() {
     refresh() {
       const rows = feed();
       note.textContent = rows.length ? '' : waiting();
-      fill(list, rows.map(({ row, score, bark }) => el('li', { class: bark ? 'barked' : '' }, el('button', { type: 'button', onclick: () => open('row', row.id) },
+      fill(list, rows.map(({ row, score, bark }) => el('li', { class: bark ? 'barked' : '' },
+        el('button', { type: 'button', onclick: () => open('row', row.id) },
         el('time', null, clock(row.time)), el('span', null, `${row.from} → ${row.to}`), el('b', null, money(row.amount)), badge(score)))));
     },
   };

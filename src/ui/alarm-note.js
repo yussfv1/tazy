@@ -21,7 +21,9 @@ export function refreshAlarm() {
   if (!alarm || seen) return;
   box = el('aside.alarm-note', { role: 'alert' }, drawing(head(), '-4 -2 104 104', 'svg.logo'),
     el('div', null,
-      el('p', null, badge(alarm.item.score), alarmText(alarm).map(part => (typeof part === 'string' ? part : part.wide ?? el('b', null, part.strong)))),
+      el(
+        'p', null, badge(alarm.item.score), alarmText(alarm).map(part => (typeof part === 'string' ? part : part.wide ?? el('b', null, part.strong)))
+      ),
       el('div.actions', null, button('Показать путь', () => pressDog('path', { kind: 'alarm', alarm }), 'main'), button('К псу', () => go('dog')))),
     el('button.icon.quiet', { type: 'button', 'aria-label': 'Закрыть', onclick: close }, icon('close')));
   document.body.append(box);

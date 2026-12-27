@@ -1,6 +1,6 @@
 // Серии: много переводов разным людям за несколько минут. Ночью это особенно похоже на взломанный счёт.
 import { clock, money, took, transfers } from '../words.js';
-import { eachWindow, hour, sums, total } from '../ledger.js';
+import { eachWindow, hour, regularsOf, sums, total } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
 export const isNight = time => hour(time) >= NOSE.night.from || hour(time) < NOSE.night.to;
@@ -20,7 +20,8 @@ export default {
     for (const account of book.accounts.values()) {
       const out = account.out.filter(free);
       nightSeries(out, report, book.scaled(NOSE.night.minTotal));
-      daySeries(out.filter(row => !isNight(row.time) && free(row)), report);
+      const regulars = regularsOf(account); // днём подряд платят и своим работникам
+      daySeries(out.filter(row => !isNight(row.time) && !regulars.has(row.to) && free(row)), report);
       for (const row of account.out) {
         if (!isNight(row.time) || report.isTaken(row) || report.has(row, 'night')) continue;
         report.note(row, 'night', NOSE.night.singleWeight, `Перевод ночью, в ${clock(row.time)}`);

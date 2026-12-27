@@ -30,7 +30,10 @@ test('сеть понимает хотя бы 88 из 100 вопросов, ко
 
 test('экзамен честный: ни одного вопроса из него нет в уроках', () => {
   const key = text => wordsOf(text).join(' ');
-  const open = text => { const found = text.match(/\{([^}]*)\}/); return found ? found[1].split('|').flatMap(one => open(text.replace(found[0], one))) : [text]; };
+  const open = text => {
+    const found = text.match(/\{([^}]*)\}/);
+    return found ? found[1].split('|').flatMap(one => open(text.replace(found[0], one))) : [text];
+  };
   const lessons = new Set(readQuestions('teach').flatMap(({ text }) => open(text)).map(key));
   assert.deepEqual(readQuestions('exam').map(({ text }) => text).filter(text => lessons.has(key(text))), []);
 });

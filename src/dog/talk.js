@@ -142,7 +142,7 @@ function aboutAlarm(item, trail, next) {
 
 /** Ответ на номер счёта: кто это и почему такая оценка. */
 export function accountText(account) {
-  if (account.shop) return [`Ему платят ${people(distinct(account.in, 'from'))}. Ничего странного.`];
+  if (account.shop && !account.risk.score) return [`Ему платят ${people(distinct(account.in, 'from'))}. Ничего странного.`];
   return [`${account.risk.reasons[0].text}.`];
 }
 

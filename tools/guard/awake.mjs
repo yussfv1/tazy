@@ -15,5 +15,6 @@ export function awakeBy(platform, pid) {
 
 export function stayAwake() {
   const { program, args } = awakeBy(process.platform, process.pid) ?? {};
-  if (program) spawn(program, args, { stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true }).on('error', () => {}); // не вышло: сторожим, пока компьютер не спит
+  // не вышло: сторожим, пока компьютер не спит
+  if (program) spawn(program, args, { stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true }).on('error', () => {});
 }

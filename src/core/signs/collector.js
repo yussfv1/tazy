@@ -3,6 +3,8 @@ import { money, people, share, took } from '../words.js';
 import { between, eachWindow, distinct, fitting, sums, total } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
+const MAIN = 0.2; // перевод мельче этой доли собранного это трата, а не вывод
+
 export default {
   finds: [
     {
@@ -20,6 +22,7 @@ export default {
     const small = book.typicalLarge * NOSE.collector.seller.large;
     for (const account of book.accounts.values()) {
       if (account.shop) continue;
+      if (!account.hub) stream(account, free, onward, small, report);
       gather(account, NOSE.collector.period, free, onward, small, report);
       gather(account, NOSE.collector.slow, free, onward, small, report);
       if (!account.hub) rush(account, free, onward, book.scaled(NOSE.rush.minTotal), report);
@@ -31,9 +34,11 @@ export default {
 
 /**
  * Продавец: покупатели из одного города платят понемногу, а выручку он и в другой день отправлял тем же людям.
- * Так рассчитываются с поставщиком. Сборщик бросает счёт после первого раза, а суммы у него крупные.
+ * Так рассчитываются с поставщиком. Сборщик бросает счёт после первого раза, а суммы у него крупные. Если он собирает
+ * долго, его выдают люди: каждый заплатил один раз, и никто не вернулся.
  */
-function isSeller({ out }, income, gone, large) {
+function isSeller({ out, once }, income, gone, large) {
+  if (once) return false;
   const again = paid => out.some(row =>
     row.to === paid.to && Math.abs(row.time - paid.time) >= NOSE.collector.seller.again);
   return distinct(income, 'city') === 1 && income.every(row => row.amount <= large) && gone.every(again);
@@ -47,6 +52,31 @@ function gather(account, period, free, onward, small, report) {
     openCase(income.slice(start, end), out, report);
     return end;
   });
+}
+
+/**
+ * Собирают каждый день и каждый день выводят. В двое суток тогда попадает сразу несколько сборов, и доля ушедшего
+ * кажется маленькой. Поэтому идём от вывода к выводу и смотрим, что пришло между ними.
+ */
+function stream(account, free, onward, small, report) {
+  const { payers, slow, drain, share: least } = NOSE.collector;
+  const moves = [...account.in.filter(free), ...account.out.filter(onward)]
+    .sort((a, b) => a.time - b.time || (b.to === account.id) - (a.to === account.id));
+  let pot = [], out = [], came = 0; // что пришло после прошлого вывода, чем это сейчас выводят и сколько всего пришло
+  for (const row of moves) {
+    if (row.to === account.id) { pot.push(row); came += row.amount; continue; }
+    const fresh = pot.findIndex(paid => row.time - paid.time <= slow);
+    const old = fresh < 0 ? pot : pot.slice(0, fresh);
+    if (old.length) { came -= total(old); pot = pot.slice(old.length); }
+    out = [...out, row].filter(paid => pot.length && paid.time >= pot[0].time && paid.amount >= came * MAIN);
+    const gone = total(out);
+    if (!out.length || gone < came * least) continue;
+    const whole = gone <= came * 1.05 && row.time - pot.at(-1).time <= drain && distinct(pot, 'from') >= payers;
+    if (whole && !isSeller(account, pot, out, small)) openCase(pot, out, report);
+    pot = [];
+    out = [];
+    came = 0;
+  }
 }
 
 /** Деньги от двух и больше людей прошли через счёт насквозь: пришли и тут же ушли, возможно, несколько раз подряд. */
@@ -102,7 +132,7 @@ function quietNotes(account, free, report) {
 /** Какими переводами собранное ушло дальше. null, если деньги остались на счёте. */
 function whereItWent({ out }, last, sum, onward) {
   const large = between(out, last - 1, last + NOSE.collector.drain).filter(row =>
-    row.amount >= sum * 0.2 && onward(row));
+    row.amount >= sum * MAIN && onward(row));
   const gone = fitting(large, sum * 1.05);
   return total(gone) >= sum * NOSE.collector.share ? gone : null;
 }

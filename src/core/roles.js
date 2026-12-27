@@ -67,7 +67,7 @@ const BY_KIND = {
     }
     for (const [id, own] of groupBy(rows, row => row.to)) note(id, 'receiver', one
       ? 'Здесь проверяли чужие карты. Владелец мог об этом не знать'
-      : `Получил от ${plural(own.length, 'человека', 'человек', 'человек')} одну и ту же сумму, ${money(own[0].amount)}`);
+      : `Получил одинаковые платежи от ${plural(distinct(own, 'from'), 'человека', 'человек', 'человек')}, вместе ${money(total(own))}`);
   },
   chain: noteTrail,
   diamond: noteTrail,

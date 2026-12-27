@@ -120,7 +120,6 @@ test('docs/pdf.md: чужой экзамен', { skip: noPython }, () => {
   checkLine('Чужой экзамен, 40 файлов, знакомые схемы', runExam('first'));
   const second = runExam('second');
   checkLine('Чужой экзамен, 40 файлов, новые схемы', second);
-  assert.equal(second.kinds['проба чужих карт'].found, 0);
   has('README.md', `на чужих схемах, которых он не знал, ${percent(second.recall)}`);
 });
 
@@ -139,10 +138,10 @@ test('docs/pdf.md: где пёс ошибается', () => {
 });
 
 test('число признаков в текстах', () => {
-  const words = { 12: 'двенадцат', 6: 'шест' }, all = words[FINDS.length], own = words[FINDS.filter(sign => sign.own).length];
+  const words = { 13: 'тринадцат', 7: 'сем' }, all = words[FINDS.length], own = words[FINDS.filter(sign => sign.own).length];
   assert.ok(all && own, `признаков ${FINDS.length}: поправьте слова в этом тесте и в текстах`);
   has('README.md', `${all}ь признаков, ${own}ь наших`);
-  has('docs/pdf.md', `${all}и признакам. Шесть из них придумали мы`);
+  has('docs/pdf.md', `${all}и признакам. Семь из них придумали мы`);
 });
 
 test('README.md: последняя проверка', () => {

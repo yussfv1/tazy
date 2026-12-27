@@ -79,6 +79,7 @@ export const fullPeriod = (from, to) => (year(from) === year(to)
 export function age(days) {
   const years = Math.floor(days / 365);
   if (!years) return plural(days, 'день', 'дня', 'дней');
+  if (years === 1) return 'больше года';
   return `больше ${years}${NBSP}${years % 10 === 1 && years % 100 !== 11 ? 'года' : 'лет'}`;
 }
 

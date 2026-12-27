@@ -19,7 +19,8 @@
   "screenshots": [
     { "src": "docs/pictures/ustanovka-graf.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "Путь денег и три ответа под ним" },
     { "src": "docs/pictures/ustanovka-pes.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "Пёс на дежурстве" },
-    { "src": "docs/pictures/ustanovka-telefon.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Дело на телефоне" }
+    { "src": "docs/pictures/ustanovka-telefon.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Дело на телефоне" },
+    { "src": "docs/pictures/ustanovka-chat.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Разговор с псом" }
   ],
   "launch_handler": { "client_mode": "focus-existing" },
   "file_handlers": [{ "action": "./tazy.html", "accept": { "text/csv": [".csv"] } }]

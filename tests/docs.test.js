@@ -5,12 +5,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { analyze } from '../src/core/analyze.js';
 import { decodeFile, readTransactions } from '../src/core/csv.js';
-import { nameOf } from '../src/core/signs/index.js';
+import { FINDS, nameOf } from '../src/core/signs/index.js';
 import { day, money, plural, times, transfers } from '../src/core/words.js';
 import { findWallets } from '../src/crypto/match.js';
 import { readCoins } from '../src/crypto/read.js';
+import { unpack } from '../src/mind/net.js';
+import { NET } from '../src/mind/weights.js';
 import { checkTowns } from '../tools/check.mjs';
 import { addMonths, liveMonth, middle } from '../tools/duty.mjs';
+import { exam, readQuestions } from '../tools/teach.mjs';
 
 const file = path => new URL(`../${path}`, import.meta.url);
 const plain = text => String(text).replace(/[\u00A0\u202F]/g, ' ');
@@ -87,6 +90,14 @@ test('docs/video.md: кадры идут подряд и вместе короч
   assert.ok(frames.length > 5 && end < 300, `видео длится ${end} секунд`);
 });
 
+test('docs/video.md: слова каждого кадра успеваем сказать спокойно', () => {
+  for (const part of textOf('docs/video.md').split(/^## Кадр /m).slice(1)) {
+    const [, number, m1, s1, m2, s2] = /^(\d+)\..*?(\d):(\d\d)–(\d):(\d\d)/.exec(part).map(Number), seconds = m2 * 60 + s2 - m1 * 60 - s1;
+    const spoken = part.split('\n').filter(row => row.startsWith('**Говорим:**')).flatMap(row => row.match(/[\p{L}\d]+/gu)).length - 1;
+    assert.ok(spoken / seconds < 1.65, `кадр ${number}: ${spoken} слов за ${seconds} секунд`);
+  }
+});
+
 test('docs/video.md: доля, которую говорим в кадре 10, такая же, как на экране', () => {
   const spoken = { 8: 'восьми', 9: 'девяти' }; // перед проверкой на 60 городах включены «Осторожные»
   has('docs/video.md', `находит в ${spoken[Math.floor(careful.recall * 10)]} случаях из десяти`);
@@ -111,6 +122,23 @@ test('docs/pdf.md: где пёс ошибается', () => {
   has('docs/pdf.md', `нашёл ${plural(careful.kinds['цепочка'].found, 'перевод', 'перевода', 'переводов')} из цепочек, а было ${careful.kinds['цепочка'].all}`);
   has('docs/pdf.md', `Нашёл ${usual.kinds['телепорт'].found} из ${usual.kinds['телепорт'].all}`);
   has('docs/pdf.md', `нашёл ${usual.kinds['скачок'].found} из ${usual.kinds['скачок'].all} скачков`);
+});
+
+test('число признаков и наших среди них', () => {
+  const names = new Set(FINDS.map(({ name }) => name)), ours = new Set(FINDS.filter(({ own }) => own).map(({ name }) => name));
+  assert.deepEqual([names.size, ours.size], [10, 4], 'поправьте README, docs/pdf.md, docs/idea.md и docs/video.md');
+  has('README.md', 'десять признаков, четыре наших');
+  has('docs/pdf.md', 'по десяти признакам. Шесть подсказаны условием, четыре придумали мы');
+  has('docs/video.md', 'Четыре признака мы придумали сами');
+});
+
+test('нейросеть: размер и экзамен', () => {
+  const { all, right } = exam(unpack(NET), readQuestions('exam')), size = Math.round(textOf('src/mind/weights.js').length / 1024);
+  for (const path of ['README.md', 'docs/pdf.md']) {
+    has(path, `${size} КБ`);
+    has(path, String(all));
+    has(path, String(right));
+  }
 });
 
 test('README.md: последняя проверка', () => {

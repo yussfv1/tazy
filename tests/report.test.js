@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { readTransactions, splitLine } from '../src/core/csv.js';
+import { readTransactions } from '../src/core/csv.js';
+import { splitLine } from '../src/core/table.js';
 import { analyze } from '../src/core/analyze.js';
 import { buildAccountReport } from '../src/report/account.js';
 import { buildReport, ENDING, MAX_ROWS } from '../src/report/content.js';

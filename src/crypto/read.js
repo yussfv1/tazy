@@ -1,5 +1,6 @@
 // Второй файл: сколько и когда пришло на крипто-кошельки. Хватает трёх колонок: кошелёк, сумма, время.
-import { aboutAmount, aboutTime, columnNames, parseAmount, parseTime, readTable } from '../core/csv.js';
+import { aboutAmount, aboutTime, parseAmount, parseTime } from '../core/csv.js';
+import { columnNames, readTable } from '../core/table.js';
 
 export const COIN_COLUMNS = [
   {

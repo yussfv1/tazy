@@ -1,5 +1,6 @@
 // Первый экран. Файла ещё нет: открыть свой, взять пример или пройти обучение.
-import { go, openExample } from './app.js';
+import { go } from './app.js';
+import { openExample } from './files.js';
 import { app } from './state.js';
 import { el } from './dom.js';
 import { chooseFile } from './file-button.js';

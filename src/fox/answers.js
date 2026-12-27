@@ -1,6 +1,6 @@
 // Файл с правильными ответами: номер операции и пометка, подозрительная она или нет.
 // Так можно проверить пса на своих размеченных данных.
-import { chooseDelimiter, splitLine } from '../core/csv.js';
+import { chooseDelimiter, splitLine } from '../core/table.js';
 import { SUSPICIOUS } from '../core/score.js';
 
 const NO = new Set(['', '0', 'false', 'no', 'нет', 'normal', 'обычный', 'legit', 'low']);

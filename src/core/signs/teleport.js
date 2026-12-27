@@ -44,7 +44,9 @@ export default {
     for (const account of book.accounts.values()) {
       const visits = account.out.filter(row => IN_PERSON.has(row.channel) && place(row.city));
       for (const { home, away, edge: [before, after] } of findJumps(visits, account.out)) {
-        report.open('teleport', [home, ...away], { km: distance(before.city, after.city), edge: [before, after], away });
+        report.open('teleport', [home, ...away], {
+          km: distance(before.city, after.city), edge: [before, after], away,
+        });
         const gap = took(before.time, after.time), other = away[0].city;
         report.note(home, 'teleport', firstWeight, home === before
           ? `Через ${gap} с этого же счёта заплатили в городе ${other}`

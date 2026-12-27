@@ -1,5 +1,6 @@
 // Пёс сторожит файл: раз в несколько секунд смотрит, не дописали ли в него новые переводы. Сам в файл ничего не пишет.
-import { decodeFile, readTransactions } from '../core/csv.js';
+import { readTransactions } from '../core/csv.js';
+import { decodeFile } from '../core/table.js';
 
 const PAUSE = 3000;
 

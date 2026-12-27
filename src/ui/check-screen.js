@@ -1,24 +1,20 @@
 // Экран «Точность»: программа строит выдуманный город с мошенниками, пёс ищет их, а мы сверяем с правильными ответами.
 import { answersCsv, transfersCsv } from '../core/results.js';
-import { decodeFile } from '../core/csv.js';
 import { money, number, percent, times } from '../core/words.js';
-import { readAnswers } from '../fox/answers.js';
-import { addUp, checkTown, compare } from '../fox/check.js';
+import { addUp, checkTown } from '../fox/check.js';
 import { addCoins, checkCoins } from '../fox/coins.js';
 import { addRivals, checkRivals } from '../fox/rivals.js';
-import { mayReplace, onOpen, open, openRows } from './app.js';
-import { app } from './state.js';
+import { mayReplace, openRows } from './files.js';
 import { choice, download, el, fill, shown, whenShown } from './dom.js';
 import { icon } from './icons.js';
 import { menu } from './menu.js';
-import { badge } from './score.js';
+import { fact, mistakes } from './mistakes.js';
+import { ownAnswers } from './own-answers.js';
 
-const MANY = 60, SHOWN = 6;
+const MANY = 60;
 const chance = (from, to) => from + Math.floor(Math.random() * (to - from));
 // first: номер первого из шестидесяти городов, те же проверяет npm run check
-const view = { seed: chance(1000, 10_000), first: 5000, hard: false, one: null, many: null, answers: null };
-
-onOpen(() => { view.answers = null; }); // ответы были к прежнему файлу
+const view = { seed: chance(1000, 10_000), first: 5000, hard: false, one: null, many: null };
 
 export function checkScreen() {
   const screen = el('section.page');
@@ -93,17 +89,6 @@ const bars = ({ kinds }) => el('ul.bars', null, Object.entries(kinds).sort((a, b
   el('span.step', { 'aria-hidden': 'true' }, el('i.done', { style: `width:${(found / all * 100).toFixed(1)}%` })),
   el('b.num', null, `${number(found)} из ${number(all)}`))));
 
-function mistakes(title, list, onPick = null) {
-  return el('div', null, el('h3', null, title, ` ${list.length || ''}`),
-    list.length === 0 ? el('p.hint', null,
-      'Нет')
-      : el('ul.links', null, list.slice(0, SHOWN).map(({ row, kind }) => el('li', { title: row.risk.reasons[0].text },
-      badge(row.risk.score),
-      el('span', null, `${money(row.amount)}, ${kind}`,
-        onPick && [' ', el('button.link', { type: 'button', onclick: () => onPick(row) }, row.id)])))),
-    list.length > SHOWN && el('p.hint', null, `и ещё ${number(list.length - SHOWN)}`));
-}
-
 function manyTowns(refresh) {
   const { many, first, hard } = view, hint = el('p.hint', null, `Города с № ${first} по № ${first + MANY - 1}`);
   const others = () => { Object.assign(view, { first: chance(10_000, 900_000), many: null }); refresh(); };
@@ -169,36 +154,3 @@ function wrong(title, list) {
 
 const aboutWallets = ({ real, said, right }) =>
   `Кошельки: верно назвал ${number(right)} из ${number(real)}, зря связал ${number(said - right)}.`;
-
-/** Свои размеченные данные: файл с ответами к тому файлу, который сейчас открыт. */
-function ownAnswers(refresh) {
-  const input = el('input', { type: 'file', accept: '.csv,text/csv', hidden: true, onchange: async () => {
-    const { truth, known, error } = readAnswers(decodeFile(await input.files[0].arrayBuffer()));
-    const rows = app.result.rows.filter(row => known.has(row.id));
-    const problem = error
-      ?? (rows.length ? null : 'Номера операций в ответах не совпали ни с одним переводом из открытого файла.');
-    view.answers = problem ? { problem } : { ...compare(rows, truth), unknown: known.size - rows.length };
-    refresh();
-  } });
-  const { answers: show } = view;
-  const openRow = row => open('row', row.id);
-  return el('section', null,
-    el('header.page-head', null, el('h2', null, 'Ваши правильные ответы'),
-      el('button', { type: 'button', disabled: !app.result, onclick: () => input.click() }, 'Выбрать файл с ответами'),
-      input),
-    el('p.hint', null,
-      app.result
-        ? `Сверим с файлом ${app.file}. Нужны две колонки: transaction_id и пометка 1 или 0.`
-        : 'Сначала откройте файл с переводами, потом дайте к нему ответы.'),
-    show && (show.problem ? el('p.trouble', { role: 'alert' }, show.problem) : [
-      el('dl.facts', null,
-        fact(`${number(show.found)} из ${number(show.hidden)}`, 'нашёл'),
-        fact(number(show.extra.length), 'ложных тревог')),
-      (show.unknown > 0 || show.count < app.result.rows.length)
-        && el('p.hint', null, `Сверили ${number(show.count)} из ${number(app.result.rows.length)} переводов файла.`
-          + `${show.unknown ? ` Ещё ${number(show.unknown)} из ответов в этом файле нет.` : ''}`),
-      el('div.halves', null, mistakes('Пропустил', show.missed, openRow),
-        mistakes('Ложные тревоги', show.extra, openRow))]));
-}
-
-const fact = (value, name) => el('div', null, el('dt', null, name), el('dd', null, value));

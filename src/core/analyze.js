@@ -8,7 +8,7 @@ import { combine, levelOf, topReasons, SUSPICIOUS } from './score.js';
 import { calmReasons } from './calm.js';
 import { NOSE } from './nose.js';
 import { describeCases } from './cases.js';
-import { scoreAccounts } from './roles.js';
+import { scoreAccounts } from './accounts.js';
 import { findGroups } from './groups.js';
 
 /** @param {object[]} rows переводы из readTransactions(), по порядку времени */

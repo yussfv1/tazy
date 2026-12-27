@@ -1,7 +1,8 @@
 // Экран «Переводы»: главные числа файла и вся таблица.
 import { rowParts, search } from '../core/search.js';
 import { fullPeriod, money, number, plural } from '../core/words.js';
-import { onOpen, open } from './app.js';
+import { open } from './app.js';
+import { onOpen } from './files.js';
 import { app } from './state.js';
 import { choice, el } from './dom.js';
 import { icon } from './icons.js';

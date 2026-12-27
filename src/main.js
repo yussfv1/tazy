@@ -1,5 +1,6 @@
 // Начало приложения: панель слева, переключение экранов, перетаскивание файла.
-import { closeError, onChange, onLosingMarks, openFile, openFromAddress, openHandle, redraw } from './ui/app.js';
+import { onChange, openFromAddress, redraw } from './ui/app.js';
+import { closeError, onLosingMarks, openFile, openHandle } from './ui/files.js';
 import { ask } from './ui/ask.js';
 import { app } from './ui/state.js';
 import { onPost } from './ui/desk.js';

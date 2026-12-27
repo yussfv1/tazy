@@ -9,7 +9,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { analyze } from '../src/core/analyze.js';
-import { decodeFile, readTransactions } from '../src/core/csv.js';
+import { readTransactions } from '../src/core/csv.js';
+import { decodeFile } from '../src/core/table.js';
 import { addUp, compare } from '../src/fox/check.js';
 
 const FIRST = 21, COUNT = 40; // файлы с 21 по 60: их мы открыли один раз, когда «мозг» был уже готов

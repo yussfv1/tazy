@@ -1,7 +1,8 @@
 // Каркас приложения: слева разделы, внизу обучение и открытый файл. На телефоне разделы стоят строкой снизу.
 import { number, transfers } from '../core/words.js';
 import { head } from '../dog/drawing.js';
-import { forgetFile, go, mayReplace, openCoinsExample } from './app.js';
+import { go } from './app.js';
+import { forgetFile, mayReplace, openCoinsExample } from './files.js';
 import { app } from './state.js';
 import { chooseCoins } from './coins-box.js';
 import { drawing, el, fill } from './dom.js';

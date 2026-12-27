@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { decodeFile, parseTime, readTransactions } from '../src/core/csv.js';
+import { parseTime, readTransactions } from '../src/core/csv.js';
+import { decodeFile } from '../src/core/table.js';
 import { analyze } from '../src/core/analyze.js';
 import { stamp } from '../src/core/words.js';
 

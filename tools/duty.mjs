@@ -4,7 +4,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { analyze } from '../src/core/analyze.js';
-import { decodeFile, readTransactions } from '../src/core/csv.js';
+import { readTransactions } from '../src/core/csv.js';
+import { decodeFile } from '../src/core/table.js';
 import { MINUTE, plural, times } from '../src/core/words.js';
 import { Duty } from '../src/dog/duty.js';
 import { Town } from '../src/fox/town.js';

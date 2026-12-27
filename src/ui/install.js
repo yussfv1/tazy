@@ -1,5 +1,5 @@
 // Установка на компьютер, быстрый запуск без интернета и открытие CSV двойным кликом.
-import { openHandle } from './app.js';
+import { openHandle } from './files.js';
 import { el } from './dom.js';
 import { app } from './state.js';
 

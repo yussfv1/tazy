@@ -34,7 +34,10 @@ function build() {
   const pages = readFileSync(result, 'latin1').match(/\/Type\s*\/Page\b/g).length;
   const empty = text.match(/\*вписать[^*]*\*/g) ?? [];
   console.log(`docs/tazy.pdf готов, страниц ${pages}`);
-  if (pages > MAX_PAGES) console.log(`Можно не больше ${MAX_PAGES}: сократите текст в docs/pdf.md`);
+  if (pages > MAX_PAGES) {
+    console.log(`Можно не больше ${MAX_PAGES}: сократите текст в docs/pdf.md`);
+    process.exitCode = 1; // чтобы это не проскочило незамеченным
+  }
   if (empty.length) console.log(`Ещё не вписано: ${empty.join(', ')}`);
 }
 

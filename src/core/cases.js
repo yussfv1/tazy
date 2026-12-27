@@ -1,5 +1,7 @@
 // Дела: каждую найденную схему превращаем в понятную карточку с заголовком, историей и советом.
-import { clock, day, duration, gap, money, number, people, percent, plural, share, times, took, transfers } from './words.js';
+import {
+  clock, day, duration, gap, money, number, people, percent, plural, share, times, took, transfers,
+} from './words.js';
 import { distinct, groupBy, highest, total } from './ledger.js';
 import { moneyNow } from './money-now.js';
 import { NOSE } from './nose.js';
@@ -47,7 +49,9 @@ const TEXT = {
   chain: (item, rows) => {
     const branches = distinct(rows.filter(row => row.from === rows[0].from), 'to');
     const passed = plural(middlemen(rows), 'счёт', 'счёта', 'счетов');
-    const way = branches > 1 ? `разошлись на ${plural(branches, 'часть', 'части', 'частей')} и прошли через ${passed}` : `прошли через ${passed}`;
+    const way = branches > 1
+      ? `разошлись на ${plural(branches, 'часть', 'части', 'частей')} и прошли через ${passed}`
+      : `прошли через ${passed}`;
     return {
       title: `Цепочка: ${transfers(rows.length)}`,
       story: `${money(sentFirst(rows))} за ${span(rows)} ${way}. ${longestStop(item, rows)}${cashOut(rows)}`,
@@ -119,10 +123,14 @@ const TEXT = {
   copy: ({ way }, rows) => {
     const paid = repeated(rows, way), senders = distinct(paid, 'from'), who = people(senders), [{ from, to }] = rows;
     const story = {
-      cards: () => `С ${plural(senders, 'карты', 'карт', 'карт')} за ${span(rows)} заплатили в одном месте одно и то же: ${steps(rows)}. Так проверяют, работают ли украденные карты.`,
-      prepay: () => `${who} отправили одни и те же суммы одним и тем же счетам: ${steps(rows)}. Так тянут «предоплату»: каждый раз просят всё больше.`,
-      bills: () => `${who} оплатили один и тот же список счетов: ${steps(rows)}. Похоже, платежи за них составил кто-то один.`,
-      probe: () => `${who} отправили на счёт ${to} сначала мелочь, а потом крупные суммы, всего ${money(total(paid))}. Так проверяют доступ к чужому счёту, прежде чем забрать всё.`,
+      cards: () =>
+        `С ${plural(senders, 'карты', 'карт', 'карт')} за ${span(rows)} заплатили в одном месте одно и то же: ${steps(rows)}. Так проверяют, работают ли украденные карты.`,
+      prepay: () =>
+        `${who} отправили одни и те же суммы одним и тем же счетам: ${steps(rows)}. Так тянут «предоплату»: каждый раз просят всё больше.`,
+      bills: () =>
+        `${who} оплатили один и тот же список счетов: ${steps(rows)}. Похоже, платежи за них составил кто-то один.`,
+      probe: () =>
+        `${who} отправили на счёт ${to} сначала мелочь, а потом крупные суммы, всего ${money(total(paid))}. Так проверяют доступ к чужому счёту, прежде чем забрать всё.`,
     }[way]();
     const ask = {
       cards: `Спросите владельца ${from}, где сейчас его карта`,
@@ -204,5 +212,7 @@ const TEXT = {
 /** Сколько потратили не в своём городе: по каждому городу отдельно. */
 function elsewhere(rows) {
   const cities = [...groupBy(rows, row => row.city)].map(([city, own]) => `${city}, ${money(total(own))}`);
-  return cities.length > 1 ? `Платили в разных городах: ${cities.join('; ')}.` : `Всего не в своём городе ушло ${money(total(rows))}.`;
+  return cities.length > 1
+    ? `Платили в разных городах: ${cities.join('; ')}.`
+    : `Всего не в своём городе ушло ${money(total(rows))}.`;
 }

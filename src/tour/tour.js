@@ -1,6 +1,6 @@
 // Обучение: сначала короткое вступление, потом одно настоящее дело из примера своими руками.
 // Если у человека открыт свой файл, прячем его на это время и возвращаем в конце.
-import { bringBack, onOpen, openExample, putAside } from '../ui/app.js';
+import { bringBack, onOpen, openExample, putAside } from '../ui/files.js';
 import { app } from '../ui/state.js';
 import { chooseFile } from '../ui/file-button.js';
 import { pausePost } from '../ui/post-watch.js';

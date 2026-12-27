@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Приложение может обращаться только к своим файлам. Таблица с переводами остаётся на компьютере. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NP1d27EP1M1jIeZyhPbz2LxvQn/DApCoTs5Ka7cEyOw='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-taULS0gilCfv6ssd4NBCFeO9LhI1UEBoRlxeQ74RyFI='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Тазы</title>
   <meta name="description" content="Находит подозрительные переводы, показывает путь денег и объясняет, почему">
   <meta name="theme-color" content="#f4f5f7">
@@ -4006,7 +4006,9 @@ const standard = {
     for (const account of book.accounts.values()) {
       const visits = account.out.filter(row => IN_PERSON.has(row.channel) && place(row.city));
       for (const { home, away, edge: [before, after] } of findJumps(visits, account.out)) {
-        report.open('teleport', [home, ...away], { km: distance(before.city, after.city), edge: [before, after], away });
+        report.open('teleport', [home, ...away], {
+          km: distance(before.city, after.city), edge: [before, after], away,
+        });
         const gap = took(before.time, after.time), other = away[0].city;
         report.note(home, 'teleport', firstWeight, home === before
           ? `Через ${gap} с этого же счёта заплатили в городе ${other}`
@@ -4436,13 +4438,10 @@ return { moneyNow };
 
 // src/core/roles.js
 const src_core_roles_js = (() => {
-// Риск счёта. Он зависит от роли в деле: тот, кто первым отправил деньги, скорее всего пострадавший,
-// а не мошенник. Поэтому у начала следа риск средний и совет «спросить владельца», а не высокий.
-const { after, clock, gap, lowerFirst, money, people, percent, plural, share, times, took, transfers } = src_core_words_js;
+// Кем был каждый счёт в деле: начало следа, посредник, сборщик. Из ролей accounts.js складывает риск счёта.
+const { after, clock, gap, money, people, percent, plural, share, times, took, transfers } = src_core_words_js;
 const { distinct, groupBy, total } = src_core_ledger_js;
-const { QUIET, ROLE_WEIGHT, VICTIM_LIMIT } = src_core_nose_js;
 const { repeated } = src_core_signs_copy_js;
-const { combine, levelOf, mainReason, topReasons } = src_core_score_js;
 
 const ROLES = {
   start: 'начало следа', transit: 'посредник', end: 'конец следа', collector: 'сборщик', payer: 'платил сборщику',
@@ -4456,38 +4455,13 @@ const ROLES = {
 // Эти люди скорее сами пострадали: им звонят, а не подозревают
 const VICTIMS = new Set(['start', 'payer', 'lured', 'tested', 'doubled', 'spike', 'odd', 'receiver']);
 
-function scoreAccounts(book, cases) {
-  const notes = new Map(), casesOf = new Map();
-  for (const item of cases) {
-    item.roles = Object.create(null); // кем был счёт именно в этом деле
-    item.suspects = new Set(); // кто двигал чужие деньги: по ним дела связываются в группы
-    BY_KIND[item.kind]?.(item, (id, role, text) => {
-      if (!notes.has(id)) notes.set(id, []);
-      const say = typeof text === 'function' ? text : () => text; // в тексте есть номер другого счёта
-      notes.get(id).push({ role, weight: ROLE_WEIGHT[role], text: say(hub => hub), say, item });
-      item.roles[id] ??= ROLES[role];
-      if (!VICTIMS.has(role)) item.suspects.add(id);
-    });
-    for (const id of item.accounts) casesOf.set(id, [...(casesOf.get(id) ?? []), item]);
-  }
-
-  for (const account of book.accounts.values()) {
-    const found = oncePerRole(notes.get(account.id) ?? []), strange = strangest(account);
-    const reasons = found.length ? topReasons(found) : calmAccount(account, strange);
-    const score = found.length ? accountScore(found) : Math.min(QUIET.limit, Math.round(strange.score));
-    account.risk = { score, level: levelOf(score), reasons };
-    account.notes = found; // всё, что известно про счёт: по одной записи на дело
-    account.role = ROLES[found[0]?.role ?? (account.shop ? 'shop' : 'plain')];
-    account.victim = found.some(item => item.role !== 'receiver') && found.every(item => VICTIMS.has(item.role));
-    account.cases = casesOf.get(account.id) ?? [];
-  }
-}
-
+/** Для каждого вида дела: раздаёт роли через note(счёт, роль, текст). */
 const BY_KIND = {
   bait({ rows, hub, till = hub, given }, note) {
     const gone = rows.filter(row => row.from === hub && !given.includes(row));
     const back = rows.filter(row => row.to === till), came = money(total(back));
-    note(hub, 'bait', `Раздал людям небольшие суммы, а они ${till === hub ? 'прислали ему' : 'отправили на другой счёт'} ${came}`);
+    note(hub, 'bait',
+      `Раздал людям небольшие суммы, а они ${till === hub ? 'прислали ему' : 'отправили на другой счёт'} ${came}`);
     if (till !== hub) note(till, 'collector', `Сюда прислали ${came} те, кому перед этим показали лёгкую прибыль`);
     for (const row of back)
       note(row.from, 'lured', `Получил немного, а потом отправил ${money(row.amount)}. Возможно, человека обманули`);
@@ -4513,13 +4487,17 @@ const BY_KIND = {
         `Почти одновременно получил деньги от ${plural(own.length, 'счёта', 'счетов', 'счетов')}, вместе ${money(total(own))}`);
   },
   path({ rows, walkers }, note) {
-    const own = rows.filter(row => walkers.includes(row.from)), others = plural(walkers.length - 1, 'человек', 'человека', 'человек');
+    const own = rows.filter(row => walkers.includes(row.from));
+    const others = plural(walkers.length - 1, 'человек', 'человека', 'человек');
     for (const [id, sent] of groupBy(own, row => row.from))
-      note(id, 'lured', `Отправил ${money(total(sent))} по тем же счетам, что и ещё ${others}. Возможно, человека обманули`);
+      note(id, 'lured',
+        `Отправил ${money(total(sent))} по тем же счетам, что и ещё ${others}. Возможно, человека обманули`);
     for (const [id, came] of groupBy(own, row => row.to))
-      note(id, 'guide', `Сюда по очереди заплатили ${people(distinct(came, 'from'))}, которых вели по одним и тем же счетам: ${money(total(came))}`);
+      note(id, 'guide',
+        `Сюда по очереди заплатили ${people(distinct(came, 'from'))}, которых вели по одним и тем же счетам: ${money(total(came))}`);
     for (const row of rows) if (!walkers.includes(row.from)) {
-      if (walkers.includes(row.to)) note(row.from, 'guide', 'Отправлял небольшие суммы людям, которых потом вели по одним и тем же счетам');
+      if (walkers.includes(row.to))
+        note(row.from, 'guide', 'Отправлял небольшие суммы людям, которых потом вели по одним и тем же счетам');
       else note(row.to, 'end', gathered(row.from, row));
     }
   },
@@ -4538,13 +4516,15 @@ const BY_KIND = {
       else if (way === 'probe')
         note(id, 'lured',
           `Отправил ${money(own[0].amount)}, а потом ${money(total(own.slice(1)))} на тот же счёт. Так же сделали ещё ${also}. Возможно, доступ к счёту украли`);
-      else note(id, 'lured', `Отправил ${money(total(own))} по тем же шагам, что и ещё ${also}. Возможно, человека обманули`);
+      else note(id, 'lured',
+        `Отправил ${money(total(own))} по тем же шагам, что и ещё ${also}. Возможно, человека обманули`);
     }
     for (const row of rows) if (!paid.includes(row)) note(row.to, 'end', gathered(row.from, row));
     for (const [id, own] of groupBy(paid, row => row.to)) {
       const from = plural(distinct(own, 'from'), 'человека', 'человек', 'человек'), sum = money(total(own));
       if (way === 'cards') note(id, 'receiver', 'Здесь проверяли чужие карты. Владелец мог об этом не знать');
-      else if (way === 'probe') note(id, 'end', `Получил от ${from} сначала мелочь, а потом крупные суммы, вместе ${sum}`);
+      else if (way === 'probe') note(id, 'end',
+        `Получил от ${from} сначала мелочь, а потом крупные суммы, вместе ${sum}`);
       else note(id, 'receiver', `Получил одинаковые платежи от ${from}, вместе ${sum}`);
     }
   },
@@ -4554,7 +4534,8 @@ const BY_KIND = {
     if (hub) {
       note(hub, 'ring', `Отправил деньги, и ${people(rows.length / 2)} вернули их, оставив себе по ${percent(fee)}`);
       for (const row of rows) if (row.to === hub)
-        note(row.from, 'ring', `Вернул почти всё, что получил, ${money(row.amount)}, и оставил себе ${percent(fee)}, как и остальные`);
+        note(row.from, 'ring',
+          `Вернул почти всё, что получил, ${money(row.amount)}, и оставил себе ${percent(fee)}, как и остальные`);
     } else for (const row of rows)
       note(row.from, 'ring', `Через этот счёт деньги прошли по кругу и вернулись: ${money(row.amount)}`);
   },
@@ -4619,54 +4600,7 @@ function noteTrail({ rows }, note) {
     }
   }
 }
-
-/**
- * Одну и ту же роль считаем один раз, по делу с самой большой суммой. У повторов вес ноль, поэтому на экране
- * его не видно.
- */
-function oncePerRole(notes) {
-  const seen = new Set();
-  return [...notes].sort((a, b) => b.weight - a.weight || b.item.amount - a.item.amount)
-    .map(note => {
-      const again = seen.has(note.role);
-      seen.add(note.role);
-      return again ? { ...note, weight: 0 } : note;
-    });
-}
-
-/** Возможного пострадавшего держим на среднем уровне. */
-function accountScore(notes) {
-  const score = combine(notes);
-  return notes.every(item => VICTIMS.has(item.role)) ? Math.min(score, VICTIM_LIMIT) : score;
-}
-
-/** Самая странная операция счёта без дел. От неё идёт оценка, но до тревоги она не доходит. */
-function strangest({ shop, in: income, out }) {
-  let best = { row: null, score: 0, own: true };
-  if (shop) return best;
-  for (const [rows, share, own] of [[out, QUIET.out, true], [income, QUIET.in, false]]) {
-    for (const row of rows) if (row.risk.score * share > best.score) best = { row, score: row.risk.score * share, own };
-  }
-  return best;
-}
-
-function calmAccount(account, { row, own }) {
-  const reasons = [];
-  if (account.shop) reasons.push(`Похож на магазин: ему платят ${people(distinct(account.in, 'from'))}`);
-  else if (account.out.length) {
-    const usual = [...account.out].sort((a, b) => a.amount - b.amount)[account.out.length >> 1].amount;
-    reasons.push(
-      `Отправил ${transfers(account.out.length)}${account.out.length > 1 ? ', обычная сумма около' : ' на'} ${money(usual)}`);
-  } else reasons.push(`Только получал деньги: ${transfers(account.in.length)} на ${money(total(account.in))}`);
-  if (row) {
-    const text = mainReason(row.risk.reasons).text;
-    reasons.unshift(`${own ? 'Есть необычная операция' : 'Пришёл необычный перевод'} ${row.id}: ${lowerFirst(text)}`);
-    if (row.risk.alibi) reasons.splice(1, 0, row.risk.reasons[0].text);
-  }
-  else if (!account.shop) reasons.push('Ни в одной подозрительной схеме не участвует');
-  return reasons.map(text => ({ role: 'plain', weight: 0, text }));
-}
-return { scoreAccounts, sentFirst };
+return { ROLES, VICTIMS, BY_KIND, sentFirst };
 })();
 
 // src/core/cases.js
@@ -4720,7 +4654,9 @@ const TEXT = {
   chain: (item, rows) => {
     const branches = distinct(rows.filter(row => row.from === rows[0].from), 'to');
     const passed = plural(middlemen(rows), 'счёт', 'счёта', 'счетов');
-    const way = branches > 1 ? `разошлись на ${plural(branches, 'часть', 'части', 'частей')} и прошли через ${passed}` : `прошли через ${passed}`;
+    const way = branches > 1
+      ? `разошлись на ${plural(branches, 'часть', 'части', 'частей')} и прошли через ${passed}`
+      : `прошли через ${passed}`;
     return {
       title: `Цепочка: ${transfers(rows.length)}`,
       story: `${money(sentFirst(rows))} за ${span(rows)} ${way}. ${longestStop(item, rows)}${cashOut(rows)}`,
@@ -4792,10 +4728,14 @@ const TEXT = {
   copy: ({ way }, rows) => {
     const paid = repeated(rows, way), senders = distinct(paid, 'from'), who = people(senders), [{ from, to }] = rows;
     const story = {
-      cards: () => `С ${plural(senders, 'карты', 'карт', 'карт')} за ${span(rows)} заплатили в одном месте одно и то же: ${steps(rows)}. Так проверяют, работают ли украденные карты.`,
-      prepay: () => `${who} отправили одни и те же суммы одним и тем же счетам: ${steps(rows)}. Так тянут «предоплату»: каждый раз просят всё больше.`,
-      bills: () => `${who} оплатили один и тот же список счетов: ${steps(rows)}. Похоже, платежи за них составил кто-то один.`,
-      probe: () => `${who} отправили на счёт ${to} сначала мелочь, а потом крупные суммы, всего ${money(total(paid))}. Так проверяют доступ к чужому счёту, прежде чем забрать всё.`,
+      cards: () =>
+        `С ${plural(senders, 'карты', 'карт', 'карт')} за ${span(rows)} заплатили в одном месте одно и то же: ${steps(rows)}. Так проверяют, работают ли украденные карты.`,
+      prepay: () =>
+        `${who} отправили одни и те же суммы одним и тем же счетам: ${steps(rows)}. Так тянут «предоплату»: каждый раз просят всё больше.`,
+      bills: () =>
+        `${who} оплатили один и тот же список счетов: ${steps(rows)}. Похоже, платежи за них составил кто-то один.`,
+      probe: () =>
+        `${who} отправили на счёт ${to} сначала мелочь, а потом крупные суммы, всего ${money(total(paid))}. Так проверяют доступ к чужому счёту, прежде чем забрать всё.`,
     }[way]();
     const ask = {
       cards: `Спросите владельца ${from}, где сейчас его карта`,
@@ -4877,9 +4817,97 @@ const TEXT = {
 /** Сколько потратили не в своём городе: по каждому городу отдельно. */
 function elsewhere(rows) {
   const cities = [...groupBy(rows, row => row.city)].map(([city, own]) => `${city}, ${money(total(own))}`);
-  return cities.length > 1 ? `Платили в разных городах: ${cities.join('; ')}.` : `Всего не в своём городе ушло ${money(total(rows))}.`;
+  return cities.length > 1
+    ? `Платили в разных городах: ${cities.join('; ')}.`
+    : `Всего не в своём городе ушло ${money(total(rows))}.`;
 }
 return { describeCases, askOwner };
+})();
+
+// src/core/accounts.js
+const src_core_accounts_js = (() => {
+// Риск счёта. Он зависит от роли в деле: тот, кто первым отправил деньги, скорее всего пострадавший,
+// а не мошенник. Поэтому у начала следа риск средний и совет «спросить владельца», а не высокий.
+const { lowerFirst, money, people, transfers } = src_core_words_js;
+const { distinct, total } = src_core_ledger_js;
+const { QUIET, ROLE_WEIGHT, VICTIM_LIMIT } = src_core_nose_js;
+const { combine, levelOf, mainReason, topReasons } = src_core_score_js;
+const { BY_KIND, ROLES, VICTIMS } = src_core_roles_js;
+
+function scoreAccounts(book, cases) {
+  const notes = new Map(), casesOf = new Map();
+  for (const item of cases) {
+    item.roles = Object.create(null); // кем был счёт именно в этом деле
+    item.suspects = new Set(); // кто двигал чужие деньги: по ним дела связываются в группы
+    BY_KIND[item.kind]?.(item, (id, role, text) => {
+      if (!notes.has(id)) notes.set(id, []);
+      const say = typeof text === 'function' ? text : () => text; // в тексте есть номер другого счёта
+      notes.get(id).push({ role, weight: ROLE_WEIGHT[role], text: say(hub => hub), say, item });
+      item.roles[id] ??= ROLES[role];
+      if (!VICTIMS.has(role)) item.suspects.add(id);
+    });
+    for (const id of item.accounts) casesOf.set(id, [...(casesOf.get(id) ?? []), item]);
+  }
+
+  for (const account of book.accounts.values()) {
+    const found = oncePerRole(notes.get(account.id) ?? []), strange = strangest(account);
+    const reasons = found.length ? topReasons(found) : calmAccount(account, strange);
+    const score = found.length ? accountScore(found) : Math.min(QUIET.limit, Math.round(strange.score));
+    account.risk = { score, level: levelOf(score), reasons };
+    account.notes = found; // всё, что известно про счёт: по одной записи на дело
+    account.role = ROLES[found[0]?.role ?? (account.shop ? 'shop' : 'plain')];
+    account.victim = found.some(item => item.role !== 'receiver') && found.every(item => VICTIMS.has(item.role));
+    account.cases = casesOf.get(account.id) ?? [];
+  }
+}
+
+/**
+ * Одну и ту же роль считаем один раз, по делу с самой большой суммой. У повторов вес ноль, поэтому на экране
+ * его не видно.
+ */
+function oncePerRole(notes) {
+  const seen = new Set();
+  return [...notes].sort((a, b) => b.weight - a.weight || b.item.amount - a.item.amount)
+    .map(note => {
+      const again = seen.has(note.role);
+      seen.add(note.role);
+      return again ? { ...note, weight: 0 } : note;
+    });
+}
+
+/** Возможного пострадавшего держим на среднем уровне. */
+function accountScore(notes) {
+  const score = combine(notes);
+  return notes.every(item => VICTIMS.has(item.role)) ? Math.min(score, VICTIM_LIMIT) : score;
+}
+
+/** Самая странная операция счёта без дел. От неё идёт оценка, но до тревоги она не доходит. */
+function strangest({ shop, in: income, out }) {
+  let best = { row: null, score: 0, own: true };
+  if (shop) return best;
+  for (const [rows, share, own] of [[out, QUIET.out, true], [income, QUIET.in, false]]) {
+    for (const row of rows) if (row.risk.score * share > best.score) best = { row, score: row.risk.score * share, own };
+  }
+  return best;
+}
+
+function calmAccount(account, { row, own }) {
+  const reasons = [];
+  if (account.shop) reasons.push(`Похож на магазин: ему платят ${people(distinct(account.in, 'from'))}`);
+  else if (account.out.length) {
+    const usual = [...account.out].sort((a, b) => a.amount - b.amount)[account.out.length >> 1].amount;
+    reasons.push(
+      `Отправил ${transfers(account.out.length)}${account.out.length > 1 ? ', обычная сумма около' : ' на'} ${money(usual)}`);
+  } else reasons.push(`Только получал деньги: ${transfers(account.in.length)} на ${money(total(account.in))}`);
+  if (row) {
+    const text = mainReason(row.risk.reasons).text;
+    reasons.unshift(`${own ? 'Есть необычная операция' : 'Пришёл необычный перевод'} ${row.id}: ${lowerFirst(text)}`);
+    if (row.risk.alibi) reasons.splice(1, 0, row.risk.reasons[0].text);
+  }
+  else if (!account.shop) reasons.push('Ни в одной подозрительной схеме не участвует');
+  return reasons.map(text => ({ role: 'plain', weight: 0, text }));
+}
+return { scoreAccounts };
 })();
 
 // src/core/groups.js
@@ -4968,7 +4996,7 @@ const { combine, levelOf, topReasons, SUSPICIOUS } = src_core_score_js;
 const { calmReasons } = src_core_calm_js;
 const { NOSE } = src_core_nose_js;
 const { describeCases } = src_core_cases_js;
-const { scoreAccounts } = src_core_roles_js;
+const { scoreAccounts } = src_core_accounts_js;
 const { findGroups } = src_core_groups_js;
 
 /** @param {object[]} rows переводы из readTransactions(), по порядку времени */
@@ -5021,306 +5049,6 @@ function summarize(rows, book, cases) {
   };
 }
 return { analyze };
-})();
-
-// src/core/csv.js
-const src_core_csv_js = (() => {
-// Чтение файла с переводами: разделители, кавычки, проверка колонок и каждой строки.
-// Строка с ошибкой не роняет приложение: её пропускаем и показываем человеку, что в ней не так.
-const { MINUTE, plural } = src_core_words_js;
-
-const COLUMNS = [
-  { key: 'transaction_id', title: 'Номер операции', example: 'T000123' },
-  { key: 'timestamp', title: 'Дата и время', example: '2026-11-14 03:12:45' },
-  { key: 'sender_account', title: 'Счёт отправителя', example: 'ACC0042' },
-  { key: 'receiver_account', title: 'Счёт получателя', example: 'ACC0187' },
-  { key: 'amount', title: 'Сумма в тенге', example: '49900' },
-  { key: 'channel', title: 'Канал: mobile, atm, card, web', example: 'mobile' },
-  { key: 'city', title: 'Город операции', example: 'Актобе' },
-  { key: 'sender_account_age_days', title: 'Возраст счёта отправителя, дней', example: '12' },
-];
-
-const DELIMITERS = [',', ';', '\t', '|'];
-const MAX_PROBLEMS = 200;
-const MAX_AMOUNT = 1e12; // триллион тенге: таких переводов не бывает, это сбой в файле
-
-/** Байты файла в текст. Excel в Казахстане часто сохраняет CSV в кодировке Windows-1251. */
-function decodeFile(buffer) {
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
-  } catch {
-    return new TextDecoder('windows-1251').decode(buffer);
-  }
-}
-
-/** Банковские переводы. */
-const readTransactions = text => readTable(text, COLUMNS, readRow);
-
-/**
- * Разбирает текст CSV.
- * @param columns какие колонки нужны: { key, names }, где names это другие названия той же колонки
- * @param read превращает значения одной строки в { row } или { problem }
- * @returns {{rows: object[], problems: {line: number, text: string}[], problemCount: number, error: string|null}}
- * error не пустой, если файл прочитать нельзя совсем.
- */
-function readTable(text, columns, read) {
-  const fail = error => ({ rows: [], problems: [], problemCount: 0, error });
-  const clean = String(text ?? '').replace(/^\uFEFF/, '');
-
-  if (!clean.trim()) return fail('Файл пустой. Нужна таблица с переводами в формате CSV.');
-  if (clean.startsWith('PK') || clean.includes('\u0000')) {
-    return fail('Это не CSV. Если таблица открыта в Excel, сохраните её как «CSV (разделители — запятые)».');
-  }
-
-  const lines = splitLines(clean), { top, delimiter, header } = readTop(lines);
-  if (top < 0) return fail('В файле нет шапки с названиями колонок.');
-  const find = ({ key, names = [] }) => header.findIndex(name => name === key || names.includes(name));
-  const missing = columns.filter(column => find(column) < 0);
-  if (missing.length) {
-    return fail(`В файле не хватает колонок: ${missing.map(column => column.key).join(', ')}.`);
-  }
-
-  const place = Object.fromEntries(columns.map(column => [column.key, find(column)])), [{ key: first }] = columns;
-  const twice = Object.values(place).find(at => header.lastIndexOf(header[at]) !== at);
-  if (twice !== undefined) return fail(`Колонка ${header[twice]} встречается дважды, и непонятно, какой верить.`);
-  const rows = [], problems = [], seen = new Set();
-  let problemCount = 0;
-
-  for (let i = top + 1; i < lines.length; i++) {
-    const { cells, open } = splitLine(lines[i], delimiter);
-    if (!cells.some(cell => cell.trim())) continue; // пустая строка или хвост «;;;;» из Excel
-    const value = key => tidy(cells[place[key]]);
-    const broken = open
-      ? `${value(first)}: кавычка открыта, но не закрыта`
-      : wrongLength(cells, header.length, value(first));
-    const result = broken ? { problem: broken } : read(value, seen, i + 1);
-    if (result.problem) {
-      problemCount++;
-      if (problems.length < MAX_PROBLEMS) problems.push({ line: i + 1, text: result.problem });
-      continue;
-    }
-    seen.add(result.row.id);
-    rows.push(result.row);
-  }
-
-  if (!rows.length) {
-    const why = problemCount
-      ? 'Ни одну строку не получилось прочитать.'
-      : 'В файле только названия колонок, а переводов нет.';
-    return { ...fail(why), problems, problemCount };
-  }
-  rows.sort((a, b) => a.time - b.time || (a.id < b.id ? -1 : 1));
-  return { rows, problems, problemCount, error: null };
-}
-
-/** Названия колонок из шапки: по ним видно, что это за файл. */
-const columnNames = text => readTop(splitLines(text.replace(/^\uFEFF/, '').slice(0, 4000))).header;
-
-function readTop(lines) {
-  const top = lines.findIndex(line => line.trim() && !/^"?sep=/i.test(line)); // «sep=;» Excel иногда пишет над шапкой
-  if (top < 0) return { top, header: [] };
-  const delimiter = chooseDelimiter(lines[top]);
-  return { top, delimiter, header: withoutTail(splitLine(lines[top], delimiter).cells).map(normalizeName) };
-}
-
-const splitLines = text => text.split(/\r\n|\n|\r/);
-
-/** Если значений меньше или больше, чем колонок, данные сдвинулись. Такую строку молча принимать нельзя. */
-function wrongLength(cells, columns, name) {
-  const count = cells.length < columns ? cells.length : withoutTail(cells).length;
-  if (count === columns || (count < columns && cells.length >= columns)) return null;
-  const guess = count < columns ? 'похоже, она обрезана' : 'похоже, внутри значения лишний разделитель';
-  return `${name}: в строке ${plural(count, 'значение', 'значения', 'значений')} вместо ${columns}, ${guess}`;
-}
-
-function readRow(value, seen) {
-  const id = value('transaction_id'), from = value('sender_account'), to = value('receiver_account');
-  const when = value('timestamp'), sum = value('amount');
-  const time = parseTime(when), amount = parseAmount(sum);
-  const age = value('sender_account_age_days');
-
-  if (!id) return { problem: 'нет номера операции' };
-  // номер попадёт в results.csv как есть, а Excel по знаку «=» запустил бы его как формулу
-  if (/^(=|@|[+-]\D)/.test(id)) return { problem: `номер «${id}» похож на формулу Excel` };
-  if (seen.has(id)) return { problem: `номер ${id} уже встречался выше` };
-  if (!from || !to) return { problem: `${id}: не указан счёт отправителя или получателя` };
-  if (time === null) return { problem: `${id}: ${aboutTime(when)}` };
-  if (amount === null) return { problem: `${id}: ${aboutAmount(sum)}` };
-
-  return {
-    row: {
-      id, time, from, to, amount,
-      channel: value('channel').toLowerCase(),
-      city: value('city'),
-      age: /^\d+([.,]0+)?$/.test(age) ? Number.parseInt(age, 10) : null, // «365.0» пишет Python
-    },
-  };
-}
-
-const HOME = 5 * 60; // время Казахстана: UTC+5, в минутах
-
-/**
- * «2026-11-14 03:12:45» или «14.11.2026 03:12» в миллисекунды. Время без пояса уже местное.
- * Если пояс указан («Z», «+03:00»), переводим на время Казахстана: иначе дневные переводы попали бы в ночные.
- */
-function parseTime(text) {
-  const clock = '[ T]+(\\d{1,2}):(\\d{2})(?::(\\d{2})(?:\\.(\\d+))?)?(Z|[+-]\\d{2}:?\\d{2})?$';
-  const iso = new RegExp(`^(\\d{4})-(\\d{1,2})-(\\d{1,2})${clock}`).exec(text);
-  const local = iso ? null : new RegExp(`^(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})${clock}`).exec(text);
-  if (!iso && !local) return null;
-
-  const [year, month, day] = iso ? [iso[1], iso[2], iso[3]] : [local[3], local[2], local[1]];
-  const [hour, minute, second] = (iso ?? local).slice(4, 7).map(part => Number(part ?? 0));
-  const thousandths = Math.floor(Number(`0.${(iso ?? local)[7] ?? 0}`) * 1000);
-  const time = Date.UTC(year, month - 1, day, hour, minute, second, thousandths), check = new Date(time);
-  const real = check.getUTCMonth() === month - 1
-    && check.getUTCDate() === Number(day)
-    && hour < 24
-    && minute < 60
-    && second < 60;
-  const shift = shiftHome((iso ?? local)[8]);
-  return real && shift !== null ? time + shift : null;
-}
-
-/** На сколько сдвинуть время с таким поясом, чтобы получилось местное. null: таких поясов не бывает. */
-function shiftHome(zone) {
-  if (!zone) return 0;
-  const [, sign, hours, minutes] = /^([+-])(\d{2}):?(\d{2})$/.exec(zone) ?? ['', '+', 0, 0]; // «Z» это нулевой пояс
-  if (hours > 14 || minutes > 59) return null;
-  return (HOME - Number(`${sign}1`) * (hours * 60 + Number(minutes))) * MINUTE;
-}
-
-function aboutTime(text) {
-  if (!text) return 'не указана дата';
-  if (/^(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\.\d{1,2}\.\d{4})$/.test(text)) return `в дате «${text}» нет времени`;
-  return `непонятная дата «${text}», нужна такая: 2026-11-14 03:12:45`;
-}
-
-/** «49900», «49 900 ₸», «49.900», «49900,50» в число. Пустое, ноль и минус не принимаем. */
-function parseAmount(text) {
-  const digits = bareNumber(text);
-  // Точка или запятая через каждые три цифры разделяет тысячи: тиын бывает не больше двух цифр
-  for (const [group, point] of [['.', ','], [',', '.']]) {
-    const [whole, rest = '', extra] = digits.split(point), groups = whole.split(group);
-    const thousands = groups.length > 1
-      && /^[1-9]\d{0,2}$/.test(groups[0])
-      && groups.slice(1).every(part => /^\d{3}$/.test(part));
-    if (thousands && extra === undefined && /^\d{0,2}$/.test(rest)) return Number(`${groups.join('')}.${rest || 0}`);
-  }
-  const plain = digits.replace(',', '.');
-  if (!/^\d+(\.\d+)?$/.test(plain)) return null;
-  const amount = Math.round(Number(plain) * 100) / 100;
-  return amount > 0 && amount <= MAX_AMOUNT ? amount : null;
-}
-
-const bareNumber = text => text.replace(/[\s\u00A0\u202F'’]|₸|тг\.?|тенге|kzt/gi, '');
-
-function aboutAmount(text) {
-  if (!text) return 'не указана сумма';
-  const digits = bareNumber(text);
-  if (/^\d{12,}/.test(digits)) return `сумма «${text}» слишком большая, похоже на ошибку в файле`;
-  if (/^(-.*\d.*|0+([.,]0+\d*)?)$/.test(digits)) return `сумма «${text}»: нужна сумма больше нуля`;
-  return `сумма «${text}» не похожа на число`;
-}
-
-const normalizeName = name => tidy(name).toLowerCase().replace(/\s+/g, '_');
-
-/** Значение без пробелов по краям. Кавычку без пары убираем: это опечатка, а «ТЦ "Керуен"» не трогаем. */
-function tidy(cell = '') {
-  const text = cell.trim();
-  return text.split('"').length % 2 ? text : text.replace(/^["\s]+|["\s]+$/g, '');
-}
-
-function withoutTail(cells) {
-  let length = cells.length;
-  while (length && !cells[length - 1].trim()) length--;
-  return cells.slice(0, length);
-}
-
-function chooseDelimiter(line) {
-  const count = mark => line.split(mark).length;
-  return DELIMITERS.reduce((best, mark) => (count(mark) > count(best) ? mark : best));
-}
-
-/**
- * Режем одну строку на значения. Внутри кавычек разделитель считается обычным знаком.
- * Кавычка работает только в начале значения, а перенос строки её закрывает: одна опечатка портит одну строку, а
- * не весь файл.
- */
-function splitLine(line, delimiter) {
-  if (!line.includes('"')) return { cells: line.split(delimiter), open: false };
-  const cells = [];
-  let cell = '', quoted = false;
-  for (let i = 0; i < line.length; i++) {
-    const char = line[i];
-    if (quoted) {
-      if (char !== '"') cell += char;
-      else if (line[i + 1] === '"') { cell += '"'; i++; } else quoted = false;
-    } else if (char === '"' && !cell.trim()) quoted = true;
-    else if (char === delimiter) { cells.push(cell); cell = ''; } else cell += char;
-  }
-  cells.push(cell);
-  // Бывает, что в кавычки взяли всю строку целиком
-  if (cells.length === 1 && !quoted && cell.includes(delimiter)) return { cells: cell.split(delimiter), open: false };
-  return { cells, open: quoted };
-}
-return { COLUMNS, decodeFile, readTransactions, readTable, columnNames, parseTime, aboutTime, parseAmount, aboutAmount, chooseDelimiter, splitLine };
-})();
-
-// src/core/search.js
-const src_core_search_js = (() => {
-// Поиск по счетам, операциям, датам и суммам.
-// Понимает «асс0162» русскими буквами, «24 ноября», «24.11» и «476 000».
-const { channelName, dayAndClock, money } = src_core_words_js;
-
-// Буквы, которые в русском и в латинице выглядят одинаково. Номер счёта часто набирают, забыв сменить раскладку.
-const TWINS = {
-  а: 'a', в: 'b', с: 'c', е: 'e', ё: 'e', н: 'h', к: 'k', м: 'm', о: 'o', р: 'p', т: 't', х: 'x', у: 'y', і: 'i',
-};
-const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
-
-const DAY_MONTH = new RegExp(`(\\d{1,2}) (${MONTHS.join('|')})[а-я]*`, 'g');
-
-const two = value => String(value).padStart(2, '0');
-const twins = text => text.replace(/[авсеёнкмортхуі]/g, letter => TWINS[letter]);
-
-/** Приводим к одному виду и то, что ищут, и то, где ищут: тогда их можно просто сравнить. */
-function simplify(text) {
-  return twins(String(text).toLowerCase().replace(/\u00A0/g, ' ')
-    .replace(DAY_MONTH, (all, day, month) => date(day, MONTHS.indexOf(month) + 1))
-    .replace(/\b\d{4}-(\d\d)-(\d\d)\b/g, (all, month, day) => date(day, month))
-    .replace(/(?<![\d.])(\d{1,2})\.(\d{1,2})(\.\d{2,4})?(?![\d.])/g, (all, day, month) => date(day, month))
-    .replace(/(?<![\d\p{L}.,:])\d{1,3}( \d{3})+(?!\d)/gu, sum => sum.replaceAll(' ', '')));
-}
-const date = (day, month) => `${two(Number(day))}.${two(Number(month))}`;
-
-let texts = new WeakMap(); // текст для поиска собираем один раз, на большом файле это заметно
-/** Открыли второй файл: у дел появились кошельки, и искать надо по новому тексту. */
-const forgetTexts = () => { texts = new WeakMap(); };
-
-/** partsOf(item): кусочки текста, по которым этот предмет можно найти. */
-function search(list, query, partsOf) {
-  const words = simplify(query).split(/[\s,;₸]+/).filter(Boolean);
-  if (!words.length) return list;
-  return list.filter(item => {
-    if (!texts.has(item)) texts.set(item, simplify(partsOf(item).join(' | ')));
-    const text = texts.get(item);
-    return words.every(word => text.includes(word));
-  });
-}
-
-/** По этим словам ищем перевод и в таблице, и в списке рисков. */
-const rowParts = row => [
-  row.id, row.from, row.to, row.city, channelName(row.channel), money(row.amount), dayAndClock(row.time),
-];
-
-/** Номер счёта из файла по тому, что набрал человек. null, если такого нет. */
-function findAccount(accounts, text) {
-  const typed = twins(text.trim().toLowerCase());
-  for (const id of accounts.keys()) if (twins(id.toLowerCase()) === typed) return id;
-  return null;
-}
-return { twins, forgetTexts, search, rowParts, findAccount };
 })();
 
 // src/crypto/match.js
@@ -5446,56 +5174,6 @@ const sum = (list, value) => list.reduce((all, item) => all + value(item), 0);
 return { findWallets, walletsFrom, daysIn };
 })();
 
-// src/crypto/read.js
-const src_crypto_read_js = (() => {
-// Второй файл: сколько и когда пришло на крипто-кошельки. Хватает трёх колонок: кошелёк, сумма, время.
-const { aboutAmount, aboutTime, columnNames, parseAmount, parseTime, readTable } = src_core_csv_js;
-
-const COIN_COLUMNS = [
-  {
-    key: 'wallet',
-    title: 'Номер кошелька',
-    example: 'WAL0007',
-    names: ['wallet_id', 'wallet_address', 'address', 'кошелёк', 'кошелек'],
-  },
-  {
-    key: 'amount', title: 'Сколько пришло, в тенге', example: '393400',
-    names: ['amount_kzt', 'сумма', 'сумма_в_тенге'],
-  },
-  {
-    key: 'timestamp',
-    title: 'Дата и время',
-    example: '2026-11-24 13:31:08',
-    names: ['time', 'datetime', 'время', 'дата', 'дата_и_время'],
-  },
-];
-
-function readCoins(text) {
-  const table = readTable(text, COIN_COLUMNS, readCoin);
-  return table.error && isBank(text)
-    ? { ...table, error: 'Это банковские переводы, а здесь нужен файл с кошельками.' }
-    : table;
-}
-
-function readCoin(value, seen, line) {
-  const wallet = value('wallet'), when = value('timestamp'), sum = value('amount');
-  const time = parseTime(when), amount = parseAmount(sum);
-  if (!wallet) return { problem: 'не указан кошелёк' };
-  if (time === null) return { problem: `${wallet}: ${aboutTime(when)}` };
-  if (amount === null) return { problem: `${wallet}: ${aboutAmount(sum)}` };
-  return { row: { id: `${wallet}, строка ${line}`, wallet, time, amount } };
-}
-
-/** Похож ли файл на выгрузку с кошельками: так пёс поймёт, что ему бросили второй файл, а не новый банковский. */
-function looksLikeCoins(text) {
-  const [{ key, names }] = COIN_COLUMNS, here = columnNames(text);
-  return !isBank(text) && [key, ...names].some(name => here.includes(name));
-}
-
-const isBank = text => columnNames(text).includes('receiver_account');
-return { COIN_COLUMNS, readCoins, looksLikeCoins };
-})();
-
 // src/ui/moved.js
 const src_ui_moved_js = (() => {
 // В файл дописали строки, и номера дел сдвинулись. Находим то же самое дело, группу или кошелёк среди новых.
@@ -5548,22 +5226,6 @@ function fromKey(key) {
 return { movedTo, withKey, byKey, fromKey };
 })();
 
-// src/ui/own-file.js
-const src_ui_own_file_js = (() => {
-// Файлы самого приложения: два примера. В сборке одним файлом они лежат прямо на странице, иначе берём их рядом,
-// из папки data.
-const { decodeFile } = src_core_csv_js;
-
-async function ownFile(path) {
-  const inside = document.getElementById(path);
-  if (inside) return inside.textContent;
-  const answer = await fetch(path);
-  if (!answer.ok) throw new Error(`Нет файла ${path}`);
-  return decodeFile(await answer.arrayBuffer());
-}
-return { ownFile };
-})();
-
 // src/ui/state.js
 const src_ui_state_js = (() => {
 // Состояние приложения: какой файл открыт, что нашёл пёс и на что смотрит человек. Меняет его app.js.
@@ -5608,41 +5270,28 @@ return { TABS, app, EMPTY, find };
 
 // src/ui/app.js
 const src_ui_app_js = (() => {
-// Переходы между экранами и открытие файлов.
+// Переходы между экранами: что открыто, что выбрано и куда вернёт «Назад». Открытие файлов в files.js.
 // Номера счетов в адресную строку не пишем: выбор лежит в памяти вкладки, поэтому «Назад» работает, а в истории
 // браузера чисто.
 const { analyze } = src_core_analyze_js;
-const { COLUMNS, decodeFile, readTransactions } = src_core_csv_js;
-const { printOf } = src_core_ledger_js;
-const { forgetTexts } = src_core_search_js;
 const { findWallets, walletsFrom } = src_crypto_match_js;
-const { COIN_COLUMNS, looksLikeCoins, readCoins } = src_crypto_read_js;
 const { byKey, fromKey, movedTo, withKey } = src_ui_moved_js;
-const { ownFile } = src_ui_own_file_js;
-const { app, EMPTY, find, TABS } = src_ui_state_js;
+const { app, find, TABS } = src_ui_state_js;
 
 const FREE = ['dog', 'check', 'rules']; // эти экраны работают и без файла
 const KINDS = { cases: ['case', 'group', 'wallet'], accounts: ['account'] }; // что лежит в списках этих экранов
 const MAX_PATH = 9;
 
 let draw = () => {};
-const openers = [], opened = () => { for (const callback of openers) callback(); };
 let fresh = null; // строки, которые дописали в файл, а на экранах их ещё нет
 const onChange = callback => { draw = callback; };
+/** Нарисовать экран заново. */
+const refresh = () => draw();
+/** Открыли другой файл: строки, которые ждали от прежнего, больше не нужны. */
+const dropFresh = () => { fresh = null; };
 const covered = () => Boolean(document.querySelector('.report')); // экран закрыт отчётом: менять под ним ничего не надо
 /** Отметку поставили из окошка пса: обновляем экран, если на нём её видно. */
 const redraw = () => { if (app.tab !== 'dog' && !covered()) draw(); };
-/** Закрыли сообщение об ошибке. */
-const closeError = () => { app.error = null; draw(); };
-/** Открыли другой файл или всё забыли. */
-const onOpen = callback => { openers.push(callback); };
-
-let permit = async () => true;
-/** callback решает, можно ли стереть отметки, которые ещё не попали в отчёт. */
-const onLosingMarks = callback => { permit = callback; };
-/** Отметки живут, пока открыт этот файл. Перед другим файлом спрашиваем, а с примером терять нечего. */
-const mayReplace = async () => !app.marked.size || app.saved || app.example || permit();
-
 const place = () => ({ tab: app.tab, list: app.list, focus: app.focus, selected: app.selected, inside: app.inside });
 /** То же для истории браузера: «Назад» должно открыть то же дело, даже если его номер сдвинулся. */
 const record = () => {
@@ -5733,6 +5382,439 @@ function openFromAddress(state) {
   draw();
 }
 
+/** Кошельки, на которые привели эти переводы: [{ wallet, links }] */
+const walletsOf = rows => walletsFrom(app.crypto?.wallets ?? [], rows);
+
+/**
+ * В файл дописали строки. Если человек сейчас работает с экраном, не дёргаем его: пересчитаем при
+ * следующем нажатии.
+ */
+function updateRows(rows) {
+  fresh = rows;
+  if ((!document.hidden && app.tab !== 'dog') || covered()) return;
+  applyRows();
+  draw();
+}
+
+/** После пересчёта номера дел сдвигаются, поэтому выбор и отметки человека переносим на те же самые дела. */
+function applyRows() {
+  if (!fresh) return;
+  const old = app.result, now = analyze(fresh), wallets = app.crypto?.coins ? findWallets(now, app.crypto.coins) : [];
+  fresh = null;
+  const move = movedTo(old, now, wallets);
+  const step = item => ({ ...item, focus: move(item.focus), selected: move(item.selected) });
+  const marks = [...app.marked].map(key => move(fromKey(key)));
+  Object.assign(app, step(app), {
+    result: now, crypto: app.crypto?.coins ? { ...app.crypto, wallets } : app.crypto,
+    last: { cases: move(app.last.cases), accounts: move(app.last.accounts) }, path: app.path.map(step),
+    marked: new Set(marks.filter(Boolean).map(({ type, id }) => `${type}:${id}`)),
+  });
+  settle(app.list);
+}
+return { onChange, refresh, dropFresh, redraw, go, follow, choose, select, open, goBack, graphTarget, openFromAddress, walletsOf, updateRows, applyRows };
+})();
+
+// src/core/table.js
+const src_core_table_js = (() => {
+// Любая таблица CSV: кодировка, разделители, кавычки, проверка колонок и длины каждой строки.
+// Строка с ошибкой не роняет приложение: её пропускаем и показываем человеку, что в ней не так.
+const { plural } = src_core_words_js;
+
+const DELIMITERS = [',', ';', '\t', '|'];
+const MAX_PROBLEMS = 200;
+
+/** Байты файла в текст. Excel в Казахстане часто сохраняет CSV в кодировке Windows-1251. */
+function decodeFile(buffer) {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+  } catch {
+    return new TextDecoder('windows-1251').decode(buffer);
+  }
+}
+
+/**
+ * Разбирает текст CSV.
+ * @param columns какие колонки нужны: { key, names }, где names это другие названия той же колонки
+ * @param read превращает значения одной строки в { row } или { problem }
+ * @returns {{rows: object[], problems: {line: number, text: string}[], problemCount: number, error: string|null}}
+ * error не пустой, если файл прочитать нельзя совсем.
+ */
+function readTable(text, columns, read) {
+  const fail = error => ({ rows: [], problems: [], problemCount: 0, error });
+  const clean = String(text ?? '').replace(/^\uFEFF/, '');
+
+  if (!clean.trim()) return fail('Файл пустой. Нужна таблица с переводами в формате CSV.');
+  if (clean.startsWith('PK') || clean.includes('\u0000')) {
+    return fail('Это не CSV. Если таблица открыта в Excel, сохраните её как «CSV (разделители — запятые)».');
+  }
+
+  const lines = splitLines(clean), { top, delimiter, header } = readTop(lines);
+  if (top < 0) return fail('В файле нет шапки с названиями колонок.');
+  const find = ({ key, names = [] }) => header.findIndex(name => name === key || names.includes(name));
+  const missing = columns.filter(column => find(column) < 0);
+  if (missing.length) {
+    return fail(`В файле не хватает колонок: ${missing.map(column => column.key).join(', ')}.`);
+  }
+
+  const place = Object.fromEntries(columns.map(column => [column.key, find(column)])), [{ key: first }] = columns;
+  const twice = Object.values(place).find(at => header.lastIndexOf(header[at]) !== at);
+  if (twice !== undefined) return fail(`Колонка ${header[twice]} встречается дважды, и непонятно, какой верить.`);
+  const rows = [], problems = [], seen = new Set();
+  let problemCount = 0;
+
+  for (let i = top + 1; i < lines.length; i++) {
+    const { cells, open } = splitLine(lines[i], delimiter);
+    if (!cells.some(cell => cell.trim())) continue; // пустая строка или хвост «;;;;» из Excel
+    const value = key => tidy(cells[place[key]]);
+    const broken = open
+      ? `${value(first)}: кавычка открыта, но не закрыта`
+      : wrongLength(cells, header.length, value(first));
+    const result = broken ? { problem: broken } : read(value, seen, i + 1);
+    if (result.problem) {
+      problemCount++;
+      if (problems.length < MAX_PROBLEMS) problems.push({ line: i + 1, text: result.problem });
+      continue;
+    }
+    seen.add(result.row.id);
+    rows.push(result.row);
+  }
+
+  if (!rows.length) {
+    const why = problemCount
+      ? 'Ни одну строку не получилось прочитать.'
+      : 'В файле только названия колонок, а переводов нет.';
+    return { ...fail(why), problems, problemCount };
+  }
+  rows.sort((a, b) => a.time - b.time || (a.id < b.id ? -1 : 1));
+  return { rows, problems, problemCount, error: null };
+}
+
+/** Названия колонок из шапки: по ним видно, что это за файл. */
+const columnNames = text => readTop(splitLines(text.replace(/^\uFEFF/, '').slice(0, 4000))).header;
+
+function readTop(lines) {
+  const top = lines.findIndex(line => line.trim() && !/^"?sep=/i.test(line)); // «sep=;» Excel иногда пишет над шапкой
+  if (top < 0) return { top, header: [] };
+  const delimiter = chooseDelimiter(lines[top]);
+  return { top, delimiter, header: withoutTail(splitLine(lines[top], delimiter).cells).map(normalizeName) };
+}
+
+const splitLines = text => text.split(/\r\n|\n|\r/);
+
+/** Если значений меньше или больше, чем колонок, данные сдвинулись. Такую строку молча принимать нельзя. */
+function wrongLength(cells, columns, name) {
+  const count = cells.length < columns ? cells.length : withoutTail(cells).length;
+  if (count === columns || (count < columns && cells.length >= columns)) return null;
+  const guess = count < columns ? 'похоже, она обрезана' : 'похоже, внутри значения лишний разделитель';
+  return `${name}: в строке ${plural(count, 'значение', 'значения', 'значений')} вместо ${columns}, ${guess}`;
+}
+
+const normalizeName = name => tidy(name).toLowerCase().replace(/\s+/g, '_');
+
+/** Значение без пробелов по краям. Кавычку без пары убираем: это опечатка, а «ТЦ "Керуен"» не трогаем. */
+function tidy(cell = '') {
+  const text = cell.trim();
+  return text.split('"').length % 2 ? text : text.replace(/^["\s]+|["\s]+$/g, '');
+}
+
+function withoutTail(cells) {
+  let length = cells.length;
+  while (length && !cells[length - 1].trim()) length--;
+  return cells.slice(0, length);
+}
+
+function chooseDelimiter(line) {
+  const count = mark => line.split(mark).length;
+  return DELIMITERS.reduce((best, mark) => (count(mark) > count(best) ? mark : best));
+}
+
+/**
+ * Режем одну строку на значения. Внутри кавычек разделитель считается обычным знаком.
+ * Кавычка работает только в начале значения, а перенос строки её закрывает: одна опечатка портит одну строку, а
+ * не весь файл.
+ */
+function splitLine(line, delimiter) {
+  if (!line.includes('"')) return { cells: line.split(delimiter), open: false };
+  const cells = [];
+  let cell = '', quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i];
+    if (quoted) {
+      if (char !== '"') cell += char;
+      else if (line[i + 1] === '"') { cell += '"'; i++; } else quoted = false;
+    } else if (char === '"' && !cell.trim()) quoted = true;
+    else if (char === delimiter) { cells.push(cell); cell = ''; } else cell += char;
+  }
+  cells.push(cell);
+  // Бывает, что в кавычки взяли всю строку целиком
+  if (cells.length === 1 && !quoted && cell.includes(delimiter)) return { cells: cell.split(delimiter), open: false };
+  return { cells, open: quoted };
+}
+return { decodeFile, readTable, columnNames, chooseDelimiter, splitLine };
+})();
+
+// src/core/csv.js
+const src_core_csv_js = (() => {
+// Файл с банковскими переводами: какие в нём колонки и как прочитать номер, дату и сумму.
+// Саму таблицу разбирает table.js.
+const { MINUTE } = src_core_words_js;
+const { readTable } = src_core_table_js;
+
+const COLUMNS = [
+  { key: 'transaction_id', title: 'Номер операции', example: 'T000123' },
+  { key: 'timestamp', title: 'Дата и время', example: '2026-11-14 03:12:45' },
+  { key: 'sender_account', title: 'Счёт отправителя', example: 'ACC0042' },
+  { key: 'receiver_account', title: 'Счёт получателя', example: 'ACC0187' },
+  { key: 'amount', title: 'Сумма в тенге', example: '49900' },
+  { key: 'channel', title: 'Канал: mobile, atm, card, web', example: 'mobile' },
+  { key: 'city', title: 'Город операции', example: 'Актобе' },
+  { key: 'sender_account_age_days', title: 'Возраст счёта отправителя, дней', example: '12' },
+];
+
+const MAX_AMOUNT = 1e12; // триллион тенге: таких переводов не бывает, это сбой в файле
+
+/** Банковские переводы. */
+const readTransactions = text => readTable(text, COLUMNS, readRow);
+
+function readRow(value, seen) {
+  const id = value('transaction_id'), from = value('sender_account'), to = value('receiver_account');
+  const when = value('timestamp'), sum = value('amount');
+  const time = parseTime(when), amount = parseAmount(sum);
+  const age = value('sender_account_age_days');
+
+  if (!id) return { problem: 'нет номера операции' };
+  // номер попадёт в results.csv как есть, а Excel по знаку «=» запустил бы его как формулу
+  if (/^(=|@|[+-]\D)/.test(id)) return { problem: `номер «${id}» похож на формулу Excel` };
+  if (seen.has(id)) return { problem: `номер ${id} уже встречался выше` };
+  if (!from || !to) return { problem: `${id}: не указан счёт отправителя или получателя` };
+  if (time === null) return { problem: `${id}: ${aboutTime(when)}` };
+  if (amount === null) return { problem: `${id}: ${aboutAmount(sum)}` };
+
+  return {
+    row: {
+      id, time, from, to, amount,
+      channel: value('channel').toLowerCase(),
+      city: value('city'),
+      age: /^\d+([.,]0+)?$/.test(age) ? Number.parseInt(age, 10) : null, // «365.0» пишет Python
+    },
+  };
+}
+
+const HOME = 5 * 60; // время Казахстана: UTC+5, в минутах
+
+/**
+ * «2026-11-14 03:12:45» или «14.11.2026 03:12» в миллисекунды. Время без пояса уже местное.
+ * Если пояс указан («Z», «+03:00»), переводим на время Казахстана: иначе дневные переводы попали бы в ночные.
+ */
+function parseTime(text) {
+  const clock = '[ T]+(\\d{1,2}):(\\d{2})(?::(\\d{2})(?:\\.(\\d+))?)?(Z|[+-]\\d{2}:?\\d{2})?$';
+  const iso = new RegExp(`^(\\d{4})-(\\d{1,2})-(\\d{1,2})${clock}`).exec(text);
+  const local = iso ? null : new RegExp(`^(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})${clock}`).exec(text);
+  if (!iso && !local) return null;
+
+  const [year, month, day] = iso ? [iso[1], iso[2], iso[3]] : [local[3], local[2], local[1]];
+  const [hour, minute, second] = (iso ?? local).slice(4, 7).map(part => Number(part ?? 0));
+  const thousandths = Math.floor(Number(`0.${(iso ?? local)[7] ?? 0}`) * 1000);
+  const time = Date.UTC(year, month - 1, day, hour, minute, second, thousandths), check = new Date(time);
+  const real = check.getUTCMonth() === month - 1
+    && check.getUTCDate() === Number(day)
+    && hour < 24
+    && minute < 60
+    && second < 60;
+  const shift = shiftHome((iso ?? local)[8]);
+  return real && shift !== null ? time + shift : null;
+}
+
+/** На сколько сдвинуть время с таким поясом, чтобы получилось местное. null: таких поясов не бывает. */
+function shiftHome(zone) {
+  if (!zone) return 0;
+  const [, sign, hours, minutes] = /^([+-])(\d{2}):?(\d{2})$/.exec(zone) ?? ['', '+', 0, 0]; // «Z» это нулевой пояс
+  if (hours > 14 || minutes > 59) return null;
+  return (HOME - Number(`${sign}1`) * (hours * 60 + Number(minutes))) * MINUTE;
+}
+
+function aboutTime(text) {
+  if (!text) return 'не указана дата';
+  if (/^(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\.\d{1,2}\.\d{4})$/.test(text)) return `в дате «${text}» нет времени`;
+  return `непонятная дата «${text}», нужна такая: 2026-11-14 03:12:45`;
+}
+
+/** «49900», «49 900 ₸», «49.900», «49900,50» в число. Пустое, ноль и минус не принимаем. */
+function parseAmount(text) {
+  const digits = bareNumber(text);
+  // Точка или запятая через каждые три цифры разделяет тысячи: тиын бывает не больше двух цифр
+  for (const [group, point] of [['.', ','], [',', '.']]) {
+    const [whole, rest = '', extra] = digits.split(point), groups = whole.split(group);
+    const thousands = groups.length > 1
+      && /^[1-9]\d{0,2}$/.test(groups[0])
+      && groups.slice(1).every(part => /^\d{3}$/.test(part));
+    if (thousands && extra === undefined && /^\d{0,2}$/.test(rest)) return Number(`${groups.join('')}.${rest || 0}`);
+  }
+  const plain = digits.replace(',', '.');
+  if (!/^\d+(\.\d+)?$/.test(plain)) return null;
+  const amount = Math.round(Number(plain) * 100) / 100;
+  return amount > 0 && amount <= MAX_AMOUNT ? amount : null;
+}
+
+const bareNumber = text => text.replace(/[\s\u00A0\u202F'’]|₸|тг\.?|тенге|kzt/gi, '');
+
+function aboutAmount(text) {
+  if (!text) return 'не указана сумма';
+  const digits = bareNumber(text);
+  if (/^\d{12,}/.test(digits)) return `сумма «${text}» слишком большая, похоже на ошибку в файле`;
+  if (/^(-.*\d.*|0+([.,]0+\d*)?)$/.test(digits)) return `сумма «${text}»: нужна сумма больше нуля`;
+  return `сумма «${text}» не похожа на число`;
+}
+return { COLUMNS, readTransactions, parseTime, aboutTime, parseAmount, aboutAmount };
+})();
+
+// src/core/search.js
+const src_core_search_js = (() => {
+// Поиск по счетам, операциям, датам и суммам.
+// Понимает «асс0162» русскими буквами, «24 ноября», «24.11» и «476 000».
+const { channelName, dayAndClock, money } = src_core_words_js;
+
+// Буквы, которые в русском и в латинице выглядят одинаково. Номер счёта часто набирают, забыв сменить раскладку.
+const TWINS = {
+  а: 'a', в: 'b', с: 'c', е: 'e', ё: 'e', н: 'h', к: 'k', м: 'm', о: 'o', р: 'p', т: 't', х: 'x', у: 'y', і: 'i',
+};
+const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+
+const DAY_MONTH = new RegExp(`(\\d{1,2}) (${MONTHS.join('|')})[а-я]*`, 'g');
+
+const two = value => String(value).padStart(2, '0');
+const twins = text => text.replace(/[авсеёнкмортхуі]/g, letter => TWINS[letter]);
+
+/** Приводим к одному виду и то, что ищут, и то, где ищут: тогда их можно просто сравнить. */
+function simplify(text) {
+  return twins(String(text).toLowerCase().replace(/\u00A0/g, ' ')
+    .replace(DAY_MONTH, (all, day, month) => date(day, MONTHS.indexOf(month) + 1))
+    .replace(/\b\d{4}-(\d\d)-(\d\d)\b/g, (all, month, day) => date(day, month))
+    .replace(/(?<![\d.])(\d{1,2})\.(\d{1,2})(\.\d{2,4})?(?![\d.])/g, (all, day, month) => date(day, month))
+    .replace(/(?<![\d\p{L}.,:])\d{1,3}( \d{3})+(?!\d)/gu, sum => sum.replaceAll(' ', '')));
+}
+const date = (day, month) => `${two(Number(day))}.${two(Number(month))}`;
+
+let texts = new WeakMap(); // текст для поиска собираем один раз, на большом файле это заметно
+/** Открыли второй файл: у дел появились кошельки, и искать надо по новому тексту. */
+const forgetTexts = () => { texts = new WeakMap(); };
+
+/** partsOf(item): кусочки текста, по которым этот предмет можно найти. */
+function search(list, query, partsOf) {
+  const words = simplify(query).split(/[\s,;₸]+/).filter(Boolean);
+  if (!words.length) return list;
+  return list.filter(item => {
+    if (!texts.has(item)) texts.set(item, simplify(partsOf(item).join(' | ')));
+    const text = texts.get(item);
+    return words.every(word => text.includes(word));
+  });
+}
+
+/** По этим словам ищем перевод и в таблице, и в списке рисков. */
+const rowParts = row => [
+  row.id, row.from, row.to, row.city, channelName(row.channel), money(row.amount), dayAndClock(row.time),
+];
+
+/** Номер счёта из файла по тому, что набрал человек. null, если такого нет. */
+function findAccount(accounts, text) {
+  const typed = twins(text.trim().toLowerCase());
+  for (const id of accounts.keys()) if (twins(id.toLowerCase()) === typed) return id;
+  return null;
+}
+return { twins, forgetTexts, search, rowParts, findAccount };
+})();
+
+// src/crypto/read.js
+const src_crypto_read_js = (() => {
+// Второй файл: сколько и когда пришло на крипто-кошельки. Хватает трёх колонок: кошелёк, сумма, время.
+const { aboutAmount, aboutTime, parseAmount, parseTime } = src_core_csv_js;
+const { columnNames, readTable } = src_core_table_js;
+
+const COIN_COLUMNS = [
+  {
+    key: 'wallet',
+    title: 'Номер кошелька',
+    example: 'WAL0007',
+    names: ['wallet_id', 'wallet_address', 'address', 'кошелёк', 'кошелек'],
+  },
+  {
+    key: 'amount', title: 'Сколько пришло, в тенге', example: '393400',
+    names: ['amount_kzt', 'сумма', 'сумма_в_тенге'],
+  },
+  {
+    key: 'timestamp',
+    title: 'Дата и время',
+    example: '2026-11-24 13:31:08',
+    names: ['time', 'datetime', 'время', 'дата', 'дата_и_время'],
+  },
+];
+
+function readCoins(text) {
+  const table = readTable(text, COIN_COLUMNS, readCoin);
+  return table.error && isBank(text)
+    ? { ...table, error: 'Это банковские переводы, а здесь нужен файл с кошельками.' }
+    : table;
+}
+
+function readCoin(value, seen, line) {
+  const wallet = value('wallet'), when = value('timestamp'), sum = value('amount');
+  const time = parseTime(when), amount = parseAmount(sum);
+  if (!wallet) return { problem: 'не указан кошелёк' };
+  if (time === null) return { problem: `${wallet}: ${aboutTime(when)}` };
+  if (amount === null) return { problem: `${wallet}: ${aboutAmount(sum)}` };
+  return { row: { id: `${wallet}, строка ${line}`, wallet, time, amount } };
+}
+
+/** Похож ли файл на выгрузку с кошельками: так пёс поймёт, что ему бросили второй файл, а не новый банковский. */
+function looksLikeCoins(text) {
+  const [{ key, names }] = COIN_COLUMNS, here = columnNames(text);
+  return !isBank(text) && [key, ...names].some(name => here.includes(name));
+}
+
+const isBank = text => columnNames(text).includes('receiver_account');
+return { COIN_COLUMNS, readCoins, looksLikeCoins };
+})();
+
+// src/ui/own-file.js
+const src_ui_own_file_js = (() => {
+// Файлы самого приложения: два примера. В сборке одним файлом они лежат прямо на странице, иначе берём их рядом,
+// из папки data.
+const { decodeFile } = src_core_table_js;
+
+async function ownFile(path) {
+  const inside = document.getElementById(path);
+  if (inside) return inside.textContent;
+  const answer = await fetch(path);
+  if (!answer.ok) throw new Error(`Нет файла ${path}`);
+  return decodeFile(await answer.arrayBuffer());
+}
+return { ownFile };
+})();
+
+// src/ui/files.js
+const src_ui_files_js = (() => {
+// Открытие файлов: переводы, кошельки, пример. Плохой файл ничего не портит: прежние данные остаются на экране.
+const { analyze } = src_core_analyze_js;
+const { COLUMNS, readTransactions } = src_core_csv_js;
+const { printOf } = src_core_ledger_js;
+const { forgetTexts } = src_core_search_js;
+const { decodeFile } = src_core_table_js;
+const { findWallets } = src_crypto_match_js;
+const { COIN_COLUMNS, looksLikeCoins, readCoins } = src_crypto_read_js;
+const { dropFresh, go, refresh } = src_ui_app_js;
+const { ownFile } = src_ui_own_file_js;
+const { app, EMPTY } = src_ui_state_js;
+
+const openers = [], opened = () => { dropFresh(); for (const callback of openers) callback(); };
+/** Открыли другой файл или всё забыли. */
+const onOpen = callback => { openers.push(callback); };
+
+let permit = async () => true;
+/** callback решает, можно ли стереть отметки, которые ещё не попали в отчёт. */
+const onLosingMarks = callback => { permit = callback; };
+/** Отметки живут, пока открыт этот файл. Перед другим файлом спрашиваем, а с примером терять нечего. */
+const mayReplace = async () => !app.marked.size || app.saved || app.example || permit();
+
 /** tab: на каком экране остаться после открытия. */
 async function openFile(file, handle = null, tab = 'cases') {
   const bytes = await file?.arrayBuffer().catch(() => null);
@@ -5773,7 +5855,7 @@ async function openText(text, name, { handle = null, tab = 'cases', example = fa
 /** Сначала даём экрану показать «Читаю файл», потом считаем. Ошибка внутри приложения прежние данные не портит. */
 async function calmly(name, work) {
   app.busy = true;
-  draw();
+  refresh();
   await new Promise(done => setTimeout(done, 30));
   try { work(); } catch (problem) {
     console.error(problem);
@@ -5816,11 +5898,7 @@ function forgetCoins() {
   go('cases', { list: 'case', selected: null, focus: app.focus?.type === 'wallet' ? null : app.focus });
 }
 
-/** Кошельки, на которые привели эти переводы: [{ wallet, links }] */
-const walletsOf = rows => walletsFrom(app.crypto?.wallets ?? [], rows);
-
 function openRows(rows, name, { tab = 'cases', focus = null, ...rest } = {}) {
-  fresh = null;
   Object.assign(app, EMPTY, rest, { file: name, result: analyze(rows), marked: new Set(), last: {} });
   opened();
   // дел нет: показываем сразу все переводы
@@ -5830,7 +5908,6 @@ function openRows(rows, name, { tab = 'cases', focus = null, ...rest } = {}) {
 /** На время обучения откладываем файл человека вместе с отметками, а потом возвращаем. */
 const putAside = () => ({ ...app });
 function bringBack(own) {
-  fresh = null;
   Object.assign(app, own);
   opened();
   go(own.tab, { focus: own.focus, selected: own.selected, inside: own.inside, list: own.list });
@@ -5838,45 +5915,20 @@ function bringBack(own) {
 
 /** «Пёс, забудь всё»: как будто файл не открывали. */
 function forgetFile() {
-  fresh = null;
   Object.assign(app, EMPTY, { marked: new Set(), last: {} });
   opened();
   go('cases');
 }
 
-/**
- * В файл дописали строки. Если человек сейчас работает с экраном, не дёргаем его: пересчитаем при
- * следующем нажатии.
- */
-function updateRows(rows) {
-  fresh = rows;
-  if ((!document.hidden && app.tab !== 'dog') || covered()) return;
-  applyRows();
-  draw();
-}
-
-/** После пересчёта номера дел сдвигаются, поэтому выбор и отметки человека переносим на те же самые дела. */
-function applyRows() {
-  if (!fresh) return;
-  const old = app.result, now = analyze(fresh), wallets = app.crypto?.coins ? findWallets(now, app.crypto.coins) : [];
-  fresh = null;
-  const move = movedTo(old, now, wallets);
-  const step = item => ({ ...item, focus: move(item.focus), selected: move(item.selected) });
-  const marks = [...app.marked].map(key => move(fromKey(key)));
-  Object.assign(app, step(app), {
-    result: now, crypto: app.crypto?.coins ? { ...app.crypto, wallets } : app.crypto,
-    last: { cases: move(app.last.cases), accounts: move(app.last.accounts) }, path: app.path.map(step),
-    marked: new Set(marks.filter(Boolean).map(({ type, id }) => `${type}:${id}`)),
-  });
-  settle(app.list);
-}
+/** Закрыли сообщение об ошибке. */
+const closeError = () => { app.error = null; refresh(); };
 
 /** Плохой файл не ломает приложение: показываем причину, а прежние данные остаются. */
 function showError(text, name, problems = [], columns = COLUMNS) {
   Object.assign(app, { error: { text, name, columns, problems: problems.slice(0, 3) }, busy: false });
-  draw();
+  refresh();
 }
-return { onChange, redraw, closeError, onOpen, onLosingMarks, mayReplace, go, follow, choose, select, open, goBack, graphTarget, openFromAddress, openFile, openHandle, connect, openExample, openText, openCoinsText, openCoinsExample, forgetCoins, walletsOf, openRows, putAside, bringBack, forgetFile, updateRows, applyRows };
+return { onOpen, onLosingMarks, mayReplace, openFile, openHandle, connect, openExample, openText, openCoinsText, openCoinsExample, forgetCoins, openRows, putAside, bringBack, forgetFile, closeError };
 })();
 
 // src/ui/dom.js
@@ -6216,11 +6268,11 @@ return { aboutWallet, trace, boughtBy, aboutCoins };
 const src_ui_coins_box_js = (() => {
 // Список «Кошельки» на экране «Дела». Он появляется из второго файла: переводов на крипто-кошельки. Оценки этот
 // файл не меняет.
-const { decodeFile } = src_core_csv_js;
+const { decodeFile } = src_core_table_js;
 const { plural } = src_core_words_js;
 const { COIN_COLUMNS } = src_crypto_read_js;
 const { aboutCoins } = src_crypto_words_js;
-const { forgetCoins, openCoinsExample, openCoinsText } = src_ui_app_js;
+const { forgetCoins, openCoinsExample, openCoinsText } = src_ui_files_js;
 const { app } = src_ui_state_js;
 const { el } = src_ui_dom_js;
 
@@ -6415,7 +6467,8 @@ const { levelOf } = src_core_score_js;
 const { nameOf } = src_core_signs_index_js;
 const { findAccount, search } = src_core_search_js;
 const { money, number, plural } = src_core_words_js;
-const { choose, follow, go, onOpen, open, walletsOf } = src_ui_app_js;
+const { choose, follow, go, open, walletsOf } = src_ui_app_js;
+const { onOpen } = src_ui_files_js;
 const { app } = src_ui_state_js;
 const { coinsBox } = src_ui_coins_box_js;
 const { choice, el, fill, narrow, whenShown } = src_ui_dom_js;
@@ -8312,7 +8365,8 @@ const { layout } = src_graph_layout_js;
 const { drawGraph } = src_graph_draw_js;
 const { graphPhoto } = src_graph_photo_js;
 const { runAlong } = src_dog_run_js;
-const { onOpen, redraw, select, walletsOf } = src_ui_app_js;
+const { redraw, select, walletsOf } = src_ui_app_js;
+const { onOpen } = src_ui_files_js;
 const { app, find } = src_ui_state_js;
 const { choice, download, el, fileName, fill, whenShown } = src_ui_dom_js;
 const { icon } = src_ui_icons_js;
@@ -9555,7 +9609,8 @@ return { detail, nameOf };
 // src/dog/watch-file.js
 const src_dog_watch_file_js = (() => {
 // Пёс сторожит файл: раз в несколько секунд смотрит, не дописали ли в него новые переводы. Сам в файл ничего не пишет.
-const { decodeFile, readTransactions } = src_core_csv_js;
+const { readTransactions } = src_core_csv_js;
+const { decodeFile } = src_core_table_js;
 
 const PAUSE = 3000;
 
@@ -9608,7 +9663,7 @@ const src_ui_file_button_js = (() => {
 // Открыть файл с переводами. Edge и Chrome дают ручку файла, и пёс потом заметит в нём новые строки. Остальным
 // хватает обычного выбора.
 const { canWatch, pickFile } = src_dog_watch_file_js;
-const { openFile, openHandle } = src_ui_app_js;
+const { openFile, openHandle } = src_ui_files_js;
 const { el } = src_ui_dom_js;
 
 async function chooseFile(tab) {
@@ -9632,7 +9687,8 @@ return { chooseFile };
 // src/ui/welcome.js
 const src_ui_welcome_js = (() => {
 // Первый экран. Файла ещё нет: открыть свой, взять пример или пройти обучение.
-const { go, openExample } = src_ui_app_js;
+const { go } = src_ui_app_js;
+const { openExample } = src_ui_files_js;
 const { app } = src_ui_state_js;
 const { el } = src_ui_dom_js;
 const { chooseFile } = src_ui_file_button_js;
@@ -9685,7 +9741,8 @@ const src_ui_rows_screen_js = (() => {
 // Экран «Переводы»: главные числа файла и вся таблица.
 const { rowParts, search } = src_core_search_js;
 const { fullPeriod, money, number, plural } = src_core_words_js;
-const { onOpen, open } = src_ui_app_js;
+const { open } = src_ui_app_js;
+const { onOpen } = src_ui_files_js;
 const { app } = src_ui_state_js;
 const { choice, el } = src_ui_dom_js;
 const { icon } = src_ui_icons_js;
@@ -9748,48 +9805,6 @@ function skipped() {
       && el('p', null, `И ещё ${plural(problemCount - problems.length, 'строка', 'строки', 'строк')}.`));
 }
 return { rowsScreen };
-})();
-
-// src/fox/answers.js
-const src_fox_answers_js = (() => {
-// Файл с правильными ответами: номер операции и пометка, подозрительная она или нет.
-// Так можно проверить пса на своих размеченных данных.
-const { chooseDelimiter, splitLine } = src_core_csv_js;
-const { SUSPICIOUS } = src_core_score_js;
-
-const NO = new Set(['', '0', 'false', 'no', 'нет', 'normal', 'обычный', 'legit', 'low']);
-const YES = new Set(['1', 'true', 'yes', 'да', 'fraud', 'suspicious', 'high']);
-
-/** @returns {{truth: Map, known: Set, error: string|null}} known: все операции, про которые есть ответ */
-function readAnswers(text) {
-  const lines = String(text ?? '').replace(/^\uFEFF/, '').split(/\r\n|\n|\r/).filter(line => line.trim());
-  const fail = error => ({ truth: new Map(), known: new Set(), error });
-  if (lines.length < 2) return fail('В файле с ответами нет строк.');
-
-  const delimiter = chooseDelimiter(lines[0]);
-  const table = lines.map(line => splitLine(line, delimiter).cells.map(cell => cell.trim()));
-  const header = table[0].map(name => name.toLowerCase()), id = header.indexOf('transaction_id');
-  if (id < 0) return fail('В файле с ответами нужна колонка transaction_id.');
-  const named = header.findIndex(name => /label|fraud|suspicious|scheme|answer|risk|score|ответ|схема|оценка/.test(name));
-  const mark = named >= 0 ? named : header.length - 1;
-  if (mark === id)
-    return fail('В файле с ответами нужна вторая колонка: 1, если операция подозрительная, и 0, если нет.');
-
-  // что в колонке: оценки от 0 до 100, названия схем или просто да и нет
-  const scores = /score|risk|оценка/.test(header[mark]), schemes = /scheme|схема/.test(header[mark]);
-  const truth = new Map(), known = new Set();
-  for (const [i, cells] of table.slice(1).entries()) {
-    const value = (cells[mark] ?? '').toLowerCase(), score = Number(value.replace(',', '.'));
-    const bad = scores ? !(value && score >= 0 && score <= 100) : !schemes && !YES.has(value) && !NO.has(value);
-    if (!value && !schemes) continue; // про эту операцию ответа нет
-    if (bad) return fail(`Строка ${i + 2}: непонятный ответ «${value}». ${scores ? 'Нужна оценка от 0 до 100.' : 'Нужны 1 и 0.'}`);
-    known.add(cells[id]);
-    if (scores ? score >= SUSPICIOUS : !NO.has(value))
-      truth.set(cells[id], schemes && !YES.has(value) ? value : 'подозрительный перевод');
-  }
-  return { truth, known, error: known.size ? null : 'В колонке с ответами пусто.' };
-}
-return { readAnswers };
 })();
 
 // src/fox/places.js
@@ -10384,29 +10399,140 @@ const usualDepth = count => (count < 2 ? 0 : 2 * (Math.log(count - 1) + 0.5772) 
 return { RIVALS, checkRivals, addRivals, simpleRules, forest };
 })();
 
+// src/ui/mistakes.js
+const src_ui_mistakes_js = (() => {
+// Общее для проверок на экране «Точность»: крупное число с подписью и список ошибок.
+const { money, number } = src_core_words_js;
+const { el } = src_ui_dom_js;
+const { badge } = src_ui_score_js;
+
+const SHOWN = 6;
+
+const fact = (value, name) => el('div', null, el('dt', null, name), el('dd', null, value));
+
+function mistakes(title, list, onPick = null) {
+  return el('div', null, el('h3', null, title, ` ${list.length || ''}`),
+    list.length === 0 ? el('p.hint', null,
+      'Нет')
+      : el('ul.links', null, list.slice(0, SHOWN).map(({ row, kind }) => el('li', { title: row.risk.reasons[0].text },
+      badge(row.risk.score),
+      el('span', null, `${money(row.amount)}, ${kind}`,
+        onPick && [' ', el('button.link', { type: 'button', onclick: () => onPick(row) }, row.id)])))),
+    list.length > SHOWN && el('p.hint', null, `и ещё ${number(list.length - SHOWN)}`));
+}
+return { fact, mistakes };
+})();
+
+// src/fox/answers.js
+const src_fox_answers_js = (() => {
+// Файл с правильными ответами: номер операции и пометка, подозрительная она или нет.
+// Так можно проверить пса на своих размеченных данных.
+const { chooseDelimiter, splitLine } = src_core_table_js;
+const { SUSPICIOUS } = src_core_score_js;
+
+const NO = new Set(['', '0', 'false', 'no', 'нет', 'normal', 'обычный', 'legit', 'low']);
+const YES = new Set(['1', 'true', 'yes', 'да', 'fraud', 'suspicious', 'high']);
+
+/** @returns {{truth: Map, known: Set, error: string|null}} known: все операции, про которые есть ответ */
+function readAnswers(text) {
+  const lines = String(text ?? '').replace(/^\uFEFF/, '').split(/\r\n|\n|\r/).filter(line => line.trim());
+  const fail = error => ({ truth: new Map(), known: new Set(), error });
+  if (lines.length < 2) return fail('В файле с ответами нет строк.');
+
+  const delimiter = chooseDelimiter(lines[0]);
+  const table = lines.map(line => splitLine(line, delimiter).cells.map(cell => cell.trim()));
+  const header = table[0].map(name => name.toLowerCase()), id = header.indexOf('transaction_id');
+  if (id < 0) return fail('В файле с ответами нужна колонка transaction_id.');
+  const named = header.findIndex(name => /label|fraud|suspicious|scheme|answer|risk|score|ответ|схема|оценка/.test(name));
+  const mark = named >= 0 ? named : header.length - 1;
+  if (mark === id)
+    return fail('В файле с ответами нужна вторая колонка: 1, если операция подозрительная, и 0, если нет.');
+
+  // что в колонке: оценки от 0 до 100, названия схем или просто да и нет
+  const scores = /score|risk|оценка/.test(header[mark]), schemes = /scheme|схема/.test(header[mark]);
+  const truth = new Map(), known = new Set();
+  for (const [i, cells] of table.slice(1).entries()) {
+    const value = (cells[mark] ?? '').toLowerCase(), score = Number(value.replace(',', '.'));
+    const bad = scores ? !(value && score >= 0 && score <= 100) : !schemes && !YES.has(value) && !NO.has(value);
+    if (!value && !schemes) continue; // про эту операцию ответа нет
+    if (bad) return fail(`Строка ${i + 2}: непонятный ответ «${value}». ${scores ? 'Нужна оценка от 0 до 100.' : 'Нужны 1 и 0.'}`);
+    known.add(cells[id]);
+    if (scores ? score >= SUSPICIOUS : !NO.has(value))
+      truth.set(cells[id], schemes && !YES.has(value) ? value : 'подозрительный перевод');
+  }
+  return { truth, known, error: known.size ? null : 'В колонке с ответами пусто.' };
+}
+return { readAnswers };
+})();
+
+// src/ui/own-answers.js
+const src_ui_own_answers_js = (() => {
+// Проверка на своих данных: человек даёт файл с правильными ответами, и мы сверяем с ними открытый файл.
+const { decodeFile } = src_core_table_js;
+const { number } = src_core_words_js;
+const { readAnswers } = src_fox_answers_js;
+const { compare } = src_fox_check_js;
+const { open } = src_ui_app_js;
+const { onOpen } = src_ui_files_js;
+const { el } = src_ui_dom_js;
+const { fact, mistakes } = src_ui_mistakes_js;
+const { app } = src_ui_state_js;
+
+let answers = null;
+onOpen(() => { answers = null; }); // ответы были к прежнему файлу
+
+/** Свои размеченные данные: файл с ответами к тому файлу, который сейчас открыт. */
+function ownAnswers(refresh) {
+  const input = el('input', { type: 'file', accept: '.csv,text/csv', hidden: true, onchange: async () => {
+    const { truth, known, error } = readAnswers(decodeFile(await input.files[0].arrayBuffer()));
+    const rows = app.result.rows.filter(row => known.has(row.id));
+    const problem = error
+      ?? (rows.length ? null : 'Номера операций в ответах не совпали ни с одним переводом из открытого файла.');
+    answers = problem ? { problem } : { ...compare(rows, truth), unknown: known.size - rows.length };
+    refresh();
+  } });
+  const show = answers;
+  const openRow = row => open('row', row.id);
+  return el('section', null,
+    el('header.page-head', null, el('h2', null, 'Ваши правильные ответы'),
+      el('button', { type: 'button', disabled: !app.result, onclick: () => input.click() }, 'Выбрать файл с ответами'),
+      input),
+    el('p.hint', null,
+      app.result
+        ? `Сверим с файлом ${app.file}. Нужны две колонки: transaction_id и пометка 1 или 0.`
+        : 'Сначала откройте файл с переводами, потом дайте к нему ответы.'),
+    show && (show.problem ? el('p.trouble', { role: 'alert' }, show.problem) : [
+      el('dl.facts', null,
+        fact(`${number(show.found)} из ${number(show.hidden)}`, 'нашёл'),
+        fact(number(show.extra.length), 'ложных тревог')),
+      (show.unknown > 0 || show.count < app.result.rows.length)
+        && el('p.hint', null, `Сверили ${number(show.count)} из ${number(app.result.rows.length)} переводов файла.`
+          + `${show.unknown ? ` Ещё ${number(show.unknown)} из ответов в этом файле нет.` : ''}`),
+      el('div.halves', null, mistakes('Пропустил', show.missed, openRow),
+        mistakes('Ложные тревоги', show.extra, openRow))]));
+}
+return { ownAnswers };
+})();
+
 // src/ui/check-screen.js
 const src_ui_check_screen_js = (() => {
 // Экран «Точность»: программа строит выдуманный город с мошенниками, пёс ищет их, а мы сверяем с правильными ответами.
 const { answersCsv, transfersCsv } = src_core_results_js;
-const { decodeFile } = src_core_csv_js;
 const { money, number, percent, times } = src_core_words_js;
-const { readAnswers } = src_fox_answers_js;
-const { addUp, checkTown, compare } = src_fox_check_js;
+const { addUp, checkTown } = src_fox_check_js;
 const { addCoins, checkCoins } = src_fox_coins_js;
 const { addRivals, checkRivals } = src_fox_rivals_js;
-const { mayReplace, onOpen, open, openRows } = src_ui_app_js;
-const { app } = src_ui_state_js;
+const { mayReplace, openRows } = src_ui_files_js;
 const { choice, download, el, fill, shown, whenShown } = src_ui_dom_js;
 const { icon } = src_ui_icons_js;
 const { menu } = src_ui_menu_js;
-const { badge } = src_ui_score_js;
+const { fact, mistakes } = src_ui_mistakes_js;
+const { ownAnswers } = src_ui_own_answers_js;
 
-const MANY = 60, SHOWN = 6;
+const MANY = 60;
 const chance = (from, to) => from + Math.floor(Math.random() * (to - from));
 // first: номер первого из шестидесяти городов, те же проверяет npm run check
-const view = { seed: chance(1000, 10_000), first: 5000, hard: false, one: null, many: null, answers: null };
-
-onOpen(() => { view.answers = null; }); // ответы были к прежнему файлу
+const view = { seed: chance(1000, 10_000), first: 5000, hard: false, one: null, many: null };
 
 function checkScreen() {
   const screen = el('section.page');
@@ -10481,17 +10607,6 @@ const bars = ({ kinds }) => el('ul.bars', null, Object.entries(kinds).sort((a, b
   el('span.step', { 'aria-hidden': 'true' }, el('i.done', { style: `width:${(found / all * 100).toFixed(1)}%` })),
   el('b.num', null, `${number(found)} из ${number(all)}`))));
 
-function mistakes(title, list, onPick = null) {
-  return el('div', null, el('h3', null, title, ` ${list.length || ''}`),
-    list.length === 0 ? el('p.hint', null,
-      'Нет')
-      : el('ul.links', null, list.slice(0, SHOWN).map(({ row, kind }) => el('li', { title: row.risk.reasons[0].text },
-      badge(row.risk.score),
-      el('span', null, `${money(row.amount)}, ${kind}`,
-        onPick && [' ', el('button.link', { type: 'button', onclick: () => onPick(row) }, row.id)])))),
-    list.length > SHOWN && el('p.hint', null, `и ещё ${number(list.length - SHOWN)}`));
-}
-
 function manyTowns(refresh) {
   const { many, first, hard } = view, hint = el('p.hint', null, `Города с № ${first} по № ${first + MANY - 1}`);
   const others = () => { Object.assign(view, { first: chance(10_000, 900_000), many: null }); refresh(); };
@@ -10557,39 +10672,6 @@ function wrong(title, list) {
 
 const aboutWallets = ({ real, said, right }) =>
   `Кошельки: верно назвал ${number(right)} из ${number(real)}, зря связал ${number(said - right)}.`;
-
-/** Свои размеченные данные: файл с ответами к тому файлу, который сейчас открыт. */
-function ownAnswers(refresh) {
-  const input = el('input', { type: 'file', accept: '.csv,text/csv', hidden: true, onchange: async () => {
-    const { truth, known, error } = readAnswers(decodeFile(await input.files[0].arrayBuffer()));
-    const rows = app.result.rows.filter(row => known.has(row.id));
-    const problem = error
-      ?? (rows.length ? null : 'Номера операций в ответах не совпали ни с одним переводом из открытого файла.');
-    view.answers = problem ? { problem } : { ...compare(rows, truth), unknown: known.size - rows.length };
-    refresh();
-  } });
-  const { answers: show } = view;
-  const openRow = row => open('row', row.id);
-  return el('section', null,
-    el('header.page-head', null, el('h2', null, 'Ваши правильные ответы'),
-      el('button', { type: 'button', disabled: !app.result, onclick: () => input.click() }, 'Выбрать файл с ответами'),
-      input),
-    el('p.hint', null,
-      app.result
-        ? `Сверим с файлом ${app.file}. Нужны две колонки: transaction_id и пометка 1 или 0.`
-        : 'Сначала откройте файл с переводами, потом дайте к нему ответы.'),
-    show && (show.problem ? el('p.trouble', { role: 'alert' }, show.problem) : [
-      el('dl.facts', null,
-        fact(`${number(show.found)} из ${number(show.hidden)}`, 'нашёл'),
-        fact(number(show.extra.length), 'ложных тревог')),
-      (show.unknown > 0 || show.count < app.result.rows.length)
-        && el('p.hint', null, `Сверили ${number(show.count)} из ${number(app.result.rows.length)} переводов файла.`
-          + `${show.unknown ? ` Ещё ${number(show.unknown)} из ответов в этом файле нет.` : ''}`),
-      el('div.halves', null, mistakes('Пропустил', show.missed, openRow),
-        mistakes('Ложные тревоги', show.extra, openRow))]));
-}
-
-const fact = (value, name) => el('div', null, el('dt', null, name), el('dd', null, value));
 return { checkScreen };
 })();
 
@@ -11997,7 +12079,8 @@ const { pickFile, watchFile } = src_dog_watch_file_js;
 const { lookAtWindow } = src_eyes_look_js;
 const { printOf } = src_core_ledger_js;
 const { app } = src_ui_state_js;
-const { connect, updateRows } = src_ui_app_js;
+const { updateRows } = src_ui_app_js;
+const { connect } = src_ui_files_js;
 const { changed, desk, here, post, raise, tell } = src_ui_desk_js;
 
 let stopWatching = () => {}, eyes = null;
@@ -12098,7 +12181,8 @@ const { Alarms } = src_dog_alarms_js;
 const { eyesText } = src_dog_talk_js;
 const { bark } = src_dog_voice_js;
 const { dogWindow } = src_dog_window_js;
-const { applyRows, forgetFile, go, onOpen, open, openFile, openHandle, redraw } = src_ui_app_js;
+const { applyRows, go, open, redraw } = src_ui_app_js;
+const { forgetFile, onOpen, openFile, openHandle } = src_ui_files_js;
 const { desk, here, nowAt, post, tell } = src_ui_desk_js;
 const { answer, target } = src_ui_dog_answers_js;
 const { DEFAULTS, clearSettings, saveSettings } = src_ui_dog_settings_js;
@@ -12509,7 +12593,7 @@ return { rulesScreen };
 // src/ui/install.js
 const src_ui_install_js = (() => {
 // Установка на компьютер, быстрый запуск без интернета и открытие CSV двойным кликом.
-const { openHandle } = src_ui_app_js;
+const { openHandle } = src_ui_files_js;
 const { el } = src_ui_dom_js;
 const { app } = src_ui_state_js;
 
@@ -12539,7 +12623,8 @@ const src_ui_shell_js = (() => {
 // Каркас приложения: слева разделы, внизу обучение и открытый файл. На телефоне разделы стоят строкой снизу.
 const { number, transfers } = src_core_words_js;
 const { head } = src_dog_drawing_js;
-const { forgetFile, go, mayReplace, openCoinsExample } = src_ui_app_js;
+const { go } = src_ui_app_js;
+const { forgetFile, mayReplace, openCoinsExample } = src_ui_files_js;
 const { app } = src_ui_state_js;
 const { chooseCoins } = src_ui_coins_box_js;
 const { drawing, el, fill } = src_ui_dom_js;
@@ -13375,7 +13460,7 @@ return { readStory };
 const src_tour_tour_js = (() => {
 // Обучение: сначала короткое вступление, потом одно настоящее дело из примера своими руками.
 // Если у человека открыт свой файл, прячем его на это время и возвращаем в конце.
-const { bringBack, onOpen, openExample, putAside } = src_ui_app_js;
+const { bringBack, onOpen, openExample, putAside } = src_ui_files_js;
 const { app } = src_ui_state_js;
 const { chooseFile } = src_ui_file_button_js;
 const { pausePost } = src_ui_post_watch_js;
@@ -13430,7 +13515,8 @@ return { firstTime, startTour };
 // src/main.js
 const src_main_js = (() => {
 // Начало приложения: панель слева, переключение экранов, перетаскивание файла.
-const { closeError, onChange, onLosingMarks, openFile, openFromAddress, openHandle, redraw } = src_ui_app_js;
+const { onChange, openFromAddress, redraw } = src_ui_app_js;
+const { closeError, onLosingMarks, openFile, openHandle } = src_ui_files_js;
 const { ask } = src_ui_ask_js;
 const { app } = src_ui_state_js;
 const { onPost } = src_ui_desk_js;

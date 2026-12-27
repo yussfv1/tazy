@@ -4,7 +4,8 @@ import { pickFile, watchFile } from '../dog/watch-file.js';
 import { lookAtWindow } from '../eyes/look.js';
 import { printOf } from '../core/ledger.js';
 import { app } from './state.js';
-import { connect, updateRows } from './app.js';
+import { updateRows } from './app.js';
+import { connect } from './files.js';
 import { changed, desk, here, post, raise, tell } from './desk.js';
 
 let stopWatching = () => {}, eyes = null;

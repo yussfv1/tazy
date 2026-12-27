@@ -1,10 +1,10 @@
 // Список «Кошельки» на экране «Дела». Он появляется из второго файла: переводов на крипто-кошельки. Оценки этот
 // файл не меняет.
-import { decodeFile } from '../core/csv.js';
+import { decodeFile } from '../core/table.js';
 import { plural } from '../core/words.js';
 import { COIN_COLUMNS } from '../crypto/read.js';
 import { aboutCoins } from '../crypto/words.js';
-import { forgetCoins, openCoinsExample, openCoinsText } from './app.js';
+import { forgetCoins, openCoinsExample, openCoinsText } from './files.js';
 import { app } from './state.js';
 import { el } from './dom.js';
 

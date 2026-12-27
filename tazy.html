@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Приложение может обращаться только к своим файлам. Таблица с переводами остаётся на компьютере. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zN1t45dmLFJLQOYzAZl2ghepAzdJLCuEKN2wmUyETGM='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Gd9I4PawFfWkul/CMWZTSJBZ6q1M2KWE+CE+3Pwh5Rw='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Тазы</title>
   <meta name="description" content="Находит подозрительные переводы, показывает путь денег и объясняет, почему">
   <meta name="theme-color" content="#f4f5f7">
@@ -2558,7 +2558,7 @@ const NOSE = {
     people: 3, period: 14 * DAY, profit: [1.02, 3], share: 0.8, part: 0.8, minAmount: 5_000, after: DAY,
     again: 7 * DAY, most: 0.5, weight: 78, // most: какая доля его переводов это выплаты
     // проценты: сколько раз заплатили одно и то же, какую долю взноса и во сколько раз больше человек принёс потом
-    interest: { people: 2, times: 2, share: [0.03, 0.6], more: 1.5, period: 21 * DAY },
+    interest: { people: 2, investors: 4, times: 2, share: [0.03, 0.6], more: 1.5, period: 21 * DAY },
   },
   // Стая: несколько счетов почти одновременно платят одним и тем же людям. near: на сколько соседних переводов
   // смотрим у одного получателя
@@ -2598,7 +2598,9 @@ const NOSE = {
   // тому же человеку, people: сколько
   // разных клиентов, fee: какую долю оставляют себе, same: насколько эта доля может отличаться из-за округления
   exchange: {
-    deals: 4, people: 3, wait: HOUR, back: 6 * HOUR, fee: [0.001, 0.1], same: 0.0005, minAmount: 20_000, weight: 78,
+    // part: какая доля всего, что пришло в кассу, должна быть такими сделками
+    deals: 4, people: 3, part: 0.5, wait: HOUR, back: 6 * HOUR, fee: [0.001, 0.1], same: 0.0005, minAmount: 20_000,
+    weight: 78,
   },
   // Дробление: несколько переводов чуть ниже круглой суммы. rounds: какие суммы считаем круглыми
   split: {
@@ -3645,6 +3647,7 @@ function openInterest(account, free, book, report, alibi) {
   const others = between(account.in, known[0].time - after, known.at(-1).time + after)
     .filter(row => row.amount >= least && free(row));
   const income = [...new Set([...own, ...others])], rows = [...income, ...back];
+  if (distinct(income, 'from') < NOSE.pyramid.interest.investors) return false; // двое это ещё не вкладчики, а родители
   report.open('pyramid', rows, { hub: account.id, next: [], interest: true });
   const text = `Счёт раз за разом платил ${toPeople(paid.length)} одинаковый процент, а они приносили ещё больше. `
     + `Всего туда принесли ${money(total(income))}`;
@@ -3804,11 +3807,14 @@ const standard = {
   ],
 
   find(book, report, alibi) {
-    const { deals: enough, people, weight, minAmount } = NOSE.exchange, least = book.scaled(minAmount);
+    const { deals: enough, people, weight, minAmount, part } = NOSE.exchange, least = book.scaled(minAmount);
     const free = row => row.amount >= least && !alibi.has(row.id) && !report.isTaken(row);
     for (const [desks, found] of findPairs(book.rows.filter(free), book)) {
       const deals = sameFee(found.filter(({ paid, sent }) => free(paid) && free(sent)));
       if (deals.length < enough || distinct(deals.map(({ paid }) => paid), 'from') < people) continue;
+      // касса продаёт билеты, а часть людей их вернула: возвратов мало, остальные деньги остались
+      const income = desks.split('\n').flatMap(id => book.get(id).in).filter(row => row.amount >= least);
+      if (deals.length < income.length * part) continue;
       const rows = deals.flatMap(({ paid, sent }) => [paid, sent]), came = deals.map(({ paid }) => paid);
       const fee = deals[deals.length >> 1].fee;
       const [{ to: first }] = came, both = desks.split('\n'), second = both.find(id => id !== first);
@@ -4314,13 +4320,13 @@ const standard = {
 };
 
 /**
- * Продавец: покупатели из одного города платят понемногу, а выручку он и в другой день отправлял тому же человеку.
+ * Продавец: покупатели из одного города платят понемногу, а выручку он и в другой день отправлял тем же людям.
  * Так рассчитываются с поставщиком. Сборщик бросает счёт после первого раза, а суммы у него крупные.
  */
 function isSeller({ out }, income, gone, large) {
-  const [paid] = gone;
-  return gone.length === 1 && distinct(income, 'city') === 1 && income.every(row => row.amount <= large)
-    && out.some(row => row.to === paid.to && Math.abs(row.time - paid.time) >= NOSE.collector.seller.again);
+  const again = paid => out.some(row =>
+    row.to === paid.to && Math.abs(row.time - paid.time) >= NOSE.collector.seller.again);
+  return distinct(income, 'city') === 1 && income.every(row => row.amount <= large) && gone.every(again);
 }
 
 function gather(account, period, free, onward, small, report) {
@@ -5591,8 +5597,8 @@ function route({ walkers, stops }, rows) {
   return {
     title: `Тропа: ${people(walkers.length)}`,
     story: `${people(walkers.length)} прошли по одним и тем же счетам в одном порядке: ${few(stops, MAX_STOPS)}. `
-      + `С каждым шагом они отправляли всё больше, вместе ${money(sum)}. Похоже, их вёл по шагам один и тот же мошенник.`,
-    ask: `Спросите владельца ${walkers[0]}, кто дал ему эти номера счетов и что он говорил`,
+      + `С каждым шагом они отправляли всё больше, вместе ${money(sum)}. Если эти люди не знакомы, их вёл по шагам кто-то один.`,
+    ask: `Спросите владельца ${walkers[0]}, кто дал ему эти номера счетов и знает ли он остальных`,
     amount: sum,
   };
 }
@@ -11833,7 +11839,7 @@ const SHORT = {
   ],
   path: ({ amount, walkers }) => [
     { strong: `${people(walkers.length)} прошли по одним и тем же счетам` }, `, вместе ${money(amount)}`,
-    { wide: '. Похоже, их вёл один мошенник' }, '.',
+    { wide: '. Похоже, их вёл кто-то один' }, '.',
   ],
   double: ({ amount, rows }) => [
     { strong: `${money(amount)} заплатили второй раз` },

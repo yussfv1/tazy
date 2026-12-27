@@ -48,7 +48,7 @@ export const NOSE = {
     people: 3, period: 14 * DAY, profit: [1.02, 3], share: 0.8, part: 0.8, minAmount: 5_000, after: DAY,
     again: 7 * DAY, most: 0.5, weight: 78, // most: какая доля его переводов это выплаты
     // проценты: сколько раз заплатили одно и то же, какую долю взноса и во сколько раз больше человек принёс потом
-    interest: { people: 2, times: 2, share: [0.03, 0.6], more: 1.5, period: 21 * DAY },
+    interest: { people: 2, investors: 4, times: 2, share: [0.03, 0.6], more: 1.5, period: 21 * DAY },
   },
   // Стая: несколько счетов почти одновременно платят одним и тем же людям. near: на сколько соседних переводов
   // смотрим у одного получателя
@@ -88,7 +88,9 @@ export const NOSE = {
   // тому же человеку, people: сколько
   // разных клиентов, fee: какую долю оставляют себе, same: насколько эта доля может отличаться из-за округления
   exchange: {
-    deals: 4, people: 3, wait: HOUR, back: 6 * HOUR, fee: [0.001, 0.1], same: 0.0005, minAmount: 20_000, weight: 78,
+    // part: какая доля всего, что пришло в кассу, должна быть такими сделками
+    deals: 4, people: 3, part: 0.5, wait: HOUR, back: 6 * HOUR, fee: [0.001, 0.1], same: 0.0005, minAmount: 20_000,
+    weight: 78,
   },
   // Дробление: несколько переводов чуть ниже круглой суммы. rounds: какие суммы считаем круглыми
   split: {

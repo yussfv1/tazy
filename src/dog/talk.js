@@ -53,7 +53,7 @@ const SHORT = {
   ],
   path: ({ amount, walkers }) => [
     { strong: `${people(walkers.length)} прошли по одним и тем же счетам` }, `, вместе ${money(amount)}`,
-    { wide: '. Похоже, их вёл один мошенник' }, '.',
+    { wide: '. Похоже, их вёл кто-то один' }, '.',
   ],
   double: ({ amount, rows }) => [
     { strong: `${money(amount)} заплатили второй раз` },

@@ -30,13 +30,13 @@ export default {
 };
 
 /**
- * Продавец: покупатели из одного города платят понемногу, а выручку он и в другой день отправлял тому же человеку.
+ * Продавец: покупатели из одного города платят понемногу, а выручку он и в другой день отправлял тем же людям.
  * Так рассчитываются с поставщиком. Сборщик бросает счёт после первого раза, а суммы у него крупные.
  */
 function isSeller({ out }, income, gone, large) {
-  const [paid] = gone;
-  return gone.length === 1 && distinct(income, 'city') === 1 && income.every(row => row.amount <= large)
-    && out.some(row => row.to === paid.to && Math.abs(row.time - paid.time) >= NOSE.collector.seller.again);
+  const again = paid => out.some(row =>
+    row.to === paid.to && Math.abs(row.time - paid.time) >= NOSE.collector.seller.again);
+  return distinct(income, 'city') === 1 && income.every(row => row.amount <= large) && gone.every(again);
 }
 
 function gather(account, period, free, onward, small, report) {

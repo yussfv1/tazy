@@ -14,11 +14,14 @@ export default {
   ],
 
   find(book, report, alibi) {
-    const { deals: enough, people, weight, minAmount } = NOSE.exchange, least = book.scaled(minAmount);
+    const { deals: enough, people, weight, minAmount, part } = NOSE.exchange, least = book.scaled(minAmount);
     const free = row => row.amount >= least && !alibi.has(row.id) && !report.isTaken(row);
     for (const [desks, found] of findPairs(book.rows.filter(free), book)) {
       const deals = sameFee(found.filter(({ paid, sent }) => free(paid) && free(sent)));
       if (deals.length < enough || distinct(deals.map(({ paid }) => paid), 'from') < people) continue;
+      // касса продаёт билеты, а часть людей их вернула: возвратов мало, остальные деньги остались
+      const income = desks.split('\n').flatMap(id => book.get(id).in).filter(row => row.amount >= least);
+      if (deals.length < income.length * part) continue;
       const rows = deals.flatMap(({ paid, sent }) => [paid, sent]), came = deals.map(({ paid }) => paid);
       const fee = deals[deals.length >> 1].fee;
       const [{ to: first }] = came, both = desks.split('\n'), second = both.find(id => id !== first);

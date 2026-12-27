@@ -49,18 +49,19 @@ test('пирамида с процентами: людям дважды запл
     pay('2026-11-14 12:00', 'Фонд', id, gain), pay('2026-11-16 12:00', id, 'Фонд', more),
   ];
   const paid = [...invest('Асан', 100_000, 20_000, 300_000), ...invest('Дина', 150_000, 30_000, 450_000)];
-  const rows = [...paid, pay('2026-11-15 10:00', 'Ерлан', 'Фонд', 200_000)];
+  const rows = [
+    ...paid, pay('2026-11-15 10:00', 'Ерлан', 'Фонд', 200_000), pay('2026-11-15 12:00', 'Жанна', 'Фонд', 150_000),
+  ];
   const { cases: [item], kinds, accounts } = study(rows);
   assert.deepEqual(kinds, ['pyramid']);
   assert.ok(alarm(rows));
   assert.match(plain(rows[0].risk.reasons[0].text), /^Счёт раз за разом платил 2 людям одинаковый процент/);
   assert.match(plain(item.now.text),
-    /^Судя по файлу, 1 100 000 ₸ ещё на счёте Фонд\. Остальное, 100 000 ₸, уже ушло\.$/);
+    /^Судя по файлу, 1 250 000 ₸ ещё на счёте Фонд\. Остальное, 100 000 ₸, уже ушло\.$/);
   assert.equal(accounts.get('Фонд').role, 'собирает на пирамиду');
   assert.ok(accounts.get('Ерлан').victim);
 
-  const loan = ['Асан', 'Дина'].flatMap(id => invest(id, 100_000, 20_000, 300_000).slice(0, 3));
-  assert.ok(!study(loan).kinds.includes('pyramid'), 'занял и отдаёт частями: больше никто не приносил');
+  assert.ok(!study(paid).kinds.includes('pyramid'), 'сын дважды занял у родителей и отдаёт частями');
 });
 
 test('общая касса: сложились на один счёт, а выигрыш пришёл со второго', () => {
@@ -94,6 +95,11 @@ test('обменник возвращает деньги тому же чело�
   assert.deepEqual(kinds, ['exchange']);
   assert.match(plain(item.story), /столько же без 3,0% им же\. Так было 5 раз/);
   assert.ok(!study(deals(i => 0.01 + i * 0.015)).kinds.includes('exchange'), 'комиссия каждый раз своя: это возвраты');
+  const sales = Array.from({ length: 12 }, (_, i) =>
+    pay(`2026-11-1${i % 9} 1${i % 8}:05`, `турист ${i}`, 'А', 60_000 + i * 7300));
+  assert.ok(
+    !study([...deals(() => 0.05), ...sales]).kinds.includes('exchange'),
+    'касса продаёт билеты, пятеро их вернули');
 });
 
 test('проба счёта: хватит двух человек, если оба платили ещё и на второй общий счёт', () => {
@@ -117,6 +123,11 @@ test('продавец рассчитывается с поставщиком: �
   const supplier = day => pay(`2026-11-${day} 19:00`, 'Лавка', 'Поставщик', 105_000);
   const two = city => [...sales('10', city), supplier('10'), ...sales('13', city), supplier('13')];
   assert.deepEqual(study(two(() => 'Уральск')).kinds, []);
+  const cafe = ['10', '13'].flatMap(day => [
+    ...sales(day, () => 'Уральск'), pay(`2026-11-${day} 19:00`, 'Лавка', 'Мясо', 55_000),
+    pay(`2026-11-${day} 19:05`, 'Лавка', 'Овощи', 48_000),
+  ]);
+  assert.deepEqual(study(cafe).kinds, [], 'поставщиков может быть и двое');
   assert.ok(
     study([...sales('10', () => 'Уральск'), supplier('10')]).kinds.includes('collector'),
     'один раз ничего не доказывает');

@@ -47,6 +47,7 @@ function openInterest(account, free, book, report, alibi) {
   const others = between(account.in, known[0].time - after, known.at(-1).time + after)
     .filter(row => row.amount >= least && free(row));
   const income = [...new Set([...own, ...others])], rows = [...income, ...back];
+  if (distinct(income, 'from') < NOSE.pyramid.interest.investors) return false; // двое это ещё не вкладчики, а родители
   report.open('pyramid', rows, { hub: account.id, next: [], interest: true });
   const text = `Счёт раз за разом платил ${toPeople(paid.length)} одинаковый процент, а они приносили ещё больше. `
     + `Всего туда принесли ${money(total(income))}`;

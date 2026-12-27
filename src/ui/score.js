@@ -9,4 +9,7 @@ export const badge = (score, big = false) => {
     String(score));
 };
 
+/** Эти слова стоят рядом с оценками, а не только в «Как считает»: по числу нельзя решить, кто виноват. */
+export const HONEST = 'Оценка это подсказка, а не доказательство. Решает человек.';
+
 export const levelName = score => `${levelOf(score).name} риск`;

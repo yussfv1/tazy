@@ -1,4 +1,5 @@
 // Ответы про весь файл: что нового, что опасно, с чего начать. Числа берём из разбора, здесь только слова.
+import { moneyIn } from '../core/cases.js';
 import { total } from '../core/ledger.js';
 import {
   DAY, dayAndClock, fullPeriod, lowerFirst, money, number, people, percent, plural, transfers,
@@ -62,15 +63,15 @@ export const ABOUT_FILE = {
   danger({ result: { rows, summary }, asked }) {
     const words = conditions(asked);
     const found = pickRows(rows, asked).filter(risky).sort(byRisk);
-    const sum = money(total(found));
+    const sum = money(moneyIn(found));
     if (!found.length) return {
       say: words ? `${capital(words)}: опасных переводов нет.` : 'Опасных переводов в файле нет.',
       chips: ['Что нашлось в файле?', 'Самый крупный перевод'],
     };
     return {
       say: words
-        ? `${capital(words)}: ${risky3(found.length)}, вместе ${sum}.`
-        : `В файле ${risky3(found.length)}, вместе ${sum}. Из них сложились ${cases(summary.cases)}.`,
+        ? `${capital(words)}: ${risky3(found.length)}, под вопросом ${sum}.`
+        : `В файле ${risky3(found.length)}, под вопросом ${sum}. Из них сложились ${cases(summary.cases)}.`,
       items: cards('row', found), buttons: [button(`Показать все ${number(summary.suspicious)}`, 'danger')],
       chips: ['С чего начать?', 'Кто самый опасный?', 'Кто мог пострадать?'],
     };
@@ -123,7 +124,7 @@ export const ABOUT_FILE = {
       more: [`${first.risk.reasons[0].text}.`],
       subject: { type: 'account', id: first.id }, items: cards('account', list),
       buttons: [button('Все счета', 'go', { tab: 'accounts' })],
-      chips: ['Почему такой риск?', 'О чём спросить владельца?', 'Есть связанные дела?'],
+      chips: ['Почему такой риск?', 'О чём спросить владельца?', 'Кто посредники?'],
     };
   },
 

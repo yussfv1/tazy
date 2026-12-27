@@ -1,4 +1,5 @@
 // Ответы, для которых переводы надо отобрать: по дню, городу, сумме, схеме, ночные, через банкомат, на кошельки.
+import { moneyIn } from '../core/cases.js';
 import { total } from '../core/ledger.js';
 import { nameOf } from '../core/signs/index.js';
 import { day, money, number, transfers } from '../core/words.js';
@@ -78,7 +79,7 @@ export const ABOUT_ROWS = {
     const [worst] = groupBy(world.result.rows.filter(risky), dayOf);
     if (!worst) return { say: 'Опасных дней нет: подозрительных переводов я не нашёл.', chips: ['Что нашлось в файле?'] };
     return {
-      say: `Самый опасный день: ${day(worst.key)}. Опасных переводов ${number(worst.rows.length)}, вместе ${money(total(worst.rows))}.`,
+      say: `Самый опасный день: ${day(worst.key)}. Опасных переводов ${number(worst.rows.length)}, под вопросом ${money(moneyIn(worst.rows))}.`,
       items: cards('row', worst.rows.sort(byRisk)), chips: ['В каком городе больше опасных?', 'С чего начать?'],
     };
   },

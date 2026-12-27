@@ -6,6 +6,7 @@ import { ABOUT_FILE, itemOf } from './about-file.js';
 import { ABOUT_MOST, COMPARE } from './about-most.js';
 import { ABOUT_ONE } from './about-one.js';
 import { ABOUT_ROWS } from './about-rows.js';
+import { ABOUT_WHICH, whichOf } from './about-which.js';
 import { NOTHING, askedAbout } from './asked.js';
 import { button } from './cards.js';
 import { guess, unpack } from './net.js';
@@ -17,9 +18,10 @@ const HINT = 0.12;   // такую тему ещё предложим кнопк
 const HELLO = new RegExp(
   '^(?:(?:приветик|привет|здравствуйте|здравствуй|здрасьте|салем|сәлем|салам|добрый день|добрый вечер|доброе утро'
   + '|как дела|как жизнь)(?!\\p{L})[\\s,.!?]*(?:тазы(?!\\p{L})[\\s,.!?]*)?)+', 'iu');
-const ANSWERS = { ...ABOUT_FILE, ...ABOUT_ROWS, ...ABOUT_MOST, ...ABOUT_ONE, ...ABOUT_APP, ...ABOUT_BANK };
+const ANSWERS = { ...ABOUT_FILE, ...ABOUT_ROWS, ...ABOUT_MOST, ...ABOUT_ONE, ...ABOUT_APP, ...ABOUT_BANK, ...ABOUT_WHICH };
 const NEED_FILE = new Set([
   ...Object.keys(ABOUT_FILE), ...Object.keys(ABOUT_ROWS), ...Object.keys(ABOUT_MOST), ...Object.keys(ABOUT_ONE),
+  ...Object.keys(ABOUT_WHICH),
 ]);
 const ONE = new Set(Object.keys(ABOUT_ONE)), LISTS = new Set(['danger', 'biggest', 'night', 'cash', 'city', 'date']);
 // просят лаять чаще или реже, а не спрашивают про оценку
@@ -38,6 +40,7 @@ export const QUESTIONS = {
   why: 'Почему такой риск?', about: 'Расскажи об этом подробнее',
   where: 'Где сейчас деньги?', todo: 'Что с ним делать?', call: 'О чём спросить владельца?',
   victims: 'Кто мог пострадать?',
+  between: 'Кто посредники?', fresh: 'Какие счета новые?', middle: 'У кого средний риск?',
   top: 'Кто самый опасный?', groups: 'Есть связанные дела?',
   wallets: 'Ушли ли деньги в крипту?', biggest: 'Самый крупный перевод', night: 'Что было ночью?',
   cash: 'Кто снимал наличные?',
@@ -119,6 +122,8 @@ function choose([best, ...rest], asked, { result, subject }, text) {
     if (MARKS.test(text) && !/не (?:открыва|показыва|пиш)/.test(text)) return 'unmark';
     if (DOES.has(best.topic)) return 'refrain';
   }
+  const which = result && !named ? whichOf(text) : null;
+  if (which) return which;
   if (
     asked.accounts.length === 2
       && (/(связ|знаком|общ|между|друг|вместе|плат|перевод)/.test(text) || COMPARE.test(text)))

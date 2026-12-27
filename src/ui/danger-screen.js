@@ -1,5 +1,5 @@
 // Экран «Опасные»: все переводы с высоким риском сразу. Сверху те деньги, которые ещё можно остановить.
-import { total } from '../core/ledger.js';
+import { moneyIn } from '../core/cases.js';
 import { SUSPICIOUS } from '../core/score.js';
 import { rowParts, search } from '../core/search.js';
 import { money, number, plural, shortDay } from '../core/words.js';
@@ -13,7 +13,7 @@ import { hound } from './hound.js';
 import { icon } from './icons.js';
 import { isMarked, setMark } from './marks.js';
 import { rowsTable } from './row-table.js';
-import { badge } from './score.js';
+import { HONEST, badge } from './score.js';
 import { app } from './state.js';
 
 const URGENT = 3; // столько дел, где деньги ещё на счёте, показываем карточками
@@ -44,8 +44,9 @@ export function dangerScreen() {
       el('button', { type: 'button', onclick: markAll }, icon('tick'), 'Отметить все'))),
     el('dl.facts', null,
       fact(number(rows.length), plural(rows.length, 'перевод', 'перевода', 'переводов').split('\u00A0').at(-1), 'high'),
-      fact(money(total(rows)), 'вместе'), left > 0 && fact(money(left), 'ещё на счетах'),
+      fact(money(moneyIn(rows)), 'под вопросом'), left > 0 && fact(money(left), 'ещё на счетах'),
       fact(number(cases.length), plural(cases.length, 'дело', 'дела', 'дел').split('\u00A0').at(-1))),
+    el('p.hint', null, `Одни и те же деньги на каждом шаге считаем один раз. ${HONEST}`),
     urgent.length > 0 && el(
       'section', null, el('h2', null, 'Сначала это: деньги ещё на счёте'), el('ul.urgent', null, urgent.slice(0, URGENT).map(urgentCard))
     ),

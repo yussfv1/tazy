@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { analyze } from '../src/core/analyze.js';
 import { readTransactions } from '../src/core/csv.js';
 import { decodeFile } from '../src/core/table.js';
+import { NOSE } from '../src/core/nose.js';
 import { FINDS, nameOf } from '../src/core/signs/index.js';
 import { day, money, plural, times, transfers } from '../src/core/words.js';
 import { findWallets } from '../src/crypto/match.js';
@@ -18,6 +19,7 @@ import { simpleRules } from '../src/fox/rivals.js';
 import { checkPlain, checkTowns } from '../tools/check.mjs';
 import { addMonths, liveMonth, middle } from '../tools/duty.mjs';
 import { EXAMS, runExam } from '../tools/exam.mjs';
+import { SHIFTS } from '../tools/limits.mjs';
 import { exam, readQuestions } from '../tools/teach.mjs';
 
 const file = path => new URL(`../${path}`, import.meta.url);
@@ -60,6 +62,14 @@ test('примеры операций в docs/pdf.md', () => {
   }
 });
 
+test('docs/pdf.md: веса, которые мы объясняем', () => {
+  has('docs/pdf.md', `это целая схема, у них ${NOSE.ring.weight}`);
+  assert.deepEqual([NOSE.chain.weight, NOSE.split.weight], [NOSE.ring.weight, NOSE.ring.weight]);
+  has('docs/pdf.md', `Скачок суммы бывает и у честных, у него ${NOSE.amount.weight}. У телепорта ${NOSE.teleport.weight}:`);
+  has('docs/pdf.md', `Мелкие странности, ${NOSE.small.newAccount}–${NOSE.small.firstTime},`);
+  has('docs/pdf.md', `сильные веса на ${SHIFTS[1]} вверх и вниз`);
+});
+
 test('docs/pdf.md: пример группы', () => {
   const { cases: linked } = groups.find(({ shared }) => shared.some(({ id }) => id === 'ACC0188'));
   assert.deepEqual(linked.map(item => item.kind), ['night', 'ring']);
@@ -99,7 +109,7 @@ test('кошельки в docs/data.md и docs/pdf.md', () => {
   has('docs/pdf.md', `назвал точно в ${percent(exact / sent)} случаев`);
 });
 
-test('docs/video.md: кадры идут подряд и вместе короче пяти минут', () => {
+test('docs/video.md: кадры идут подряд и вместе короче трёх минут', () => {
   const frames = [
     ...textOf('docs/video.md').matchAll(/^\| \d+ \| .+ \| (\d):(\d\d)–(\d):(\d\d) \| (\d+) \|$/gm)
   ].map(([, ...numbers]) => numbers.map(Number));
@@ -108,7 +118,7 @@ test('docs/video.md: кадры идут подряд и вместе короч
     assert.deepEqual([m1 * 60 + s1, m2 * 60 + s2], [end, end + long]);
     end += long;
   }
-  assert.ok(frames.length > 5 && end < 300, `видео длится ${end} секунд`);
+  assert.ok(frames.length > 5 && end < 180, `видео длится ${end} секунд`);
 });
 
 test('docs/video.md: слова каждого кадра успеваем сказать спокойно', () => {
@@ -121,7 +131,7 @@ test('docs/video.md: слова каждого кадра успеваем ск�
   }
 });
 
-test('docs/video.md: числа, которые говорим в кадре 10, такие же, как на экране', () => {
+test('docs/video.md: числа, которые говорим в кадре про точность, такие же, как на экране', () => {
   assert.equal(Math.floor(careful.rivals.find(({ id }) => id === 'any').extra / 1000), 9);
   has('docs/video.md', 'зря лают девять тысяч раз');
   const spoken = { 8: 'восьми', 9: 'девяти' }; // перед проверкой на 60 городах включены «Осторожные»
@@ -180,6 +190,7 @@ test('docs/pdf.md: где пёс ошибается', () => {
     `из ${plural(usual.extra, 'ложной тревоги', 'ложных тревог', 'ложных тревог')} ${usual.traps['обычный перевод']} пришлись на обычные переводы`);
   has('docs/pdf.md',
     `нашёл ${plural(careful.kinds['цепочка'].found, 'перевод', 'перевода', 'переводов')} из цепочек, а было ${careful.kinds['цепочка'].all}`);
+  has('docs/pdf.md', `с T000927 в файле организаторов: ${money(rows.find(row => row.id === 'T000927').amount)}, риск ${score('T000927')}`);
 });
 
 test('число признаков в текстах', () => {

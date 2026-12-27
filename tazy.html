@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Приложение может обращаться только к своим файлам. Таблица с переводами остаётся на компьютере. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SzS4WVvF17Jzs5gQ9HHjUUvrT5MAPlyLSOOlquMPALY='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Y/1NCmoADPwBmaWIN56gyKLwJ3dO+7/nYexvCfkxA5M='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Тазы</title>
   <meta name="description" content="Находит подозрительные переводы, показывает путь денег и объясняет, почему">
   <meta name="theme-color" content="#f4f5f7">
@@ -6220,7 +6220,7 @@ return { CROWD };
 const src_core_cases_js = (() => {
 // Дела: каждую найденную схему превращаем в понятную карточку с заголовком, историей и советом.
 const { clock, day } = src_core_words_js;
-const { highest } = src_core_ledger_js;
+const { groupBy, highest, total } = src_core_ledger_js;
 const { moneyTracker } = src_core_money_now_js;
 const { CROWD } = src_core_stories_crowd_js;
 const { TRAIL } = src_core_stories_js;
@@ -6248,7 +6248,16 @@ function describeCases(found, book) {
   cases.forEach((item, i) => { item.number = i + 1; for (const row of item.rows) (row.cases ??= []).push(item); });
   return cases;
 }
-return { describeCases };
+
+/**
+ * Сколько денег в этих переводах. По цепочке идут одни и те же деньги: сложи каждый шаг, и 476 000 ₸ превратятся
+ * в два миллиона. Поэтому с одного дела берём не больше его суммы.
+ */
+function moneyIn(rows) {
+  const byCase = groupBy(rows, row => row.cases?.[0] ?? row); // перевод без дела считаем сам по себе
+  return [...byCase].reduce((sum, [{ amount }, own]) => sum + Math.min(amount, total(own)), 0);
+}
+return { describeCases, moneyIn };
 })();
 
 // src/core/accounts.js
@@ -8126,8 +8135,11 @@ const badge = (score, big = false) => {
     String(score));
 };
 
+/** Эти слова стоят рядом с оценками, а не только в «Как считает»: по числу нельзя решить, кто виноват. */
+const HONEST = 'Оценка это подсказка, а не доказательство. Решает человек.';
+
 const levelName = score => `${levelOf(score).name} риск`;
-return { badge, levelName };
+return { badge, HONEST, levelName };
 })();
 
 // src/ui/list-pane.js
@@ -13373,9 +13385,9 @@ const SCHEMES = [
     'Так выглядит продажа товара, которого нет. Магазин отличается тем, что деньги у него остаются.',
   ],
   [
-    'split', /дробл|дробят|част|куск|дел[яи]т/,
+    'split', /дробл|дробят|част|куск|дел[яи]т|смурф/,
     'Дробление: вместо одной большой суммы отправляют несколько чуть ниже круглой, например 490 000 ₸ вместо 500 000 ₸.',
-    'Так стараются не привлекать внимания к большой сумме.',
+    'Так стараются не привлекать внимания к большой сумме. В банках это ещё называют смурфингом.',
   ],
   [
     'fan', /веер/, 'Веер: за сутки человек отправляет крупные для себя суммы сразу многим, и всем впервые.',
@@ -13585,6 +13597,7 @@ return { ABOUT_BANK };
 // src/mind/about-file.js
 const src_mind_about_file_js = (() => {
 // Ответы про весь файл: что нового, что опасно, с чего начать. Числа берём из разбора, здесь только слова.
+const { moneyIn } = src_core_cases_js;
 const { total } = src_core_ledger_js;
 const { DAY, dayAndClock, fullPeriod, lowerFirst, money, number, people, percent, plural, transfers } = src_core_words_js;
 const { HOT, accounts, button, byRisk, capital, card, cards, cases, conditions, pickRows, risky } = src_mind_cards_js;
@@ -13646,15 +13659,15 @@ const ABOUT_FILE = {
   danger({ result: { rows, summary }, asked }) {
     const words = conditions(asked);
     const found = pickRows(rows, asked).filter(risky).sort(byRisk);
-    const sum = money(total(found));
+    const sum = money(moneyIn(found));
     if (!found.length) return {
       say: words ? `${capital(words)}: опасных переводов нет.` : 'Опасных переводов в файле нет.',
       chips: ['Что нашлось в файле?', 'Самый крупный перевод'],
     };
     return {
       say: words
-        ? `${capital(words)}: ${risky3(found.length)}, вместе ${sum}.`
-        : `В файле ${risky3(found.length)}, вместе ${sum}. Из них сложились ${cases(summary.cases)}.`,
+        ? `${capital(words)}: ${risky3(found.length)}, под вопросом ${sum}.`
+        : `В файле ${risky3(found.length)}, под вопросом ${sum}. Из них сложились ${cases(summary.cases)}.`,
       items: cards('row', found), buttons: [button(`Показать все ${number(summary.suspicious)}`, 'danger')],
       chips: ['С чего начать?', 'Кто самый опасный?', 'Кто мог пострадать?'],
     };
@@ -13707,7 +13720,7 @@ const ABOUT_FILE = {
       more: [`${first.risk.reasons[0].text}.`],
       subject: { type: 'account', id: first.id }, items: cards('account', list),
       buttons: [button('Все счета', 'go', { tab: 'accounts' })],
-      chips: ['Почему такой риск?', 'О чём спросить владельца?', 'Есть связанные дела?'],
+      chips: ['Почему такой риск?', 'О чём спросить владельца?', 'Кто посредники?'],
     };
   },
 
@@ -14221,6 +14234,7 @@ return { ABOUT_ONE };
 // src/mind/about-rows.js
 const src_mind_about_rows_js = (() => {
 // Ответы, для которых переводы надо отобрать: по дню, городу, сумме, схеме, ночные, через банкомат, на кошельки.
+const { moneyIn } = src_core_cases_js;
 const { total } = src_core_ledger_js;
 const { nameOf } = src_core_signs_index_js;
 const { day, money, number, transfers } = src_core_words_js;
@@ -14300,7 +14314,7 @@ const ABOUT_ROWS = {
     const [worst] = groupBy(world.result.rows.filter(risky), dayOf);
     if (!worst) return { say: 'Опасных дней нет: подозрительных переводов я не нашёл.', chips: ['Что нашлось в файле?'] };
     return {
-      say: `Самый опасный день: ${day(worst.key)}. Опасных переводов ${number(worst.rows.length)}, вместе ${money(total(worst.rows))}.`,
+      say: `Самый опасный день: ${day(worst.key)}. Опасных переводов ${number(worst.rows.length)}, под вопросом ${money(moneyIn(worst.rows))}.`,
       items: cards('row', worst.rows.sort(byRisk)), chips: ['В каком городе больше опасных?', 'С чего начать?'],
     };
   },
@@ -14323,6 +14337,96 @@ const ABOUT_ROWS = {
   },
 };
 return { ABOUT_ROWS };
+})();
+
+// src/mind/about-which.js
+const src_mind_about_which_js = (() => {
+// «Кто посредники?», «какие счета новые?», «покажи средний риск»: просят не самых опасных, а только таких.
+// Нейросеть путает эти вопросы с «кто самый опасный», поэтому узнаём их по словам.
+const { NOSE } = src_core_nose_js;
+const { ROLES } = src_core_roles_js;
+const { LEVELS } = src_core_score_js;
+const { people, plural, transfers } = src_core_words_js;
+const { accounts, button, byRisk, cards, risky } = src_mind_cards_js;
+
+const ACCOUNT = 'сч[её]т\\p{L}*', FRESH = '(?:нов|молод|свеж)(?:ый|ые|ого|ых|енький|енькие)';
+const WHICH = {
+  // «дропы» и «дроппера», но не «дропперство» и не «стал дропом»
+  between: new RegExp(
+    `(?<!\\p{L})(?:посредник|дроп(?:пер)?(?:ы|а|ов)?(?!\\p{L})|транзитн\\p{L}+ ${ACCOUNT}|${ACCOUNT} (?:\\p{L}+ )?транзитн)`, 'iu'),
+  fresh: new RegExp(`(?<!\\p{L})(?:${FRESH} ${ACCOUNT}|${ACCOUNT} (?:\\p{L}+ )?(?:${FRESH}|недавно)|недавно (?:откры|зав[её]л))`, 'iu'),
+  middle: /(?<!\p{L})средн\p{L}+ (?:уров\p{L}+ )?(?:риск|опасн)|риск\p{L}* средн/iu,
+  calm: /(?<!\p{L})низк\p{L}+ (?:уров\p{L}+ )?(?:риск|опасн)|риск\p{L}* низк/iu,
+};
+/** «Кто такой дроп», «зачем нужны посредники», «меня сделали дропом»: спросили о слове или о себе, а не о файле. */
+const OTHER = new RegExp(
+  '(?<!\\p{L})(?:что (?:это )?(?:такое|такие|значит|за)|кто (?:это|так\\p{L}+)|это (?:кто|что)|как|зачем|почему|чем|что (?:будет|грозит)'
+  + '|я|меня|мной|мо\\p{L}|общ\\p{L}+|ещ[её]|эт(?:от|и|их|им)|назыв\\p{L}+|слово'
+  + '|наказ\\p{L}+|ответств\\p{L}+|стат\\p{L}+|срок|штраф)(?!\\p{L})', 'iu');
+const ASKS = /(?<!\p{L})(?:покаж|пока[зж]|найди|найти|назови|выведи|перечисли|дай|кто|кого|где|как(?:ой|ая|ие|их)|сколько|список|есть|у кого)/iu;
+
+/** Каких просят показать. null: спросили о другом. Без просьбы понимаем только совсем короткое: «транзитные счета». */
+function whichOf(text) {
+  if (OTHER.test(text) || (!ASKS.test(text) && text.trim().split(/\s+/).length > 2)) return null;
+  return Object.keys(WHICH).find(kind => WHICH[kind].test(text)) ?? null;
+}
+
+const ABOUT_WHICH = {
+  between({ result }) {
+    const list = [...result.accounts.values()].filter(({ id, cases }) => cases.some(({ roles }) => roles[id] === ROLES.transit)).sort(byRisk);
+    if (!list.length) return { say: 'Посредников в этом файле я не нашёл.', chips: ['Что нашлось в файле?'] };
+    return {
+      say: `На посредников похожи владельцы ${plural(list.length, 'счёта', 'счетов', 'счетов')}: деньги пришли и почти сразу ушли дальше.`,
+      more: ['Такие счета ещё называют транзитными. Отдал ли человек свою карту сам, по таблице не видно, поэтому сначала спросите.'],
+      items: cards('account', list), chips: ['Кто такой дроппер?', 'Есть связанные дела?', 'Какие счета новые?'],
+    };
+  },
+
+  fresh({ result }) {
+    const known = [...result.accounts.values()].filter(({ age }) => age !== null), days = NOSE.small.newAccountDays;
+    const list = known.filter(({ age }) => age < days).sort(byRisk), bad = list.filter(risky).length;
+    if (!known.length) return { say: 'Возраст счетов в этом файле не записан.', chips: ['Кто самый опасный?'] };
+    if (!list.length) return { say: `Счетов моложе ${days} дней в файле нет.`, chips: ['Кто самый опасный?'] };
+    return {
+      say: `Моложе ${days} дней здесь ${accounts(list.length)}, высокий риск ${bad ? `у ${bad} из них` : 'не стоит ни у одного'}.`,
+      more: [
+        'Сам по себе новый счёт ничего не значит, и за один возраст высокий риск я не ставлю.',
+        known.length < result.accounts.size && 'Возраст в таблице есть только у того, кто отправлял деньги. Про остальных я не знаю.',
+      ],
+      items: cards('account', list), chips: ['Кто посредники?', 'Как ты считаешь риск?'],
+    };
+  },
+
+  middle(world) {
+    const { rows, list, say } = levelAnswer('medium', world.result), hurt = list.filter(({ victim }) => victim).length;
+    return {
+      say, more: [
+        hurt > 0 && `Из владельцев этих счетов могли пострадать ${people(hurt)}. Им лучше позвонить.`,
+        'Тревогу такой риск не поднимает: странность есть, но её мало.',
+      ],
+      items: [...cards('row', rows), ...cards('account', list)], chips: ['Кто мог пострадать?', 'Покажи опасные переводы'],
+    };
+  },
+
+  calm: ({ result }) => ({
+    say: levelAnswer('low', result).say, more: ['Они выглядят обычно, проверять их не нужно.'],
+    buttons: [button('Все переводы', 'go', { tab: 'rows' })], chips: ['Покажи опасные переводы', 'Как ты считаешь риск?'],
+  }),
+};
+
+/** «Средний риск это от 40 до 69. Таких переводов 5, а счетов 43». */
+function levelAnswer(id, result) {
+  const at = LEVELS.findIndex(level => level.id === id), { from, name } = LEVELS[at], same = ({ risk }) => risk.level.id === id;
+  const rows = result.rows.filter(same).sort(byRisk), list = [...result.accounts.values()].filter(same).sort(byRisk);
+  const title = `${name[0].toUpperCase()}${name.slice(1)}`;
+  return {
+    rows, list,
+    say: `${title} риск это от ${from} до ${LEVELS[at - 1].from - 1}. Такой он у ${rowsOf(rows.length)} и ${ofAccounts(list.length)}.`,
+  };
+}
+const rowsOf = count => plural(count, 'перевода', 'переводов', 'переводов');
+const ofAccounts = count => plural(count, 'счёта', 'счетов', 'счетов');
+return { whichOf, ABOUT_WHICH };
 })();
 
 // src/mind/numbers.js
@@ -14405,7 +14509,7 @@ const NOUNS = {
   case: /^(дел[оауе]|делом|случа[йяюе]|случаем)$/, group: /^групп[ауые]$/ };
 const UNIT = /^(миллион|млн|лям|тыс|к$)/, MEASURE = /^(тенге|тг|руб|доллар|евро|процент|раз|минут|час|дн[яей]|день|год|лет|человек|перевод|операци)/;
 const KINDS = {
-  chain: /^цепоч/, ring: /^(кольц|колец)/, diamond: /^ромб/, collector: /^сборщик/, split: /^дробл/, fan: /^веер/, night: /^ночн\p{L}+$/u,
+  chain: /^цепоч/, ring: /^(кольц|колец)/, diamond: /^ромб/, collector: /^сборщик/, split: /^(дробл|смурф)/, fan: /^веер/, night: /^ночн\p{L}+$/u,
   teleport: /^телепорт/, bait: /^нажив/, pyramid: /^пирамид/, copy: /^копирк/, double: /^дубл/, swap: /^подмен/, exchange: /^обменник/,
   pack: /^ста[яеию]$/, path: /^троп/, amount: /^скач(ок|к)/,
 };
@@ -14797,6 +14901,7 @@ const { ABOUT_FILE, itemOf } = src_mind_about_file_js;
 const { ABOUT_MOST, COMPARE } = src_mind_about_most_js;
 const { ABOUT_ONE } = src_mind_about_one_js;
 const { ABOUT_ROWS } = src_mind_about_rows_js;
+const { ABOUT_WHICH, whichOf } = src_mind_about_which_js;
 const { NOTHING, askedAbout } = src_mind_asked_js;
 const { button } = src_mind_cards_js;
 const { guess, unpack } = src_mind_net_js;
@@ -14808,9 +14913,10 @@ const HINT = 0.12;   // такую тему ещё предложим кнопк
 const HELLO = new RegExp(
   '^(?:(?:приветик|привет|здравствуйте|здравствуй|здрасьте|салем|сәлем|салам|добрый день|добрый вечер|доброе утро'
   + '|как дела|как жизнь)(?!\\p{L})[\\s,.!?]*(?:тазы(?!\\p{L})[\\s,.!?]*)?)+', 'iu');
-const ANSWERS = { ...ABOUT_FILE, ...ABOUT_ROWS, ...ABOUT_MOST, ...ABOUT_ONE, ...ABOUT_APP, ...ABOUT_BANK };
+const ANSWERS = { ...ABOUT_FILE, ...ABOUT_ROWS, ...ABOUT_MOST, ...ABOUT_ONE, ...ABOUT_APP, ...ABOUT_BANK, ...ABOUT_WHICH };
 const NEED_FILE = new Set([
   ...Object.keys(ABOUT_FILE), ...Object.keys(ABOUT_ROWS), ...Object.keys(ABOUT_MOST), ...Object.keys(ABOUT_ONE),
+  ...Object.keys(ABOUT_WHICH),
 ]);
 const ONE = new Set(Object.keys(ABOUT_ONE)), LISTS = new Set(['danger', 'biggest', 'night', 'cash', 'city', 'date']);
 // просят лаять чаще или реже, а не спрашивают про оценку
@@ -14829,6 +14935,7 @@ const QUESTIONS = {
   why: 'Почему такой риск?', about: 'Расскажи об этом подробнее',
   where: 'Где сейчас деньги?', todo: 'Что с ним делать?', call: 'О чём спросить владельца?',
   victims: 'Кто мог пострадать?',
+  between: 'Кто посредники?', fresh: 'Какие счета новые?', middle: 'У кого средний риск?',
   top: 'Кто самый опасный?', groups: 'Есть связанные дела?',
   wallets: 'Ушли ли деньги в крипту?', biggest: 'Самый крупный перевод', night: 'Что было ночью?',
   cash: 'Кто снимал наличные?',
@@ -14910,6 +15017,8 @@ function choose([best, ...rest], asked, { result, subject }, text) {
     if (MARKS.test(text) && !/не (?:открыва|показыва|пиш)/.test(text)) return 'unmark';
     if (DOES.has(best.topic)) return 'refrain';
   }
+  const which = result && !named ? whichOf(text) : null;
+  if (which) return which;
   if (
     asked.accounts.length === 2
       && (/(связ|знаком|общ|между|друг|вместе|плат|перевод)/.test(text) || COMPARE.test(text)))
@@ -15546,7 +15655,7 @@ return { rowsTable, rowTable };
 // src/ui/danger-screen.js
 const src_ui_danger_screen_js = (() => {
 // Экран «Опасные»: все переводы с высоким риском сразу. Сверху те деньги, которые ещё можно остановить.
-const { total } = src_core_ledger_js;
+const { moneyIn } = src_core_cases_js;
 const { SUSPICIOUS } = src_core_score_js;
 const { rowParts, search } = src_core_search_js;
 const { money, number, plural, shortDay } = src_core_words_js;
@@ -15560,7 +15669,7 @@ const { hound } = src_ui_hound_js;
 const { icon } = src_ui_icons_js;
 const { isMarked, setMark } = src_ui_marks_js;
 const { rowsTable } = src_ui_row_table_js;
-const { badge } = src_ui_score_js;
+const { HONEST, badge } = src_ui_score_js;
 const { app } = src_ui_state_js;
 
 const URGENT = 3; // столько дел, где деньги ещё на счёте, показываем карточками
@@ -15591,8 +15700,9 @@ function dangerScreen() {
       el('button', { type: 'button', onclick: markAll }, icon('tick'), 'Отметить все'))),
     el('dl.facts', null,
       fact(number(rows.length), plural(rows.length, 'перевод', 'перевода', 'переводов').split('\u00A0').at(-1), 'high'),
-      fact(money(total(rows)), 'вместе'), left > 0 && fact(money(left), 'ещё на счетах'),
+      fact(money(moneyIn(rows)), 'под вопросом'), left > 0 && fact(money(left), 'ещё на счетах'),
       fact(number(cases.length), plural(cases.length, 'дело', 'дела', 'дел').split('\u00A0').at(-1))),
+    el('p.hint', null, `Одни и те же деньги на каждом шаге считаем один раз. ${HONEST}`),
     urgent.length > 0 && el(
       'section', null, el('h2', null, 'Сначала это: деньги ещё на счёте'), el('ul.urgent', null, urgent.slice(0, URGENT).map(urgentCard))
     ),
@@ -15895,7 +16005,7 @@ const { icon } = src_ui_icons_js;
 const { goTo, onGraph, withLinks } = src_ui_links_js;
 const { isMarked, toggleMark } = src_ui_marks_js;
 const { purse } = src_ui_purse_js;
-const { badge } = src_ui_score_js;
+const { HONEST, badge } = src_ui_score_js;
 
 const MOST = 4; // длинный список в столбце обрываем: целиком он есть в таблице ниже
 
@@ -16056,12 +16166,12 @@ const sentence = text => (/[.!?»]$/.test(text) ? text : `${text}.`);
 
 function actions(type, id, ...others) {
   const marked = isMarked(type, id);
-  return el('div.actions', null, el('button',
+  return [el('div.actions', null, el('button',
     {
       type: 'button', class: marked ? 'marked' : 'main', 'data-tour': 'mark', 'aria-pressed': String(marked),
       onclick: () => toggleMark(type, id),
     },
-    marked && icon('tick'), marked ? 'Отмечено' : 'Отметить для проверки'), others);
+    marked && icon('tick'), marked ? 'Отмечено' : 'Отметить для проверки'), others), el('p.hint', null, HONEST)];
 }
 
 /** На какой кошелёк привели эти переводы. about: что про них сказать, см. trace */
@@ -16256,6 +16366,7 @@ const { choice, el } = src_ui_dom_js;
 const { icon } = src_ui_icons_js;
 const { rowsTable } = src_ui_row_table_js;
 const { saveMenu } = src_ui_save_menu_js;
+const { HONEST } = src_ui_score_js;
 const { problemList } = src_ui_welcome_js;
 
 const view = { query: '', level: 'all', table: {} };
@@ -16287,7 +16398,7 @@ function rowsScreen() {
       fact(money(summary.amount), 'общая сумма'),
       fact(number(summary.suspicious), 'подозрительных', null, summary.suspicious ? 'high' : ''),
       fact(fullPeriod(summary.from, summary.to), 'период')),
-    !summary.suspicious && el('p.hint', null, 'Высокого риска в этом файле нет. Самые заметные переводы стоят сверху.'),
+    el('p.hint', null, summary.suspicious ? HONEST : 'Высокого риска в этом файле нет. Самые заметные переводы стоят сверху.'),
     app.absent.length > 0 && el('p.hint', null, aboutGaps(app.absent)),
     skipped(),
     el('div.table-tools', null, levels,
@@ -17749,7 +17860,7 @@ return { refreshAlarm };
 const src_ui_rules_screen_js = (() => {
 // Экран «Как считает»: признаки, веса, пример на настоящем переводе и чего пёс не умеет.
 const { ALIBI_LIMIT, NOSE, QUIET, VICTIM_LIMIT } = src_core_nose_js;
-const { LEVELS, combine } = src_core_score_js;
+const { LEVELS, SUSPICIOUS, combine } = src_core_score_js;
 const { FINDS } = src_core_signs_index_js;
 const { HOUR, duration, money, plural } = src_core_words_js;
 const { goBack } = src_ui_app_js;
@@ -17775,6 +17886,15 @@ function rulesScreen() {
     el('section', null, el('h2', null, 'Три уровня'), el('ul.levels', null, LEVELS.map((level, i) => el('li', null,
       el(`b.${level.id}`, null, `${level.from}–${i ? LEVELS[i - 1].from - 1 : 100}`), ` ${level.name} риск`)))),
     el('section', null, el('h2', null, 'Подробнее'),
+      more('Почему веса такие', el('p', null,
+        `Вес отвечает на вопрос: хватит ли одного этого признака, чтобы позвать человека. Высокий риск начинается с ${SUSPICIOUS}.`), points(
+        `Кольцо, цепочка и дробление весят по ${NOSE.ring.weight}. Это целая схема, и честному человеку она почти не нужна.`,
+        `Скачок суммы весит ${NOSE.amount.weight}. Один он тревогу поднимает, но еле-еле: крупная покупка бывает у каждого.`,
+        `Телепорт весит ${NOSE.teleport.weight}. Одного чужого города мало, нужна ещё одна странность.`,
+        `Новый счёт, банкомат и первый перевод весят ${NOSE.small.newAccount}–${NOSE.small.firstTime}. Такое бывает у всех, `
+          + 'и сами они тревогу не поднимают.',
+        'Веса мы поставили по смыслу, а потом проверили: сдвинули все сильные на 5 вверх и вниз, и в учебном файле пёс нашёл '
+          + 'те же 102 перевода.')),
       more('Когда пёс молчит', el('p', null, `Если странности есть обычное объяснение, оценка не выше ${ALIBI_LIMIT}.`), points(
         'Зарплата: давний счёт днём платит сразу многим, каждому один раз.',
         'Сбор на подарок: одинаковые суммы от многих людей, деньги остались на счёте или ушли в магазин.',

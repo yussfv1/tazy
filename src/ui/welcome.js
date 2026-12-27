@@ -20,7 +20,7 @@ export function welcome({ onTour, install }) {
         el('button', { type: 'button', onclick: () => openExample() }, 'Попробовать на примере')),
       el('p.hint', null, icon('lock'), 'Файл остаётся на вашем компьютере')),
     el('nav.welcome-links', { 'aria-label': 'Ещё' },
-      link('Спросить Тазы', 'chat', openChat), link('Обучение', 'play', onTour), link('Точность', 'check', () => go('check')), link('Как считает', 'help', () => go('rules')),
+      link('Спросить Тазы', 'chat', openChat), link('Обучение', 'play', onTour), link('Точность', 'check', () => go('check')), link('Обмани пса', 'trick', () => go('trick')),
       install && link('Установить', 'save', install)));
 }
 

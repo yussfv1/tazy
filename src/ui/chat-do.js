@@ -49,7 +49,7 @@ const DO = {
   hide: ({ on }) => setHide(on),
   limit: ({ value }) => setLimit(value),
   bark: () => bark(),
-  trick: () => go('check', { trick: true }),
+  trick: () => go('trick'),
   tour: () => doors.tour(),
   install: () => doors.install()?.(),
   forget,

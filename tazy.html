@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Приложение может обращаться только к своим файлам. Таблица с переводами остаётся на компьютере. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AfXYHxiW0wKQVmFi8YWxf9K2yFZefAfJO0A7awWAuIA='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-pEUU/945QKmIRBBL3w7LUSnTqjkfm0TKfymz8eOrsuY='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Тазы</title>
   <meta name="description" content="Находит подозрительные переводы, показывает путь денег и объясняет, почему">
   <meta name="theme-color" content="#f4f5f7">
@@ -628,6 +628,11 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: .93
 .urgent span:not(.score) { grid-column: 2 / 4; }
 .urgent time { grid-area: 1 / 3; color: var(--mute); font-size: 13px; }
 .urgent small { grid-column: 1 / 4; margin-top: 6px; color: #3b4350; font-size: 13px; }
+@media (max-width: 759px) {
+  .danger .page-head { flex-wrap: wrap; }
+  .danger .page-head .actions { display: grid; grid-template-columns: 1fr 1fr; flex: 1 1 100%; }
+  .danger .page-head button { padding-inline: 8px; }
+}
 .all-calm { display: grid; justify-items: start; gap: 10px; }
 .all-calm .dog-art { height: 120px; margin-bottom: 8px; }
 </style>
@@ -881,6 +886,46 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: .93
   .chat-head .icon { width: 44px; min-height: 44px; }
   .chat-ask input { font-size: 16px; } /* мельче, и айфон сам увеличит страницу */
   .chat-hints button { min-height: 38px; font-size: 14px; }
+}
+</style>
+  <style data-file="styles/trick.css">
+/* «Обмани пса»: слева схема мошенника, справа дорожка и чем всё кончилось. */
+.trick { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 20px 48px; align-items: start; padding-top: 10px; }
+.page > .trick { max-width: 980px; }
+.trick-plan { display: grid; gap: 16px; }
+.trick-plan label { display: grid; gap: 4px; }
+.trick-plan label span { display: flex; justify-content: space-between; gap: 12px; }
+.trick-plan b { font-variant-numeric: tabular-nums; }
+.trick-pick { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.trick-plan .main { justify-self: start; min-height: 42px; margin-top: 4px; padding-inline: 22px; }
+
+input[type=range] { width: 100%; height: 26px; margin: 0; padding: 0; border: 0; background: none; appearance: none; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--pick); }
+input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--pick); }
+input[type=range]::-webkit-slider-thumb { width: 20px; height: 20px; margin-top: -7px; border: 0; border-radius: 50%; background: var(--ink); appearance: none; }
+input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: var(--ink); }
+
+.trick-result { min-height: 300px; }
+.trick-waits { display: grid; gap: 16px; }
+.trick-waits .dog-art { width: auto; height: 128px; justify-self: start; }
+.trick-words { display: grid; gap: 14px; justify-items: start; margin-top: 18px; }
+.trick-words p { max-width: 58ch; }
+
+.race { position: relative; margin: 0 34px; padding-top: 104px; }
+.race-way { display: flex; gap: 3px; }
+.race-way i { flex: 1; height: 8px; border-radius: 4px; background: var(--pick); }
+.race-way .on { background: #7d8796; }
+.race-way .caught { background: var(--high); }
+.racer { position: absolute; bottom: 12px; width: 108px; margin-left: -54px; overflow: visible; }
+
+@media (max-width: 759px) {
+  .trick { grid-template-columns: minmax(0, 1fr); }
+  .trick-plan .main { justify-self: stretch; }
+  .trick-result { min-height: 0; scroll-margin-top: 12px; }
+  .trick-waits { grid-template-columns: auto minmax(0, 1fr); align-items: end; }
+  .trick-waits .dog-art { height: 84px; }
+  .race { margin-inline: 28px; padding-top: 86px; }
+  .racer { width: 84px; margin-left: -42px; }
 }
 </style>
   <style data-file="styles/tour.css">
@@ -2600,6 +2645,9 @@ const NOSE = {
     rounds: [...steps(50_000, 500_000, 50_000), ...steps(600_000, 1_000_000, 100_000), ...steps(1_500_000, 5_000_000, 500_000)],
     near: 0.95, count: 3, period: 2 * DAY, weight: 80,
   },
+  // Веер: за сутки крупные суммы многим новым людям. history: сколько прежних переводов нужно, чтобы знать обычную сумму счёта. noHistory: если их нет,
+  // во сколько раз сумма должна быть выше заметной для всего файла
+  fan: { receivers: 5, period: DAY, minTotal: 300_000, ratio: 5, history: 3, noHistory: 2, weight: 74 },
   // Ночная серия разным людям. minTotal: на меньшую сумму друзья могли просто скинуться, это ещё не дело
   night: { from: 23, to: 6, count: 3, period: HOUR, pause: 20 * MINUTE, minTotal: 50_000, weight: 75, singleWeight: 12 },
   // Дневная серия разным людям за несколько минут
@@ -2636,7 +2684,7 @@ const ALIBI_LIMIT = 35;
 /** Вес роли в деле, по нему считаем риск счёта. Город сам по себе счёт опасным не делает, поэтому у card меньше 70. */
 const ROLE_WEIGHT = {
   transit: 85, collector: 85, ring: 80, splitter: 78, target: 78, end: 75, burst: 74, card: 66,
-  start: 55, spike: 55, odd: 55, payer: 45, receiver: 45,
+  start: 55, giver: 55, spike: 55, odd: 55, payer: 45, receiver: 45,
 };
 
 /** Возможного пострадавшего и простого получателя держим на среднем уровне. */
@@ -3132,6 +3180,62 @@ const roundAbove = amount => NOSE.split.rounds.find(round => amount < round && a
 return { standard, roundAbove };
 })();
 
+// src/core/signs/fan.js
+const src_core_signs_fan_js = (() => {
+// Веер: один человек за сутки отправил крупные для себя суммы сразу многим, и всем впервые.
+// СВОЙ ПРИЗНАК. Его подсказала наша же игра «Обмани пса»: большая сумма, разделённая на десятерых, раньше проходила тихо.
+const { distinct, eachWindow, hour, lowerBound, total } = src_core_ledger_js;
+const { CALM, NOSE } = src_core_nose_js;
+const { HOUR, money, people, plural, took } = src_core_words_js;
+
+const { receivers: MANY, period, minTotal, ratio, history, noHistory, weight } = NOSE.fan;
+
+const standard = {
+  finds: [
+    {
+      id: 'fan', name: 'Веер', own: true, weight,
+      about: `За ${plural(period / HOUR, 'час', 'часа', 'часов')} со счёта ушло от ${money(minTotal)} сразу ${MANY} и больше людям, которым он раньше не платил. `
+        + `Каждая сумма в ${ratio} и больше раз выше обычной для этого счёта.`,
+    },
+  ],
+
+  find(book, report, alibi) {
+    for (const account of book.accounts.values()) {
+      if (account.out.length < MANY || account.hub) continue;
+      const strange = strangeRows(account.out, book).filter(row => !alibi.has(row.id) && !report.isTaken(row) && !book.get(row.to).shop);
+      eachWindow(strange, period, ['to'], (start, end, receivers) => {
+        const batch = strange.slice(start, end), sum = total(batch);
+        if (receivers < MANY || sum < minTotal) return;
+        const text = `За ${took(batch[0].time, batch.at(-1).time)} счёт отправил ${money(sum)} сразу ${people(distinct(batch, 'to'))}, и всем впервые`;
+        report.open('fan', batch);
+        for (const row of batch) report.note(row, 'fan', weight, text);
+        return end;
+      });
+    }
+  },
+};
+
+/** Получателю раньше не платили, а сумма для счёта большая. Сравниваем с тем, что было больше суток назад: сам веер обычной суммой не станет. */
+function strangeRows(out, book) {
+  const met = new Set(), old = []; // old: прежние суммы по возрастанию
+  let passed = 0;
+  return out.filter(row => {
+    for (; out[passed].time < row.time - period; passed++) old.splice(lowerBound(old, out[passed].amount, value => value), 0, out[passed].amount);
+    if (met.has(row.to)) return false;
+    met.add(row.to);
+    if (old.length >= history) return row.amount >= old[old.length >> 1] * ratio;
+    return row.amount >= book.typicalLarge * noHistory && !likeOffice(row); // своей обычной суммы ещё нет: берём заметную для всего файла
+  });
+}
+
+/** Давний счёт днём платит с сайта: так делает небольшая фирма, а не человек, которого торопят по телефону. */
+function likeOffice({ channel, age, time }) {
+  const { age: old, from, to } = CALM.salary;
+  return channel === 'web' && age >= old && hour(time) >= from && hour(time) < to;
+}
+return { standard };
+})();
+
 // src/core/signs/night.js
 const src_core_signs_night_js = (() => {
 // Серии: много переводов разным людям за несколько минут. Ночью это особенно похоже на взломанный счёт.
@@ -3347,12 +3451,13 @@ const { standard: ring } = src_core_signs_ring_js;
 const { standard: chain } = src_core_signs_chain_js;
 const { standard: collector } = src_core_signs_collector_js;
 const { standard: split } = src_core_signs_split_js;
+const { standard: fan } = src_core_signs_fan_js;
 const { standard: night } = src_core_signs_night_js;
 const { standard: teleport } = src_core_signs_teleport_js;
 const { standard: amount } = src_core_signs_amount_js;
 const { standard: small } = src_core_signs_small_js;
 
-const SIGNS = [ring, chain, collector, night, split, teleport, amount, small];
+const SIGNS = [ring, chain, collector, night, split, fan, teleport, amount, small];
 
 /** Всё, что умеют находить признаки: название, вес, описание и наш ли это признак. */
 const FINDS = SIGNS.flatMap(sign => sign.finds);
@@ -3571,6 +3676,12 @@ const TEXT = {
     ask: `Свяжитесь с владельцем ${rows[0].from}: возможно, счётом управляет кто-то другой`,
     amount: total(rows),
   }),
+  fan: (item, rows) => ({
+    title: `Веер: ${people(distinct(rows, 'to'))}`,
+    story: `Со счёта ${rows[0].from} за ${span(rows)} ушло ${money(total(rows))}, и сразу ${people(distinct(rows, 'to'))}. Раньше он никому из них не платил.`,
+    ask: `Спросите владельца ${rows[0].from}, кто попросил его отправить деньги этим людям`,
+    amount: total(rows),
+  }),
   teleport: (item, rows) => ({
     title: `Телепорт: ${rows[0].city} и ${rows[1].city}`,
     story: `С одного счёта заплатили в городе ${rows[0].city}, а через ${span(rows)} в городе ${rows[1].city}. `
@@ -3604,11 +3715,11 @@ const { combine, levelOf, mainReason, topReasons } = src_core_score_js;
 const ROLES = {
   start: 'начало следа', transit: 'посредник', end: 'конец следа', collector: 'сборщик', payer: 'платил сборщику',
   ring: 'участник кольца', splitter: 'дробит сумму', target: 'получатель', burst: 'ночная серия',
-  receiver: 'получатель', card: 'карта в двух городах', spike: 'крупный перевод', odd: 'странный перевод', shop: 'магазин', plain: 'обычный счёт',
+  giver: 'разослал деньги', receiver: 'получатель', card: 'карта в двух городах', spike: 'крупный перевод', odd: 'странный перевод', shop: 'магазин', plain: 'обычный счёт',
 };
 
 // Эти люди скорее сами пострадали: им звонят, а не подозревают
-const VICTIMS = new Set(['start', 'payer', 'spike', 'odd', 'receiver']);
+const VICTIMS = new Set(['start', 'giver', 'payer', 'spike', 'odd', 'receiver']);
 
 function scoreAccounts(book, cases) {
   const notes = new Map(), casesOf = new Map();
@@ -3657,6 +3768,10 @@ const BY_KIND = {
   night({ rows }, note) {
     note(rows[0].from, 'burst', `Ночью ушло ${transfers(rows.length)} разным людям на ${money(total(rows))}. Возможно, счёт взломали`);
     for (const row of rows) note(row.to, 'receiver', `Получил ${money(row.amount)} во время ночной серии в ${clock(row.time)}`);
+  },
+  fan({ rows }, note) {
+    note(rows[0].from, 'giver', `Отправил ${money(total(rows))} сразу ${people(distinct(rows, 'to'))}. Возможно, человека обманули и торопили`);
+    for (const row of rows) note(row.to, 'receiver', `Получил ${money(row.amount)}: это часть суммы, которую разослали многим`);
   },
   teleport({ rows }, note) {
     const cities = `${rows[0].city} и ${rows[1].city}`, pause = took(rows[0].time, rows[1].time);
@@ -4341,7 +4456,7 @@ return { ownFile };
 // src/ui/state.js
 const src_ui_state_js = (() => {
 // Состояние приложения: какой файл открыт, что нашёл пёс и на что смотрит человек. Меняет его app.js.
-const TABS = ['cases', 'danger', 'accounts', 'rows', 'dog', 'check', 'rules'];
+const TABS = ['cases', 'danger', 'accounts', 'rows', 'dog', 'check', 'trick', 'rules'];
 
 const app = {
   tab: 'cases',
@@ -4391,7 +4506,7 @@ const { byKey, fromKey, movedTo, withKey } = src_ui_moved_js;
 const { ownFile } = src_ui_own_file_js;
 const { app, EMPTY, find, TABS } = src_ui_state_js;
 
-const FREE = ['dog', 'check', 'rules']; // эти экраны работают и без файла
+const FREE = ['dog', 'check', 'trick', 'rules']; // эти экраны работают и без файла
 const KINDS = { cases: ['case', 'group', 'wallet'], accounts: ['account'] }; // что лежит в списках этих экранов
 const MAX_PATH = 9;
 
@@ -5034,6 +5149,10 @@ const SHORT = {
       { wide: receivers > 1 ? `, на ${bills(receivers)}` : ', и всё на один счёт' }, '.',
     ];
   },
+  fan: ({ amount, rows }) => [
+    { strong: `${money(amount)} разошлись веером` },
+    `: ${people(distinct(rows, 'to'))} за ${span(rows)}`, { wide: ', и всем впервые' }, '.',
+  ],
   night: ({ amount, rows }) => [
     { strong: `В ${clock(rows[0].time)} ушли ${money(amount)}` },
     `: ${transfers(rows.length)} разным людям за ${span(rows)}.`,
@@ -5242,6 +5361,7 @@ const ICONS = {
   copy: 'M7.500 7.500H16.500V16.500H7.500ZM4.500 12.500H3.500V3.500H12.500V4.500',
   eye: 'M2 10C3.800 6.600 6.600 5 10 5S16.200 6.600 18 10C16.200 13.400 13.400 15 10 15S3.800 13.400 2 10ZM10 12.300A2.300 2.300 0 1 0 10 7.700A2.300 2.300 0 0 0 10 12.300Z',
   danger: 'M10 3.300L17.600 16.500H2.400ZM10 8.200V11.800M10 14V14.010',
+  trick: 'M2.500 7.200C5 5.900 7.700 6.100 10 7.300C12.300 6.100 15 5.900 17.500 7.200C17.700 11 15.900 13.500 13.300 13.500C11.700 13.500 10.900 11.900 10 11.900S8.300 13.500 6.700 13.500C4.100 13.500 2.300 11 2.500 7.200ZM6.100 9.700H7.700M12.300 9.700H13.900',
   chat: 'M4.700 3.500H15.300C16.200 3.500 17 4.300 17 5.200V11.800C17 12.700 16.200 13.500 15.300 13.500H9.600L6 16.700V13.500H4.700C3.800 13.500 3 12.700 3 11.800V5.200C3 4.300 3.800 3.500 4.700 3.500Z',
   mic: 'M10 12.300A2.700 2.700 0 0 0 12.700 9.600V5.200A2.700 2.700 0 0 0 7.300 5.200V9.600A2.700 2.700 0 0 0 10 12.300ZM4.800 9.300A5.200 5.200 0 0 0 15.200 9.300M10 14.500V17.500',
   send: 'M3.500 10H16M11 5L16 10L11 15',
@@ -7265,6 +7385,11 @@ const QUESTIONS = {
     'Перед переводом вам кто-нибудь звонил, например «из банка» или «из полиции»?',
     'Что вам обещали за перевод или чем пугали?',
   ],
+  giver: rows => [
+    `Вы сами отправили ${sum(rows)} ${day(rows[0].time)}?`,
+    'Кто дал вам номера этих счетов? Вам звонили, например «из банка» или «из полиции»?',
+    'Что вам обещали за перевод или чем пугали?',
+  ],
   spike: BIG,
   odd: BIG,
   transit: RECEIVED,
@@ -8757,7 +8882,7 @@ const DO = {
   hide: ({ on }) => setHide(on),
   limit: ({ value }) => setLimit(value),
   bark: () => bark(),
-  trick: () => go('check', { trick: true }),
+  trick: () => go('trick'),
   tour: () => doors.tour(),
   install: () => doors.install()?.(),
   forget,
@@ -10368,7 +10493,7 @@ function dangerScreen() {
       el('button', { type: 'button', onclick: markAll }, icon('tick'), 'Отметить все'))),
     el('dl.facts', null,
       fact(number(rows.length), plural(rows.length, 'перевод', 'перевода', 'переводов').split('\u00A0').at(-1), 'high'),
-      fact(money(total(rows)), 'вместе'), left > 0 && fact(money(left), 'ещё можно остановить'), fact(number(cases.length), plural(cases.length, 'дело', 'дела', 'дел').split('\u00A0').at(-1))),
+      fact(money(total(rows)), 'вместе'), left > 0 && fact(money(left), 'ещё на счетах'), fact(number(cases.length), plural(cases.length, 'дело', 'дела', 'дел').split('\u00A0').at(-1))),
     urgent.length > 0 && el('section', null, el('h2', null, 'Сначала это: деньги ещё на счёте'), el('ul.urgent', null, urgent.slice(0, URGENT).map(urgentCard))),
     el('section', null, el('h2', null, 'Все опасные переводы'),
       el('div.table-tools', null, picks,
@@ -10569,6 +10694,7 @@ const PARTS = [
   { id: 'rows', title: 'Переводы', count: ({ rows }) => rows.length, rare: true },
   { id: 'dog', title: 'Дежурство', apart: true },
   { id: 'check', title: 'Точность', rare: true },
+  { id: 'trick', title: 'Обмани пса', rare: true },
   { id: 'rules', title: 'Как считает', icon: 'help', rare: true },
 ];
 
@@ -10668,7 +10794,7 @@ function welcome({ onTour, install }) {
         el('button', { type: 'button', onclick: () => openExample() }, 'Попробовать на примере')),
       el('p.hint', null, icon('lock'), 'Файл остаётся на вашем компьютере')),
     el('nav.welcome-links', { 'aria-label': 'Ещё' },
-      link('Спросить Тазы', 'chat', openChat), link('Обучение', 'play', onTour), link('Точность', 'check', () => go('check')), link('Как считает', 'help', () => go('rules')),
+      link('Спросить Тазы', 'chat', openChat), link('Обучение', 'play', onTour), link('Точность', 'check', () => go('check')), link('Обмани пса', 'trick', () => go('trick')),
       install && link('Установить', 'save', install)));
 }
 
@@ -11258,6 +11384,224 @@ function ownAnswers(refresh) {
 const percent = share => `${(share * 100).toFixed(1).replace('.', ',')}%`;
 const fact = (value, name) => el('div', null, el('dt', null, name), el('dd', null, value));
 return { checkScreen };
+})();
+
+// src/fox/plan.js
+const src_fox_plan_js = (() => {
+// «Обмани пса»: схему придумывает человек, а мы прячем её в спокойном выдуманном городе и пускаем туда пса.
+// Он не знает ни схемы, ни того, что его проверяют: переводы приходят к нему по одному, как в жизни.
+const { analyze } = src_core_analyze_js;
+const { SUSPICIOUS } = src_core_score_js;
+const { DAY, HOUR, MINUTE } = src_core_words_js;
+const { Duty } = src_dog_duty_js;
+const { Town } = src_fox_town_js;
+
+const NAME = 'ваша схема', BEFORE = 12; // сколько дней город живёт спокойно, прежде чем в нём появятся мошенники
+
+/**
+ * Построить город и спрятать в нём схему.
+ * plan: sum сколько украсть, parts на сколько частей разделить, middlemen через сколько счетов провести каждую, wait сколько ждать на каждом,
+ * fee сколько оставляет себе посредник (0–1), end чем закончить: 'atm' банкомат, 'account' чужой счёт, 'home' обратно хозяину, fresh: счета посредников новые.
+ * got: сколько денег дошло, ends: переводы, которыми их забрали.
+ */
+function hide({ sum, parts, middlemen, wait, fee, end, fresh }, seed) {
+  const town = new Town(seed, { schemes: 0 }), { random } = town, owner = random.pick(town.settled), used = new Set([owner]);
+  const mule = () => {
+    let found = fresh ? town.account(random.whole(3, 30)) : random.pick(town.settled);
+    while (used.has(found)) found = random.pick(town.settled);
+    used.add(found);
+    return found;
+  };
+  const pay = (time, from, to, amount, channel = 'mobile') => town.pay(time, from, to, amount, { channel, scheme: NAME });
+  const round = amount => Math.round(amount / 100) * 100;
+  const start = Math.floor(town.rows[0].time / DAY) * DAY + BEFORE * DAY + random.between(10, 13) * HOUR, last = end === 'home' ? owner : mule();
+
+  let got = 0;
+  const ends = new Set(); // переводы, которыми мошенник забирает деньги
+  for (let part = 0, sent = start; part < parts; part++, sent += random.between(15, 45) * MINUTE) {
+    let from = owner, amount = round(sum / parts), time = sent;
+    for (let step = 0; step < middlemen; step++) {
+      const to = mule();
+      pay(time, from, to, amount);
+      from = to;
+      amount = round(amount * (1 - fee));
+      time += wait * random.between(0.85, 1.15);
+    }
+    pay(time, from, last, amount, end === 'atm' ? 'atm' : 'mobile');
+    ends.add(town.rows.at(-1).id);
+    got += amount;
+  }
+  town.rows.sort((a, b) => a.time - b.time || (a.id < b.id ? -1 : 1));
+  return { town, got, ends };
+}
+
+/**
+ * Пустить пса в этот город. Возвращает { town, got, own: переводы схемы по порядку, bark, rest, late, top }
+ * bark: { step, row, score, why } на каком переводе залаял, rest: сколько денег к этой минуте ещё не дошло. late: не успел, но нашёл потом по всей таблице. top: самый подозрительный перевод.
+ */
+function chase(plan, seed) {
+  const { town, got, ends } = hide(plan, seed), { rows, truth } = town, own = rows.filter(row => truth.has(row.id));
+  let done = rows.indexOf(own[0]), bark = null;
+  const duty = new Duty(rows.slice(0, done));
+  own.forEach((row, step) => {
+    if (bark) return;
+    const next = rows.indexOf(row) + 1, alarm = duty.add(rows.slice(done, next)).find(({ item }) => item.rows.some(({ id }) => truth.has(id)));
+    done = next;
+    if (alarm) bark = { step, row, score: alarm.item.score, why: alarm.item.rows.find(({ id }) => id === alarm.row.id).risk.reasons[0].text };
+  });
+  const rest = bark ? own.slice(bark.step + 1).filter(row => ends.has(row.id)).reduce((sum, row) => sum + row.amount, 0) : 0;
+  analyze(rows);
+  const [top] = [...own].sort((a, b) => b.risk.score - a.risk.score);
+  return { town, got, own, bark, rest, late: !bark && top.risk.score >= SUSPICIOUS, top };
+}
+return { hide, chase };
+})();
+
+// src/ui/trick-race.js
+const src_ui_trick_race_js = (() => {
+// Дорожка из переводов: пёс бежит по ним и лает там, где почуял неладное. Не почуял, добегает до конца и ложится.
+const { dog, gallop } = src_dog_drawing_js;
+const { drawing, el } = src_ui_dom_js;
+
+const BOX = '-72 -126 144 130', TIME = [700, 1900], STRIDE = 0.02; // время бега от короткого пути до длинного, мс, и фаз галопа за миллисекунду
+
+/** count: сколько переводов в схеме, stop: на каком по счёту залаял или null. Возвращает { node, run(), finish() } */
+function race(count, stop) {
+  const steps = Array.from({ length: count }, () => el('i')), runner = drawing(gallop(0), BOX, 'svg.racer');
+  const node = el('div.race', { role: 'img', 'aria-label': stop === null ? 'Пёс пробежал мимо' : `Пёс залаял на ${stop + 1}-м переводе из ${count}` }, runner, el('div.race-way', null, steps));
+  const at = (stop ?? count - 1) + 0.5;
+
+  const stand = place => {
+    runner.style.left = `${place / count * 100}%`;
+    steps.forEach((step, i) => step.classList.toggle('on', i + 0.5 <= place));
+  };
+  const finish = () => {
+    stand(at);
+    runner.innerHTML = dog(stop === null ? 'rest' : 'bark');
+    if (stop !== null) steps[stop].classList.add('caught');
+  };
+  const run = () => new Promise(done => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { finish(); return done(); }
+    const time = TIME[0] + (TIME[1] - TIME[0]) * (at / count);
+    let began = 0;
+    const step = now => {
+      began ||= now;
+      const part = Math.min(1, (now - began) / time);
+      stand(at * part);
+      runner.innerHTML = gallop((now - began) * STRIDE);
+      if (part < 1 && node.isConnected) return requestAnimationFrame(step);
+      finish();
+      done();
+    };
+    requestAnimationFrame(step);
+  });
+  return { node, run, finish };
+}
+return { race };
+})();
+
+// src/ui/trick-screen.js
+const src_ui_trick_screen_js = (() => {
+// Экран «Обмани пса»: человек сам придумывает, как увести деньги, а пёс ищет их в городе, которого раньше не видел.
+// Обмануть его можно, и мы это не прячем. Важно другое: сколько времени и денег на это уйдёт.
+const { DAY, HOUR, MINUTE, duration, lowerFirst, money, plural, times, took } = src_core_words_js;
+const { SUSPICIOUS } = src_core_score_js;
+const { chase } = src_fox_plan_js;
+const { mayReplace, open, openRows } = src_ui_app_js;
+const { choice, el, fill, narrow, shown, whenShown } = src_ui_dom_js;
+const { hound } = src_ui_hound_js;
+const { icon } = src_ui_icons_js;
+const { race } = src_ui_trick_race_js;
+
+const upTo = most => Array.from({ length: most }, (_, i) => i + 1);
+const SLIDERS = [
+  { id: 'sum', title: 'Украсть', list: [50, 100, 150, 200, 300, 500, 900, 1500, 3000].map(thousand => thousand * 1000), say: money },
+  { id: 'parts', title: 'Разделить', list: upTo(12), say: count => (count === 1 ? 'не делить' : `на ${plural(count, 'часть', 'части', 'частей')}`) },
+  { id: 'middlemen', title: 'Провести через', list: upTo(6), say: count => plural(count, 'чужой счёт', 'чужих счёта', 'чужих счетов') },
+  { id: 'wait', title: 'Ждать на каждом', list: [5 * MINUTE, 30 * MINUTE, 2 * HOUR, 6 * HOUR, 12 * HOUR, DAY, 2 * DAY, 3 * DAY], say: duration },
+  { id: 'fee', title: 'Отдать каждому посреднику', list: [1, 5, 10, 20, 30, 40].map(percent => percent / 100), say: part => `${Math.round(part * 100)}%` },
+];
+const ENDS = [{ id: 'atm', title: 'Банкомат' }, { id: 'account', title: 'Чужой счёт' }, { id: 'home', title: 'Обратно себе' }];
+const MULES = [{ id: true, title: 'Новые' }, { id: false, title: 'Обычных людей' }];
+
+const NOTICED = 20; // с риском меньше этого рассказывать не о чем
+
+const plan = { sum: 900_000, parts: 1, middlemen: 3, wait: 30 * MINUTE, fee: 0.05, end: 'atm', fresh: true };
+const score = { tries: 0, caught: 0, record: 0 };
+let result = null; // чем закончилась последняя попытка: { ...chase(), plan }
+
+function trickScreen() {
+  const form = el('form.trick-plan', { onsubmit: event => { event.preventDefault(); send(); } }), place = el('div.trick-result', { 'aria-live': 'polite' });
+  const drawForm = () => fill(form, SLIDERS.map(slider),
+    el('div.trick-pick', null, el('span', null, 'Счета посредников'), choice('Счета посредников', MULES, plan.fresh, fresh => { plan.fresh = fresh; drawForm(); })),
+    el('div.trick-pick', null, el('span', null, 'Где забрать деньги'), choice('Где забрать деньги', ENDS, plan.end, end => { plan.end = end; drawForm(); })),
+    el('button.main', { type: 'submit' }, 'Увести деньги'));
+  const send = () => {
+    result = { ...chase(plan, 1 + Math.floor(Math.random() * 900_000)), plan: { ...plan } };
+    score.tries++;
+    if (result.bark || result.late) score.caught++; else score.record = Math.max(score.record, result.got);
+    const toResult = () => place.scrollIntoView({ block: narrow() ? 'start' : 'nearest', behavior: 'smooth' }); // на телефоне ответ ниже кнопки
+    fill(place, outcome(toResult));
+    shown();
+    toResult();
+  };
+  drawForm();
+  fill(place, result ? outcome() : el('div.trick-waits', null, hound('sit'), el('p.hint', null, 'Пёс ещё ничего не знает. Он увидит переводы по одному, как в жизни.')));
+  return el('section.page', null,
+    el('header.page-head', null, el('h1', null, 'Обмани пса')),
+    el('p.lead', null, 'Представьте, что мошенник это вы. Придумайте, как увести деньги из выдуманного города, а пёс попробует вас поймать.'),
+    el('div.trick', null, form, place));
+}
+
+function slider({ id, title, list, say }) {
+  const value = el('b', null, say(plan[id]));
+  const input = el('input', {
+    type: 'range', min: 0, max: list.length - 1, value: list.indexOf(plan[id]), 'aria-label': title, 'aria-valuetext': say(plan[id]), 'data-slider': id,
+    oninput: () => { plan[id] = list[input.value]; value.textContent = say(plan[id]); input.setAttribute('aria-valuetext', say(plan[id])); },
+  });
+  return el('label', null, el('span', null, title, value), input);
+}
+
+/** Сначала пёс пробегает по переводам, потом видно, чем всё кончилось. after: что сделать, когда добежит. Без него это уже показывали, бежать незачем. */
+function outcome(after) {
+  const { own, bark } = result, words = el('div.trick-words', { hidden: Boolean(after) }, verdict(), scoreLine(), el('button', { type: 'button', onclick: openTown }, icon('cases'), 'Открыть этот город'));
+  const way = race(own.length, bark ? bark.step : null);
+  if (after) whenShown(() => way.run().then(() => { words.hidden = false; after(); })); else way.finish();
+  return [way.node, words];
+}
+
+function verdict() {
+  const { own, bark, late, top, got, rest, plan: { sum } } = result, first = own[0], last = own.at(-1);
+  if (bark) {
+    return [
+      el('h2', null, bark.step ? `Поймал на ${bark.step + 1}-м переводе из ${own.length}` : 'Поймал на первом же переводе'),
+      el('p', null, `Вас выдало вот что: ${lowerFirst(bark.why)}.`),
+      facts([took(first.time, bark.row.time), 'прошло', bark.step], [money(rest), 'ещё не дошли до вас', rest], [took(bark.row.time, last.time), 'оставалось до конца', bark.row !== last]),
+    ];
+  }
+  if (late) return [el('h2', null, 'Сразу промолчал, но потом нашёл'), el('p', null, `Когда пришли все переводы, стало видно: ${lowerFirst(top.risk.reasons[0].text)}.`)];
+  return [
+    el('h2', null, 'Вы обманули пса'),
+    el('p', null, top.risk.score < NOTICED ? 'Ни один перевод не показался ему странным: суммы обычные, а деньги подолгу лежали.'
+      : `Самое странное, что он заметил: ${lowerFirst(top.risk.reasons[0].text)}. Это риск ${top.risk.score}, а лает он с ${SUSPICIOUS}.`),
+    facts([took(first.time, last.time), 'деньги были в пути', true], [money(sum - got), 'забрали посредники', true], [money(got), 'дошло до вас', true]),
+    el('p.hint', null, 'Это и есть цена обмана: чтобы пройти тихо, приходится брать мало и долго ждать. А хозяин денег в это время звонит в банк.'),
+  ];
+}
+
+const facts = (...list) => el('dl.facts', null, list.filter(([, , need]) => need).map(([value, name]) => el('div', null, el('dt', null, name), el('dd', null, value))));
+
+const scoreLine = () => el('p.hint', null, `Вы пробовали ${times(score.tries)}, пёс поймал ${times(score.caught)}.`,
+  score.record > 0 && ` Самое большое, что прошло мимо него: ${money(score.record)}.`);
+
+/** Тот же город целиком: можно посмотреть путь, пустить пса по следу и прочитать причины. */
+async function openTown() {
+  const { town, bark, top } = result;
+  if (!(await mayReplace())) return;
+  openRows(town.rows, 'Ваша схема');
+  open('row', (bark?.row ?? top).id);
+}
+return { trickScreen };
 })();
 
 // src/ui/duty-feed.js
@@ -12449,6 +12793,7 @@ const { dangerScreen } = src_ui_danger_screen_js;
 const { detail } = src_ui_detail_js;
 const { rowsScreen } = src_ui_rows_screen_js;
 const { checkScreen } = src_ui_check_screen_js;
+const { trickScreen } = src_ui_trick_screen_js;
 const { dogScreen, refreshDogScreen } = src_ui_dog_screen_js;
 const { refreshAlarm } = src_ui_alarm_note_js;
 const { rulesScreen } = src_ui_rules_screen_js;
@@ -12467,7 +12812,7 @@ const { el, fill, keepFocus, narrow, shown } = src_ui_dom_js;
 const { openReport } = src_report_open_js;
 const { firstTime, startTour } = src_tour_tour_js;
 
-const SCREENS = { cases: work, danger: dangerScreen, accounts: work, rows: rowsScreen, dog: dogScreen, check: checkScreen, rules: rulesScreen };
+const SCREENS = { cases: work, danger: dangerScreen, accounts: work, rows: rowsScreen, dog: dogScreen, check: checkScreen, trick: trickScreen, rules: rulesScreen };
 const rail = document.getElementById('rail'), main = document.getElementById('main'), doors = () => ({ onTour: startTour, install: install() });
 
 /** Дела и счета: слева список, справа то, что в нём выбрано. */

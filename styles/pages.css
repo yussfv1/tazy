@@ -163,5 +163,10 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: .93
 .urgent span:not(.score) { grid-column: 2 / 4; }
 .urgent time { grid-area: 1 / 3; color: var(--mute); font-size: 13px; }
 .urgent small { grid-column: 1 / 4; margin-top: 6px; color: #3b4350; font-size: 13px; }
+@media (max-width: 759px) {
+  .danger .page-head { flex-wrap: wrap; }
+  .danger .page-head .actions { display: grid; grid-template-columns: 1fr 1fr; flex: 1 1 100%; }
+  .danger .page-head button { padding-inline: 8px; }
+}
 .all-calm { display: grid; justify-items: start; gap: 10px; }
 .all-calm .dog-art { height: 120px; margin-bottom: 8px; }

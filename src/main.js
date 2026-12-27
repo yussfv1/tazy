@@ -8,6 +8,7 @@ import { dangerScreen } from './ui/danger-screen.js';
 import { detail } from './ui/detail.js';
 import { rowsScreen } from './ui/rows-screen.js';
 import { checkScreen } from './ui/check-screen.js';
+import { trickScreen } from './ui/trick-screen.js';
 import { dogScreen, refreshDogScreen } from './ui/dog-screen.js';
 import { refreshAlarm } from './ui/alarm-note.js';
 import { rulesScreen } from './ui/rules-screen.js';
@@ -26,7 +27,7 @@ import { el, fill, keepFocus, narrow, shown } from './ui/dom.js';
 import { openReport } from './report/open.js';
 import { firstTime, startTour } from './tour/tour.js';
 
-const SCREENS = { cases: work, danger: dangerScreen, accounts: work, rows: rowsScreen, dog: dogScreen, check: checkScreen, rules: rulesScreen };
+const SCREENS = { cases: work, danger: dangerScreen, accounts: work, rows: rowsScreen, dog: dogScreen, check: checkScreen, trick: trickScreen, rules: rulesScreen };
 const rail = document.getElementById('rail'), main = document.getElementById('main'), doors = () => ({ onTour: startTour, install: install() });
 
 /** Дела и счета: слева список, справа то, что в нём выбрано. */

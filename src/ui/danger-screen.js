@@ -40,7 +40,7 @@ export function dangerScreen() {
       el('button', { type: 'button', onclick: markAll }, icon('tick'), 'Отметить все'))),
     el('dl.facts', null,
       fact(number(rows.length), plural(rows.length, 'перевод', 'перевода', 'переводов').split('\u00A0').at(-1), 'high'),
-      fact(money(total(rows)), 'вместе'), left > 0 && fact(money(left), 'ещё можно остановить'), fact(number(cases.length), plural(cases.length, 'дело', 'дела', 'дел').split('\u00A0').at(-1))),
+      fact(money(total(rows)), 'вместе'), left > 0 && fact(money(left), 'ещё на счетах'), fact(number(cases.length), plural(cases.length, 'дело', 'дела', 'дел').split('\u00A0').at(-1))),
     urgent.length > 0 && el('section', null, el('h2', null, 'Сначала это: деньги ещё на счёте'), el('ul.urgent', null, urgent.slice(0, URGENT).map(urgentCard))),
     el('section', null, el('h2', null, 'Все опасные переводы'),
       el('div.table-tools', null, picks,

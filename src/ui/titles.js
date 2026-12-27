@@ -7,6 +7,7 @@ export const PARTS = [
   { id: 'rows', title: 'Переводы', count: ({ rows }) => rows.length, rare: true },
   { id: 'dog', title: 'Дежурство', apart: true },
   { id: 'check', title: 'Точность', rare: true },
+  { id: 'trick', title: 'Обмани пса', rare: true },
   { id: 'rules', title: 'Как считает', icon: 'help', rare: true },
 ];
 

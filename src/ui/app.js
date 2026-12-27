@@ -10,7 +10,7 @@ import { byKey, fromKey, movedTo, withKey } from './moved.js';
 import { ownFile } from './own-file.js';
 import { app, EMPTY, find, TABS } from './state.js';
 
-const FREE = ['dog', 'check', 'rules']; // эти экраны работают и без файла
+const FREE = ['dog', 'check', 'trick', 'rules']; // эти экраны работают и без файла
 const KINDS = { cases: ['case', 'group', 'wallet'], accounts: ['account'] }; // что лежит в списках этих экранов
 const MAX_PATH = 9;
 

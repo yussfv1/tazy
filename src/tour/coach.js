@@ -12,6 +12,7 @@ const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
  * target: что подсветить (селектор), task: что человеку сделать самому, press: куда нажать, если это не всё подсвеченное место,
  * done(): сделал ли он это, act(): сделать за него, quiet(): на экране идёт то, что не надо закрывать карточкой,
  * around: что ещё не закрывать карточкой (селектор). alone: без пса на карточке, он уже есть на экране.
+ * actions у последнего шага: [{ title, main, onclick, more }]. more: дальше будет ещё одна часть, onEnd(true).
  */
 export function coach(steps, { onEnd }) {
   let index = -1, over = false, seen = '', settled = 0;
@@ -28,10 +29,10 @@ export function coach(steps, { onEnd }) {
     step.before?.();
     fill(card,
       !step.alone && hound(step.pose ?? 'sit'),
-      el('header', null, el('span', null, last ? 'Готово' : `${index + 1} из ${steps.length - 1}`), !last && el('button.link', { type: 'button', onclick: () => end(false) }, 'Пропустить')),
+      el('header', null, el('span', null, last ? 'Готово' : `${index + 1} из ${steps.length - 1}`), !last && el('button.link', { type: 'button', onclick: () => end() }, 'Пропустить')),
       el('h2', { id: 'coach-title' }, step.title),
       el('div', { id: 'coach-text' }, step.text && el('p', null, step.text), step.extra?.(), step.task && el('p.task', null, icon('tap'), step.task)),
-      el('footer', null, last ? step.actions.map(({ title, main, onclick }) => el('button', { type: 'button', class: main ? 'main' : '', onclick: once(() => { end(true); onclick?.(); }) }, title)) : [
+      el('footer', null, last ? step.actions.map(({ title, main, onclick, more }) => el('button', { type: 'button', class: main ? 'main' : '', onclick: once(() => { end(Boolean(more)); onclick?.(); }) }, title)) : [
         index > 0 && el('button.quiet', { type: 'button', onclick: once(() => show(index - 1)) }, 'Назад'),
         el('button', { type: 'button', class: step.task ? '' : 'main', onclick: once(() => (step.act ? step.act() : show(index + 1))) }, step.task ? 'Сделать за меня' : 'Дальше')]));
     box.classList.toggle('whole', !step.target);
@@ -97,20 +98,21 @@ export function coach(steps, { onEnd }) {
   const stop = event => { event.preventDefault(); event.stopImmediatePropagation(); };
 
   function keys(event) {
-    if (event.key === 'Escape') return end(false);
+    if (event.key === 'Escape') return end();
     if (event.key !== 'Tab') return;
     event.preventDefault();
     const list = [button(), ...card.querySelectorAll('button')].filter(Boolean), at = list.indexOf(document.activeElement);
     list[(at + (event.shiftKey ? -1 : 1) + list.length) % list.length].focus({ preventScroll: true });
   }
 
-  function end(finished) {
+  /** more: человек хочет ещё одну часть. */
+  function end(more = false) {
     if (over) return;
     over = true;
     for (const type of BLOCKED) window.removeEventListener(type, guard, true);
     window.removeEventListener('popstate', again);
     box.remove();
-    onEnd(finished);
+    onEnd(more);
   }
 
   const again = () => show(index); // нажали «Назад» в браузере: возвращаем экран, на котором идёт шаг

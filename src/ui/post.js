@@ -21,7 +21,7 @@ import { app, find } from './state.js';
 const PAUSE = 7000; // сколько решение остаётся на экране, чтобы его можно было вернуть
 const FEED = 40;    // сколько последних переводов помнит лента
 
-export const post = { ...savedSettings(), watching: false, looking: null, above: false, showing: false, trouble: '' };
+export const post = { ...savedSettings(), watching: false, looking: null, above: false, showing: false, night: false, trouble: '' }; // night: приложение открыл ночной сторож
 
 let changed = () => {};
 /** Зовём, когда у пса что-то поменялось: экран «Дежурство» и меню обновят подписи. */

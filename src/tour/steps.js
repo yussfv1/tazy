@@ -1,4 +1,4 @@
-// Шаги обучения. Человек сам проходит одно настоящее дело из примера: от списка до отчёта.
+// Первая часть обучения. Человек сам проходит одно настоящее дело из примера: от списка до отчёта.
 import { LEVELS } from '../core/score.js';
 import { choose, go, select } from '../ui/app.js';
 import { app } from '../ui/state.js';
@@ -10,7 +10,7 @@ import { day } from '../core/words.js';
 import { pickShow } from '../dog/show.js';
 
 /** own: у человека был открыт свой файл, после обучения он вернётся. */
-export function lesson({ own }) {
+export function caseLesson({ own }) {
   const { item } = pickShow(app.result), id = item.number, middle = item.accounts[2], press = selector => document.querySelector(selector)?.click();
   const row = `.list [data-id="${id}"]`, node = `.board [data-id="${middle}"]`, running = () => Boolean(document.querySelector('.graph.running'));
   let started = false;
@@ -52,13 +52,20 @@ export function lesson({ own }) {
       before: () => { setMark('case', id, true); go('cases', { selected: null, focus: { type: 'case', id } }); },
     },
     {
-      title: 'Вы всё умеете', pose: 'stand', before: () => { setMark('case', id, false); go('cases', { selected: null, focus: { type: 'case', id } }); top(); },
-      extra: () => el('ul.also', null, [['accounts', 'Счета', 'все, от опасных к спокойным'], ['rows', 'Переводы', 'весь файл одной таблицей'], ['dog', 'Дежурство', 'пёс поверх других программ'], ['check', 'Точность', 'сколько пёс находит и где ошибается']]
-        .map(([name, title, note]) => el('li', null, icon(name), el('b', null, title), el('span', null, note)))),
-      actions: own ? [{ title: 'Вернуться к моему файлу', main: true }] : [{ title: 'Открыть свой файл', main: true, onclick: () => chooseFile() }, { title: 'Остаться на примере' }],
+      title: 'Дело разобрано', text: 'Теперь познакомьтесь с псом. Его можно спросить, поставить на экран и оставить сторожить.', pose: 'stand',
+      before: () => { setMark('case', id, false); go('cases', { selected: null, focus: { type: 'case', id } }); top(); },
+      actions: [own ? { title: 'Вернуться к моему файлу' } : { title: 'Открыть свой файл', onclick: () => chooseFile() }, { title: 'Дальше', main: true, more: true }],
     },
   ];
 }
+
+const ALSO = [['accounts', 'Счета', 'все, от опасных к спокойным'], ['rows', 'Переводы', 'весь файл одной таблицей'], ['check', 'Точность', 'сколько пёс находит и где ошибается'], ['trick', 'Обмани пса', 'побудьте мошенником']];
+
+/** Самый конец: что ещё есть в приложении и куда идти дальше. */
+export const ending = ({ own }) => ({
+  extra: () => el('ul.also', null, ALSO.map(([name, title, note]) => el('li', null, icon(name), el('b', null, title), el('span', null, note)))),
+  actions: own ? [{ title: 'Вернуться к моему файлу', main: true }] : [{ title: 'Остаться на примере' }, { title: 'Открыть свой файл', main: true, onclick: () => chooseFile() }],
+});
 
 /** Линейка риска: где стоит эта оценка. */
 const scale = score => el('div.risk-line', { role: 'img', 'aria-label': `Оценка ${score}: до 40 низкий риск, до 70 средний, дальше высокий` },

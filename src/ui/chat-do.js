@@ -15,7 +15,8 @@ let doors = { tour: () => {}, install: () => null };
 export const setDoors = given => { doors = given; };
 export const canInstall = () => Boolean(doors.install());
 
-const copy = text => navigator.clipboard.writeText(text).then(() => 'Скопировано', () => 'Браузер не дал скопировать');
+/** Возвращает, что написать на кнопке: получилось или нет. */
+export const copy = text => navigator.clipboard.writeText(text).then(() => 'Скопировано', () => 'Браузер не дал скопировать');
 
 /** Открываем почту человека с готовым письмом. Не влезло в ссылку: текст уже скопирован, его остаётся вставить. */
 async function mail({ subject, text }) {

@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Приложение может обращаться только к своим файлам. Таблица с переводами остаётся на компьютере. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-pEUU/945QKmIRBBL3w7LUSnTqjkfm0TKfymz8eOrsuY='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3dnD0bxK+w+pr/uJc0lrFJEJCgssDT+Vhe07Dt+khAk='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Тазы</title>
   <meta name="description" content="Находит подозрительные переводы, показывает путь денег и объясняет, почему">
   <meta name="theme-color" content="#f4f5f7">
@@ -593,6 +593,10 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: .93
 .switch:checked { background: var(--ink); }
 .switch:checked::before { transform: translateX(17px); }
 .empty-duty { display: grid; justify-items: start; gap: 14px; }
+.night { display: grid; gap: 10px; margin-top: 26px; padding: 16px 18px; border-radius: 12px; background: var(--rail); }
+.night h2 { font-size: 17px; }
+.command { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.command code { padding: 7px 12px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 14px; }
 
 @media (max-width: 1040px) {
   .duty-halves { grid-template-columns: minmax(0, 1fr); gap: 26px; }
@@ -6596,7 +6600,7 @@ const { app, find } = src_ui_state_js;
 const PAUSE = 7000; // сколько решение остаётся на экране, чтобы его можно было вернуть
 const FEED = 40;    // сколько последних переводов помнит лента
 
-const post = { ...savedSettings(), watching: false, looking: null, above: false, showing: false, trouble: '' };
+const post = { ...savedSettings(), watching: false, looking: null, above: false, showing: false, night: false, trouble: '' }; // night: приложение открыл ночной сторож
 
 let changed = () => {};
 /** Зовём, когда у пса что-то поменялось: экран «Дежурство» и меню обновят подписи. */
@@ -8848,6 +8852,7 @@ let doors = { tour: () => {}, install: () => null };
 const setDoors = given => { doors = given; };
 const canInstall = () => Boolean(doors.install());
 
+/** Возвращает, что написать на кнопке: получилось или нет. */
 const copy = text => navigator.clipboard.writeText(text).then(() => 'Скопировано', () => 'Браузер не дал скопировать');
 
 /** Открываем почту человека с готовым письмом. Не влезло в ссылку: текст уже скопирован, его остаётся вставить. */
@@ -8893,7 +8898,7 @@ const LEAVES = new Set(['danger', 'go', 'open', 'run', 'report', 'file', 'exampl
 
 /** Возвращает, что написать на кнопке после нажатия, или пусто. */
 const act = ({ what, ...rest }) => DO[what](rest);
-return { setDoors, canInstall, LEAVES, act };
+return { setDoors, canInstall, copy, LEAVES, act };
 })();
 
 // src/mind/cards.js
@@ -8959,7 +8964,7 @@ const wantsOff = text => OFF.test(text.toLowerCase().replaceAll('ё', 'е'));
 const SCREENS = {
   cases: [/(^|\s)дел/, 'Дела', 'готовые истории: какие переводы связаны и чем они опасны'], accounts: [/счет/, 'Счета', 'все счета файла, от опасных к спокойным'],
   danger: [/опасн/, 'Опасные', 'все переводы с высоким риском на одном экране'], rows: [/перевод|таблиц/, 'Переводы', 'вся таблица с поиском по счёту, дате и сумме'],
-  dog: [/дежур/, 'Дежурство', 'настройки пса и всё, что ему можно видеть'], check: [/точност/, 'Точность', 'экзамен: лиса прячет деньги, а я ищу'], rules: [/считает/, 'Как считает', 'все правила и их вес'],
+  dog: [/дежур/, 'Дежурство', 'настройки пса и всё, что ему можно видеть'], check: [/точност/, 'Точность', 'экзамен: лиса прячет деньги, а я ищу'], trick: [/обман/, 'Обмани пса', 'игра: вы прячете деньги, а я ищу'], rules: [/считает/, 'Как считает', 'все правила и их вес'],
 };
 const time = now => { const hour = new Date(now).getUTCHours(); return hour < 5 ? 'Доброй ночи' : hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер'; };
 const START = ['Что нового сегодня?', 'С чего начать?', 'Покажи опасные переводы'], EMPTY = ['Что ты умеешь?', 'Как открыть свой файл?', 'Что делать, если меня обманули?'];
@@ -8994,7 +8999,7 @@ const ABOUT_APP = {
   above({ above, can, text }) {
     if (above) return wantsOff(text) ? { say: 'Хорошо, возвращаюсь на страницу.', now: { what: 'stand', on: false } } : { say: 'Я уже стою поверх окон. Спрашивайте прямо там.', buttons: [button('Вернуть сюда', 'stand', { on: false })] };
     if (!can.above) return { say: 'Поверх других программ я встаю на компьютере, в Chrome или Edge. На телефоне меня можно поставить на главный экран, как обычное приложение.', buttons: [button('Как поставить', 'say', { text: 'Как установить приложение на телефон?' })] };
-    return { say: 'Нажмите кнопку, и я сяду в маленькое окно поверх всех программ. Там тоже можно спрашивать, даже голосом.', buttons: [button('Поставить поверх окон', 'stand', { on: true, main: true })], chips: ['Как включить дежурство?', 'Можно спросить тебя голосом?'] };
+    return { say: 'Нажмите кнопку, и я сяду в маленькое окно поверх всех программ. Там тоже можно спрашивать, даже голосом.', more: ['Хотите совсем без окна? Запустите ночного сторожа, и я сяду прямо на рабочий стол. Как это сделать, написано в разделе «Дежурство».'], buttons: [button('Поставить поверх окон', 'stand', { on: true, main: true })], chips: ['Как включить дежурство?', 'Можно спросить тебя голосом?'] };
   },
   hush({ text, speaking, can }) {
     if (wantsOff(text)) return { say: 'Хорошо, дальше отвечаю только текстом.', now: { what: 'speak', on: false }, chips: ['Отвечай вслух'] };
@@ -9025,7 +9030,7 @@ const ABOUT_APP = {
   },
   risk: () => ({
     say: 'Риск это число от 0 до 100. С 70 перевод опасный, с 40 к нему есть вопросы, ниже всё спокойно.',
-    more: ['Я проверяю девять признаков: быстрые цепочки, круги, дробление суммы, ночные серии и другие. Каждый добавляет баллы. А зарплату, магазин и сбор на подарок узнаю и не трогаю.'],
+    more: ['Я проверяю десять признаков: быстрые цепочки, круги, дробление суммы, ночные серии и другие. Каждый добавляет баллы. А зарплату, магазин и сбор на подарок узнаю и не трогаю.'],
     buttons: [button('Все правила', 'go', { tab: 'rules' })], chips: ['Насколько ты точный?', 'Что такое цепочка?'],
   }),
   voice: ({ can, text }) => (/(поменя|смени|измени|мужск|женск|друг)/.test(text.toLowerCase()) ? { say: 'Голос можно выбрать в разделе «Дежурство», в строке «Отвечать вслух».', buttons: [button('Открыть «Дежурство»', 'go', { tab: 'dog' })] } : {
@@ -9039,7 +9044,7 @@ const ABOUT_APP = {
   }),
   mail: () => ({
     say: 'Сайт засыпает вместе с вкладкой и сам писем не отправляет. Для ночи есть ночной сторож: он работает на вашем компьютере без отдыха и пишет вам на почту.',
-    more: ['Его запускают один раз командой npm run guard. Письма идут из вашего ящика на ваш же адрес, пароль нигде не хранится, а суммы и номера в письме спрятаны, пока вы сами не разрешите.'], chips: ['Как включить дежурство?', 'Напиши письмо об этом'],
+    more: ['Его запускают командой npm run guard или двойным щелчком по файлу guard.cmd в папке приложения. Письма идут из вашего ящика на ваш же адрес, пароль нигде не хранится, а суммы и номера в письме спрятаны, пока вы сами не разрешите.'], buttons: [button('Открыть «Дежурство»', 'go', { tab: 'dog' })], chips: ['Как включить дежурство?', 'Напиши письмо об этом'],
   }),
   accuracy: () => ({
     say: 'На шестидесяти выдуманных городах я нашёл 99,6% спрятанных переводов, а зря залаял 41 раз.', more: ['Города придумывает лиса, правильные ответы знает только она. Экзамен можно повторить прямо здесь, на новом городе.'],
@@ -11733,6 +11738,27 @@ function forgetRow() {
 return { dutyRights };
 })();
 
+// src/ui/night-card.js
+const src_ui_night_card_js = (() => {
+// «Ночной сторож» на «Дежурстве»: пёс без браузера. Сайт сам его запустить не может, поэтому показываем человеку, как это сделать.
+const { copy } = src_ui_chat_do_js;
+const { el } = src_ui_dom_js;
+const { icon } = src_ui_icons_js;
+const { post } = src_ui_post_js;
+
+const COMMAND = 'npm run guard';
+
+function nightCard() {
+  const button = el('button', { type: 'button', onclick: async () => { button.lastChild.textContent = await copy(COMMAND); } }, icon('copy'), el('span', null, 'Скопировать'));
+  return el('section.night', { 'data-tour': 'night' }, el('h2', null, 'Ночной сторож'),
+    el('p', null, 'Сторожит, когда приложение закрыто. Пёс сидит прямо на рабочем столе, без окна, а об опасном переводе пишет вам на почту.'),
+    post.night ? el('p.hint', null, 'Сейчас он на посту и сам открыл это приложение. Закроете вкладку, а он продолжит.') : [
+      el('div.command', null, el('code', null, COMMAND), button),
+      el('p.hint', null, 'Работает на компьютере. Наберите команду в папке приложения или дважды щёлкните там файл guard.cmd. Пароль от почты он нигде не хранит.')]);
+}
+return { nightCard };
+})();
+
 // src/ui/dog-screen.js
 const src_ui_dog_screen_js = (() => {
 // Экран «Дежурство»: слева пёс и переводы, которые пришли при нём, справа его разрешения.
@@ -11745,6 +11771,7 @@ const { dutyFeed } = src_ui_duty_feed_js;
 const { dutyRights } = src_ui_duty_rights_js;
 const { chooseFile } = src_ui_file_button_js;
 const { icon } = src_ui_icons_js;
+const { nightCard } = src_ui_night_card_js;
 const { dog, post, stand, startShow, stopShow } = src_ui_post_js;
 
 let refresh = () => {};
@@ -11758,7 +11785,8 @@ function dogScreen() {
     el('header.page-head', null, el('h1', null, 'Дежурство')),
     el('p.lead', null, 'Пёс проверяет каждый новый перевод, как только он пришёл. Опасный увидит сразу и залает. Поставьте его поверх окон и работайте дальше.'),
     el('div.duty-halves', null, el('div', null, place.node, news?.node),
-      rights ? rights.node : el('div.empty-duty', null, el('p', null, 'Псу пока нечего сторожить.'), el('button.main', { type: 'button', onclick: () => chooseFile('dog') }, 'Открыть файл CSV'))));
+      el('div', null, rights ? rights.node : el('div.empty-duty', null, el('p', null, 'Псу пока нечего сторожить.'), el('button.main', { type: 'button', onclick: () => chooseFile('dog') }, 'Открыть файл CSV')),
+        nightCard())));
   requestAnimationFrame(refresh);
   return screen;
 }
@@ -12146,6 +12174,7 @@ const safe = text => (post.hide ? splitSecrets(text, word => isNumber(word, app.
 async function joinGuard() {
   const bridge = guardBridge();
   if (!bridge) return false;
+  post.night = true;
   const answers = {
     show: row => { applyRows(); if (app.result && find({ type: 'row', id: row })) open('row', row); },
     chat: () => openChat(),
@@ -12191,6 +12220,7 @@ const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
  * target: что подсветить (селектор), task: что человеку сделать самому, press: куда нажать, если это не всё подсвеченное место,
  * done(): сделал ли он это, act(): сделать за него, quiet(): на экране идёт то, что не надо закрывать карточкой,
  * around: что ещё не закрывать карточкой (селектор). alone: без пса на карточке, он уже есть на экране.
+ * actions у последнего шага: [{ title, main, onclick, more }]. more: дальше будет ещё одна часть, onEnd(true).
  */
 function coach(steps, { onEnd }) {
   let index = -1, over = false, seen = '', settled = 0;
@@ -12207,10 +12237,10 @@ function coach(steps, { onEnd }) {
     step.before?.();
     fill(card,
       !step.alone && hound(step.pose ?? 'sit'),
-      el('header', null, el('span', null, last ? 'Готово' : `${index + 1} из ${steps.length - 1}`), !last && el('button.link', { type: 'button', onclick: () => end(false) }, 'Пропустить')),
+      el('header', null, el('span', null, last ? 'Готово' : `${index + 1} из ${steps.length - 1}`), !last && el('button.link', { type: 'button', onclick: () => end() }, 'Пропустить')),
       el('h2', { id: 'coach-title' }, step.title),
       el('div', { id: 'coach-text' }, step.text && el('p', null, step.text), step.extra?.(), step.task && el('p.task', null, icon('tap'), step.task)),
-      el('footer', null, last ? step.actions.map(({ title, main, onclick }) => el('button', { type: 'button', class: main ? 'main' : '', onclick: once(() => { end(true); onclick?.(); }) }, title)) : [
+      el('footer', null, last ? step.actions.map(({ title, main, onclick, more }) => el('button', { type: 'button', class: main ? 'main' : '', onclick: once(() => { end(Boolean(more)); onclick?.(); }) }, title)) : [
         index > 0 && el('button.quiet', { type: 'button', onclick: once(() => show(index - 1)) }, 'Назад'),
         el('button', { type: 'button', class: step.task ? '' : 'main', onclick: once(() => (step.act ? step.act() : show(index + 1))) }, step.task ? 'Сделать за меня' : 'Дальше')]));
     box.classList.toggle('whole', !step.target);
@@ -12276,20 +12306,21 @@ function coach(steps, { onEnd }) {
   const stop = event => { event.preventDefault(); event.stopImmediatePropagation(); };
 
   function keys(event) {
-    if (event.key === 'Escape') return end(false);
+    if (event.key === 'Escape') return end();
     if (event.key !== 'Tab') return;
     event.preventDefault();
     const list = [button(), ...card.querySelectorAll('button')].filter(Boolean), at = list.indexOf(document.activeElement);
     list[(at + (event.shiftKey ? -1 : 1) + list.length) % list.length].focus({ preventScroll: true });
   }
 
-  function end(finished) {
+  /** more: человек хочет ещё одну часть. */
+  function end(more = false) {
     if (over) return;
     over = true;
     for (const type of BLOCKED) window.removeEventListener(type, guard, true);
     window.removeEventListener('popstate', again);
     box.remove();
-    onEnd(finished);
+    onEnd(more);
   }
 
   const again = () => show(index); // нажали «Назад» в браузере: возвращаем экран, на котором идёт шаг
@@ -12635,7 +12666,7 @@ return { playFilm };
 
 // src/tour/steps.js
 const src_tour_steps_js = (() => {
-// Шаги обучения. Человек сам проходит одно настоящее дело из примера: от списка до отчёта.
+// Первая часть обучения. Человек сам проходит одно настоящее дело из примера: от списка до отчёта.
 const { LEVELS } = src_core_score_js;
 const { choose, go, select } = src_ui_app_js;
 const { app } = src_ui_state_js;
@@ -12647,7 +12678,7 @@ const { day } = src_core_words_js;
 const { pickShow } = src_dog_show_js;
 
 /** own: у человека был открыт свой файл, после обучения он вернётся. */
-function lesson({ own }) {
+function caseLesson({ own }) {
   const { item } = pickShow(app.result), id = item.number, middle = item.accounts[2], press = selector => document.querySelector(selector)?.click();
   const row = `.list [data-id="${id}"]`, node = `.board [data-id="${middle}"]`, running = () => Boolean(document.querySelector('.graph.running'));
   let started = false;
@@ -12689,19 +12720,83 @@ function lesson({ own }) {
       before: () => { setMark('case', id, true); go('cases', { selected: null, focus: { type: 'case', id } }); },
     },
     {
-      title: 'Вы всё умеете', pose: 'stand', before: () => { setMark('case', id, false); go('cases', { selected: null, focus: { type: 'case', id } }); top(); },
-      extra: () => el('ul.also', null, [['accounts', 'Счета', 'все, от опасных к спокойным'], ['rows', 'Переводы', 'весь файл одной таблицей'], ['dog', 'Дежурство', 'пёс поверх других программ'], ['check', 'Точность', 'сколько пёс находит и где ошибается']]
-        .map(([name, title, note]) => el('li', null, icon(name), el('b', null, title), el('span', null, note)))),
-      actions: own ? [{ title: 'Вернуться к моему файлу', main: true }] : [{ title: 'Открыть свой файл', main: true, onclick: () => chooseFile() }, { title: 'Остаться на примере' }],
+      title: 'Дело разобрано', text: 'Теперь познакомьтесь с псом. Его можно спросить, поставить на экран и оставить сторожить.', pose: 'stand',
+      before: () => { setMark('case', id, false); go('cases', { selected: null, focus: { type: 'case', id } }); top(); },
+      actions: [own ? { title: 'Вернуться к моему файлу' } : { title: 'Открыть свой файл', onclick: () => chooseFile() }, { title: 'Дальше', main: true, more: true }],
     },
   ];
 }
+
+const ALSO = [['accounts', 'Счета', 'все, от опасных к спокойным'], ['rows', 'Переводы', 'весь файл одной таблицей'], ['check', 'Точность', 'сколько пёс находит и где ошибается'], ['trick', 'Обмани пса', 'побудьте мошенником']];
+
+/** Самый конец: что ещё есть в приложении и куда идти дальше. */
+const ending = ({ own }) => ({
+  extra: () => el('ul.also', null, ALSO.map(([name, title, note]) => el('li', null, icon(name), el('b', null, title), el('span', null, note)))),
+  actions: own ? [{ title: 'Вернуться к моему файлу', main: true }] : [{ title: 'Остаться на примере' }, { title: 'Открыть свой файл', main: true, onclick: () => chooseFile() }],
+});
 
 /** Линейка риска: где стоит эта оценка. */
 const scale = score => el('div.risk-line', { role: 'img', 'aria-label': `Оценка ${score}: до 40 низкий риск, до 70 средний, дальше высокий` },
   [...LEVELS].reverse().map(({ id, name, from }, i, list) => el(`span.${id}`, { style: `flex:${(list[i + 1]?.from ?? 100) - from}` }, el('i'), name)),
   el('b', { style: `left:${score}%` }));
-return { lesson };
+return { caseLesson, ending };
+})();
+
+// src/tour/dog-steps.js
+const src_tour_dog_steps_js = (() => {
+// Вторая часть обучения: знакомимся с псом. Его можно спросить, поставить поверх окон и оставить сторожить.
+const { canStandAbove } = src_dog_above_js;
+const { canHear } = src_dog_ears_js;
+const { go } = src_ui_app_js;
+const { chat, closeChat, openChat } = src_ui_chat_js;
+const { askDog, talk } = src_ui_chat_talk_js;
+const { narrow } = src_ui_dom_js;
+const { post, stand } = src_ui_post_js;
+const { ending } = src_tour_steps_js;
+
+/** own: у человека был открыт свой файл, после обучения он вернётся. */
+function dogLesson({ own }) {
+  let said = 0, stood = false; // сколько реплик уже было в разговоре и стоял ли пёс поверх окон до этого шага
+  const show = tab => () => { closeChat(); go(tab); };
+
+  return [
+    {
+      title: 'Всё опасное сразу', text: 'Раздел «Опасные» собирает весь высокий риск в одном месте. Начните с этих дел: деньги ещё на счёте.',
+      target: '.danger .urgent', before: show('danger'),
+    },
+    {
+      title: 'Спросите пса', text: 'Не нашли, что искали? Спросите словами, как человека.', task: 'Откройте разговор',
+      target: narrow() ? '[data-tour=ask-phone]' : '[data-tour=ask]', before: closeChat, done: () => chat.open, act: openChat,
+    },
+    {
+      title: 'О чём угодно', text: 'Про счёт, про день, про банк и мошенников, про само приложение. Отвечает по вашему файлу и без интернета.', task: 'Нажмите на любой вопрос',
+      target: '.chat-hints', before: () => { openChat(); said = talk.messages.length; }, done: () => talk.messages.length > said, act: () => askDog('С чего начать?'),
+    },
+    canHear() && {
+      title: 'Или скажите вслух', text: 'Нажмите на микрофон внизу и говорите, пёс ответит голосом. Сначала он спросит разрешение, а сам никогда не подслушивает.',
+      target: narrow() ? '.chat-ask' : '#chat', before: openChat,
+    },
+    canStandAbove() ? {
+      title: 'Пёс на вашем экране', text: 'Он сядет поверх всех программ. Свернёте приложение, а он останется и залает на опасный перевод. Спросить его можно прямо там.', task: 'Поставьте его на экран',
+      target: '[data-tour=stand]', act: () => document.querySelector('[data-tour=stand]').click(),
+      before: () => { show('dog')(); stood = post.above; if (stood) stand(false); }, done: () => { stood &&= post.above; return post.above && !stood; },
+    } : {
+      title: 'Пёс на дежурстве', text: 'Здесь он проверяет новые переводы. А на компьютере, в Chrome и Edge, встаёт прямо поверх всех окон.', target: '[data-tour=kennel]', alone: true, before: show('dog'),
+    },
+    {
+      title: 'Без спроса ни шагу', text: 'Слушать, смотреть на окно, присылать уведомления: всё это пёс начнёт, только если вы включите. А ваш файл не уходит с компьютера.',
+      target: '[data-tour=rights]', before: show('dog'),
+    },
+    {
+      title: 'Сторож без браузера', text: 'Запустите его, и пёс сядет прямо на рабочий стол, без окна. Приложение можно закрыть: опасный перевод он заметит и напишет вам письмо.',
+      target: '[data-tour=night]', before: show('dog'),
+    },
+    {
+      title: 'Вы всё умеете', pose: 'stand', before: show('cases'), ...ending({ own }),
+    },
+  ].filter(Boolean);
+}
+return { dogLesson };
 })();
 
 // src/tour/story.js
@@ -12733,7 +12828,7 @@ return { readStory };
 
 // src/tour/tour.js
 const src_tour_tour_js = (() => {
-// Обучение: сначала короткое вступление, потом одно настоящее дело из примера своими руками.
+// Обучение: сначала короткое вступление, потом одно настоящее дело из примера своими руками, а потом знакомство с псом.
 // Если у человека открыт свой файл, прячем его на это время и возвращаем в конце.
 const { bringBack, onOpen, openExample, putAside } = src_ui_app_js;
 const { app } = src_ui_state_js;
@@ -12741,7 +12836,8 @@ const { chooseFile } = src_ui_file_button_js;
 const { pausePost } = src_ui_post_js;
 const { coach } = src_tour_coach_js;
 const { playFilm } = src_tour_film_js;
-const { lesson } = src_tour_steps_js;
+const { dogLesson } = src_tour_dog_steps_js;
+const { caseLesson } = src_tour_steps_js;
 const { readStory } = src_tour_story_js;
 
 const STORE = 'tazy-obuchenie'; // в браузере помним только то, что обучение уже показывали
@@ -12776,7 +12872,8 @@ async function practice() {
   const own = app.result && !app.example ? putAside() : null, resume = pausePost();
   busy = true;
   await openExample();
-  coach(lesson({ own }), { onEnd: () => { finish(); if (own) { bringBack(own); resume(); } } });
+  const back = () => { finish(); if (own) { bringBack(own); resume(); } };
+  coach(caseLesson({ own }), { onEnd: more => (more ? coach(dogLesson({ own }), { onEnd: back }) : back()) });
 }
 return { firstTime, startTour };
 })();

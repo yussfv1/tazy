@@ -1,4 +1,4 @@
-// Обучение: сначала короткое вступление, потом одно настоящее дело из примера своими руками.
+// Обучение: сначала короткое вступление, потом одно настоящее дело из примера своими руками, а потом знакомство с псом.
 // Если у человека открыт свой файл, прячем его на это время и возвращаем в конце.
 import { bringBack, onOpen, openExample, putAside } from '../ui/app.js';
 import { app } from '../ui/state.js';
@@ -6,7 +6,8 @@ import { chooseFile } from '../ui/file-button.js';
 import { pausePost } from '../ui/post.js';
 import { coach } from './coach.js';
 import { playFilm } from './film.js';
-import { lesson } from './steps.js';
+import { dogLesson } from './dog-steps.js';
+import { caseLesson } from './steps.js';
 import { readStory } from './story.js';
 
 const STORE = 'tazy-obuchenie'; // в браузере помним только то, что обучение уже показывали
@@ -41,5 +42,6 @@ async function practice() {
   const own = app.result && !app.example ? putAside() : null, resume = pausePost();
   busy = true;
   await openExample();
-  coach(lesson({ own }), { onEnd: () => { finish(); if (own) { bringBack(own); resume(); } } });
+  const back = () => { finish(); if (own) { bringBack(own); resume(); } };
+  coach(caseLesson({ own }), { onEnd: more => (more ? coach(dogLesson({ own }), { onEnd: back }) : back()) });
 }

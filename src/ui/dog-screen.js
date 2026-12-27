@@ -8,6 +8,7 @@ import { dutyFeed } from './duty-feed.js';
 import { dutyRights } from './duty-rights.js';
 import { chooseFile } from './file-button.js';
 import { icon } from './icons.js';
+import { nightCard } from './night-card.js';
 import { dog, post, stand, startShow, stopShow } from './post.js';
 
 let refresh = () => {};
@@ -21,7 +22,8 @@ export function dogScreen() {
     el('header.page-head', null, el('h1', null, 'Дежурство')),
     el('p.lead', null, 'Пёс проверяет каждый новый перевод, как только он пришёл. Опасный увидит сразу и залает. Поставьте его поверх окон и работайте дальше.'),
     el('div.duty-halves', null, el('div', null, place.node, news?.node),
-      rights ? rights.node : el('div.empty-duty', null, el('p', null, 'Псу пока нечего сторожить.'), el('button.main', { type: 'button', onclick: () => chooseFile('dog') }, 'Открыть файл CSV'))));
+      el('div', null, rights ? rights.node : el('div.empty-duty', null, el('p', null, 'Псу пока нечего сторожить.'), el('button.main', { type: 'button', onclick: () => chooseFile('dog') }, 'Открыть файл CSV')),
+        nightCard())));
   requestAnimationFrame(refresh);
   return screen;
 }

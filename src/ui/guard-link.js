@@ -17,6 +17,7 @@ const safe = text => (post.hide ? splitSecrets(text, word => isNumber(word, app.
 export async function joinGuard() {
   const bridge = guardBridge();
   if (!bridge) return false;
+  post.night = true;
   const answers = {
     show: row => { applyRows(); if (app.result && find({ type: 'row', id: row })) open('row', row); },
     chat: () => openChat(),

@@ -38,6 +38,8 @@ tr > .number { text-align: right; }
 /* таблица признаков: каждый в одну строку */
 section:nth-of-type(3) h1 ~ table:first-of-type :is(th, td) { &:nth-child(1) { width: 34mm; } &:nth-child(2) { width: 89mm; } }
 table.narrow { float: left; width: 76mm; margin: 2.1mm 9mm 5mm 0; } /* текст встаёт справа от неё */
+/* шесть экзаменов: одни числа, вся ширина не нужна */
+section:nth-of-type(4) > table:nth-of-type(3) { float: left; width: 104mm; margin: 2.1mm 7mm 3mm 0; }
 
 figure { clear: both; margin: 3.5mm 0 0; }
 figure img { display: block; width: 100%; border: .25mm solid var(--line); border-radius: 2mm; }

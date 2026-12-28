@@ -14,10 +14,14 @@ export const ROLES = {
   odd: 'странный перевод', shop: 'магазин', plain: 'обычный счёт',
 };
 
-// Эти люди скорее сами пострадали: им звонят, а не подозревают
+// Эти люди скорее сами пострадали: им звонят, а не подозревают. card: чужой платит картой, которую у них украли
 export const VICTIMS = new Set([
-  'start', 'giver', 'payer', 'lured', 'tested', 'doubled', 'spike', 'odd', 'receiver', 'client', 'player',
+  'start', 'giver', 'payer', 'lured', 'tested', 'doubled', 'spike', 'odd', 'receiver', 'client', 'player', 'card',
 ]);
+/** Был ли человек в этом деле пострадавшим. Простой получатель не в счёт: про него ничего не ясно. */
+export const suffered = role => VICTIMS.has(role) && role !== 'receiver';
+/** По кому дела связываются в группы. Украденная карта сюда входит: в двух делах ею платит, скорее всего, один вор. */
+export const linksCases = role => !VICTIMS.has(role) || role === 'card';
 
 /** Для каждого вида дела: раздаёт роли через note(счёт, роль, текст, о каких переводах). */
 export const BY_KIND = {

@@ -15,15 +15,15 @@ export class Guard {
   /** place: за чем следим, limit: с какой оценки лаять. on.rows([{ row, score, bark }]), on.bark(тревоги),
    *  on.moved(again): файл изменился, again(тревога) скажет, что пёс думает о ней теперь, on.trouble(слова) */
   constructor(place, { limit = 70, on }) { Object.assign(this, {
-    place, limit, on, duty: null, rows: [], version: 1, came: 0, barked: 0, said: '', gaps: '', lost: 0, away: false,
+    place, limit, on, duty: null, rows: [], version: 1, came: 0, barked: 0, said: '', gaps: '', lost: 0, blind: 0, away: false,
   }); }
 
   /** Первый взгляд: всё, что уже лежит в файле, считаем прошлым и не лаем. */
   async start() {
-    const { rows, problems, absent, lost } = await this.place.look() ?? { rows: [], problems: [], absent: [], lost: 0 }; // папка пока пустая
+    const { rows, problems, absent, lost, blind } = await this.place.look() ?? { rows: [], problems: [], absent: [], lost: 0, blind: 0 }; // папка пока пустая
     if (!rows.length && problems.length) throw new Error(problems[0].error);
     this.trouble(named(problems));
-    this.lost = lost;
+    Object.assign(this, { lost, blind });
     this.gaps = aboutGaps(absent);
     this.duty = new Duty(rows, this.limit);
     this.rows = rows;
@@ -36,7 +36,7 @@ export class Guard {
       const news = await this.place.look();
       if (news) {
         this.trouble(named(news.problems));
-        this.lost = news.lost;
+        Object.assign(this, { lost: news.lost, blind: news.blind });
         this.sniff(news.rows);
       } else if (this.away) this.said = ''; // файл вернулся: если пропадёт снова, скажем снова
       this.away = false;
@@ -64,6 +64,10 @@ export class Guard {
     this.said = text;
   }
 
-  /** Сколько всего было с прошлого раза: для утреннего письма. lost: сколько строк в таблице сейчас с ошибкой. */
-  take() { const { came, barked, lost } = this; this.came = this.barked = 0; return { came, barked, lost }; }
+  /** Сколько всего было с прошлого раза: для утреннего письма. lost: сколько строк сейчас с ошибкой. blind: сколько таблиц не читаются совсем. */
+  take() {
+    const { came, barked, lost, away } = this, blind = Math.max(this.blind, Number(away));
+    this.came = this.barked = 0;
+    return { came, barked, lost, blind };
+  }
 }

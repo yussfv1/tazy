@@ -8,6 +8,10 @@ import { HOT, button, byRisk, capital, cards, cases, chosen, conditions, dayOf, 
 
 const CITY = 'Город сам по себе ничего не доказывает: из-за него одного я не лаю.';
 
+/** «Покажи операции в Москве»: город назвали, а в файле его нет. Название узнаём по списку или по большой букве, а «по регионам» это не город. */
+const CITIES = /(?<!\p{L})(?:астан|алмат|шымкент|актоб|караганд|тараз|павлодар|усть|семе[йяею]|атырау|костана|кызылорд|уральск|петропавл|актау|темиртау|туркестан|кокшетау|талдыкорган|экибастуз|москв|ташкент|бишкек)/;
+const NAMED = /(?<!\p{L})(?:[Вв]о?|[Ии]з|[Пп]о) (?:город\p{L}* )?(?!Казахстан|Росси|Excel)\p{Lu}\p{Ll}{2,}/u;
+
 export const ABOUT_ROWS = {
   biggest(world) {
     const { result, asked } = world, words = conditions(asked), list = pickRows(result.rows, asked).sort((a, b) => b.amount - a.amount),
@@ -16,7 +20,7 @@ export const ABOUT_ROWS = {
     const mood = first.risk.score < HOT ? 'Он спокойный' : risky(first) ? 'Он опасный' : 'К нему есть вопросы';
     return {
       say: words
-        ? `${capital(words)}: ${transfers(list.length)}. Самый крупный ${money(first.amount)}, ${day(first.time)}.`
+        ? `${capital(words)}: ${transfers(list.length)} на ${money(total(list))}. Самый крупный ${money(first.amount)}, ${day(first.time)}.`
         : `Самый крупный перевод: ${money(first.amount)}, ${day(first.time)}. ${mood}, риск ${first.risk.score}.`,
       more: [`${first.risk.reasons[0].text}.`], subject: { type: 'row', id: first.id }, items: cards('row', list),
       chips: ['Почему такой риск?', 'Покажи опасные переводы'],
@@ -65,6 +69,10 @@ export const ABOUT_ROWS = {
   city(world) {
     if (world.asked.city) return chosen(world, ['Покажи опасные переводы', 'В каком городе больше опасных?']);
     if (!world.result.rows.some(row => row.city)) return { say: 'В этом файле не записаны города.', chips: ['Самый опасный день'] };
+    if (NAMED.test(world.text) || CITIES.test(world.text.toLowerCase())) {
+      const list = [...new Set(world.result.rows.map(row => row.city))].filter(Boolean).sort();
+      return { say: 'Такого города в файле нет.', more: [`Есть ${list.join(', ')}.`], chips: ['В каком городе больше опасных?'] };
+    }
     const [first, ...rest] = groupBy(world.result.rows.filter(risky), row => row.city);
     if (!first) return { say: 'Опасных переводов нет ни в одном городе.', chips: ['Что нашлось в файле?'] };
     const others = rest.map(({ key, rows }) => `${key} ${rows.length}`).join(', ');

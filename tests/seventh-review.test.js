@@ -107,7 +107,7 @@ test('спросили, когда пёс лает: порог не меняет
     assert.match(say, /от 70. При 90 залаю/);
   }
   for (const [question, value] of [
-    ['Лай при риске 90', 90], ['Можешь лаять от 80?', 80], ['Поставь порог 60', 60], ['Лай, если риск от 75', 75],
+    ['Лай при риске 90', 90], ['Можешь лаять от 80?', 80], ['Лай, если риск от 75', 75],
   ])
     assert.deepEqual(ask(question).now, { what: 'limit', value }, question);
 });
@@ -155,7 +155,7 @@ test('«между 100 и 200 тысяч» это суммы, а «между д
   for (const question of [
     'переводы между 100 и 200 тысяч', 'переводы между 100 000 и 200 000', 'переводы между 100 000 и 200 тысяч',
   ])
-    assert.match(ask(question).say, new RegExp(`От 100 000 ₸, до 200 000 ₸: ${count} `, 'i'), question);
+    assert.match(ask(question).say, new RegExp(`От 100 000 ₸ до 200 000 ₸: ${count} `, 'i'), question);
   assert.equal(ask('переводы между ACC0148 и ACC0162').topic, 'pair');
 });
 

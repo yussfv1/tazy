@@ -227,12 +227,14 @@ test('окно не осталось под присмотром, если бр�
   try {
     const clock = { document: { createElement: () => video }, setTimeout, clearTimeout };
     await assert.rejects(lookAtWindow(['ACC1'], { onSee: () => {}, clock }), /не вышло/);
+    globalThis.Worker = class { constructor() { throw new Error('поток не открылся'); } };
+    await assert.rejects(lookAtWindow(['ACC1'], { onSee: () => {}, clock }), /поток не открылся/);
   } finally {
     Object.defineProperty(globalThis, 'navigator', old);
     delete globalThis.document;
     delete globalThis.Worker;
   }
-  assert.deepEqual(log, ['окно', 'глаза']);
+  assert.deepEqual(log, ['окно', 'глаза', 'окно']);
 });
 
 test('сторож: одинаковые номера в двух выписках это разные переводы, и номера потом не меняются', async () => {

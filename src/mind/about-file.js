@@ -1,9 +1,9 @@
 // Ответы про весь файл: что нового, что опасно, с чего начать. Числа берём из разбора, здесь только слова.
 import { moneyIn } from '../core/cases.js';
-import { total } from '../core/ledger.js';
 import {
   DAY, byCount, dayAndClock, fullPeriod, lowerFirst, money, number, people, percent, plural, transfers, waits,
 } from '../core/words.js';
+import { stillIn } from '../crypto/words.js';
 import { HOT, accounts, button, byRisk, capital, card, cards, cases, conditions, pickRows, risky } from './cards.js';
 
 const ALL_RISKY = button('Все опасные', 'danger');
@@ -40,9 +40,9 @@ export const ABOUT_FILE = {
     };
   },
 
-  summary({ result: { cases: found, groups, summary } }) {
+  summary({ result: { cases: found, groups, summary }, crypto }) {
     const what = `${transfers(summary.count)} за ${fullPeriod(summary.from, summary.to)}`,
-      left = total(found.map(({ now }) => ({ amount: now.left })));
+      left = stillIn(found, crypto).reduce((sum, one) => sum + one.left, 0);
     if (!found.length)
       return {
         say: `Проверил ${what}. Подозрительных схем не нашёл.`,
@@ -78,15 +78,13 @@ export const ABOUT_FILE = {
   },
 
   /** Сначала то дело, где деньги ещё можно остановить: риск никуда не денется, а деньги уйдут. */
-  first({ result: { cases: found } }) {
+  first({ result: { cases: found }, crypto }) {
     if (!found.length)
       return { say: 'Подозрительных дел в файле нет, поэтому спешить некуда.', chips: ['Самый крупный перевод'] };
-    const [top] = found;
-    const rich = found.reduce((best, item) => (item.now.left > best.now.left ? item : best));
-    const start = rich.now.left ? rich : top;
+    const [top] = found, [rich] = stillIn(found, crypto), start = rich?.item ?? top;
     return {
-      say: rich.now.left
-        ? `Начните с дела «${rich.name}». Там ещё ${money(rich.now.left)}, их можно успеть остановить.`
+      say: rich
+        ? `Начните с дела «${start.name}». Там ещё ${money(rich.left)}, их можно успеть остановить.`
         : `Начните с дела «${top.name}». Риск ${top.score} из 100, выше нет.`,
       more: [`${start.ask}.`, start !== top && `А самый высокий риск у дела «${top.name}»: ${top.score} из 100.`],
       subject: { type: 'case', id: start.number }, items: cards('case', [...new Set([start, top])]),

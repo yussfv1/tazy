@@ -7,7 +7,7 @@ import { decodeFile } from '../../src/core/table.js';
 import { isUnnamed, keepIds, printsOf } from '../../src/core/unnamed.js';
 import { plural } from '../../src/core/words.js';
 
-const MANY = 200; // больше таблиц в одной папке не читаем
+const MANY = 500; // больше таблиц в одной папке не читаем: берём самые новые
 
 export function placeOf(path) {
   const files = new Map(); // файл → { mark, rows, absent, lost }: заново читаем только то, что изменилось
@@ -15,9 +15,12 @@ export function placeOf(path) {
   return {
     name: basename(path),
 
-    /** null, если всё по-прежнему. Иначе { rows: все переводы, absent: каких колонок нет нигде, lost: сколько строк с ошибкой, problems: что не прочиталось и почему }. */
+    /**
+     * null, если всё по-прежнему. Иначе { rows: все переводы, absent: каких колонок нет нигде, lost: сколько строк с ошибкой,
+     * blind: сколько таблиц сейчас не читаются совсем, problems: что не прочиталось и почему }.
+     */
     async look() {
-      const folder = (await stat(path)).isDirectory(), list = folder ? await tables(path) : [path], problems = [];
+      const folder = (await stat(path)).isDirectory(), { list, extra } = folder ? await tables(path) : { list: [path], extra: 0 }, problems = [];
       let moved = false;
       for (const file of files.keys()) if (!list.includes(file)) moved = files.delete(file);
       for (const file of list) {
@@ -25,7 +28,7 @@ export function placeOf(path) {
         if (old?.mark === mark) continue;
         const { rows, error, absent, problems: broken, problemCount } = readTransactions(decodeFile(await readFile(file)));
         // файл как раз сохраняют: пока верим тому, что было
-        files.set(file, error ? { rows: [], absent: [], lost: 0, ...old, mark } : {
+        files.set(file, error ? { rows: [], absent: [], lost: 0, ...old, mark, blind: true } : {
           mark, absent, lost: problemCount, rows: isUnnamed(absent) && old ? keepIds(rows, old.rows) : rows,
         });
         if (error) problems.push({ name: basename(file), error });
@@ -33,14 +36,24 @@ export function placeOf(path) {
         moved = true;
       }
       if (!moved) return null;
+      if (extra) problems.push({ name: basename(path), error: `таблиц здесь больше ${MANY}, читаю самые новые. Уберите старые в другую папку.` });
       const lists = [...files.values()],
         absent = lists.map(one => one.absent).reduce((all, one) => all.filter(key => one.includes(key)), lists[0]?.absent ?? []);
-      return { rows: folder ? together(files, names) : lists[0].rows, absent, problems, lost: lists.reduce((sum, one) => sum + one.lost, 0) };
+      return {
+        rows: folder ? together(files, names) : lists[0].rows, absent, problems,
+        lost: lists.reduce((sum, one) => sum + one.lost, 0), blind: lists.filter(one => one.blind).length,
+      };
     },
   };
 }
 
-const tables = async folder => (await readdir(folder)).filter(name => /\.csv$/i.test(name)).sort().slice(0, MANY).map(name => join(folder, name));
+/** Таблицы из папки. extra: сколько старых не поместилось. */
+async function tables(folder) {
+  const all = (await readdir(folder)).filter(name => /\.csv$/i.test(name)).sort().map(name => join(folder, name));
+  if (all.length <= MANY) return { list: all, extra: 0 };
+  const dated = await Promise.all(all.map(async file => ({ file, time: (await stat(file)).mtimeMs })));
+  return { list: dated.sort((a, b) => b.time - a.time).slice(0, MANY).map(({ file }) => file).sort(), extra: all.length - MANY };
+}
 
 /** Строку с ошибкой пёс не проверил, и человек должен об этом узнать. */
 const aboutBroken = ({ line, text }, count) => `${plural(count, 'строку', 'строки', 'строк')} не прочитал. Строка ${line}: ${text}.`;

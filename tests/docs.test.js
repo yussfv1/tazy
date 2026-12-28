@@ -14,6 +14,7 @@ import { findWallets } from '../src/crypto/match.js';
 import { readCoins } from '../src/crypto/read.js';
 import { ABOUT_APP } from '../src/mind/about-app.js';
 import { unpack } from '../src/mind/net.js';
+import { reply } from '../src/mind/reply.js';
 import { NET } from '../src/mind/weights.js';
 import { simpleRules } from '../src/fox/rivals.js';
 import { checkPlain, checkTowns } from '../tools/check.mjs';
@@ -216,6 +217,13 @@ test('нейросеть: размер и экзамен', () => {
     has(path, String(all));
     has(path, String(right));
   }
+  // вместе с правилами: сколько вопросов пёс понял сразу и сколько раз переспросил
+  const world = {
+    result, crypto: null, now: 0, subject: null, marked: [], shown: null, limit: 70, eyes: '',
+    can: { watch: true, above: true, hear: true, speak: true },
+  };
+  const topics = readQuestions('exam').map(({ topic, text }) => ({ topic, got: reply(text, world).topic }));
+  has('README.md', `на ${topics.filter(({ topic, got }) => got === topic).length} из них сразу отвечает по теме, а в ${topics.filter(({ got }) => got === 'unsure').length} случаях`);
 });
 
 test('чат называет ту же точность, что и тексты', () => {

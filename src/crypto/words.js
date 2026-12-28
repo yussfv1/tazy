@@ -2,7 +2,7 @@
 // суммы и времени.
 import { distinct, total } from '../core/ledger.js';
 import { DAY, after, day, money, period, plural, times, transfers } from '../core/words.js';
-import { daysIn } from './match.js';
+import { daysIn, walletsFrom } from './match.js';
 
 const countWallets = count => plural(count, 'кошелёк', 'кошелька', 'кошельков');
 
@@ -11,6 +11,11 @@ export function stillThere({ now }, found) {
   const sold = new Set(found.flatMap(({ links }) => links.map(({ row }) => row)));
   return Math.max(0, now.left - total([...sold]));
 }
+
+/** Дела, где деньги ещё можно остановить, сверху самые крупные. */
+export const stillIn = (cases, crypto) => cases
+  .map(item => ({ item, left: stillThere(item, walletsFrom(crypto?.wallets ?? [], item.rows)) }))
+  .filter(({ left }) => left > 0).sort((a, b) => b.left - a.left);
 
 export function aboutWallet({ id, links, cases, amount, tries, lucky }) {
   const [{ coin, row, delay }] = links, one = links.length === 1;

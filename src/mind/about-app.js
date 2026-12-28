@@ -1,11 +1,9 @@
 // Ответы про самого пса и про приложение: что умеет, где что лежит, что ему можно видеть и слышать.
 import { FINDS } from '../core/signs/index.js';
 import { plural, waits } from '../core/words.js';
+import { SUSPICIOUS } from '../core/score.js';
 import { button, cases } from './cards.js';
-
-const OFF = /(^|\s)(выключ|отключ|убери|убрать|перестан|хватит|стоп|прекрат|закро|закрой|сними|верни|законч|больше не|не надо|замолч|помолч|умолкн|молч|тише|тихо|без звук|без голос|не )/;
-/** Просят выключить, а не включить: «перестань следить», «верни цифры». */
-export const wantsOff = text => OFF.test(text.toLowerCase().replaceAll('ё', 'е'));
+import { asksHow, wantsHidden, wantsOff } from './wish.js';
 
 const SCREENS = {
   cases: [/(^|\s)дел/, 'Дела', 'готовые истории: какие переводы связаны и чем они опасны'],
@@ -75,11 +73,13 @@ export const ABOUT_APP = {
   }),
 
   duty({ watching, can, text, result }) {
-    if (wantsOff(text) && watching) return {
-      say: 'Хорошо, больше не слежу за файлом.', now: { what: 'watch', on: false }, chips: ['Как включить дежурство?'],
+    if (wantsOff(text, 'duty') && !(watching && asksHow(text))) return {
+      say: watching ? 'Хорошо, больше не слежу за файлом.' : 'За новыми строками я пока не слежу.',
+      now: watching ? { what: 'watch', on: false } : null, chips: ['Как включить дежурство?'],
     };
     if (watching) return {
       say: 'Уже сторожу. Как только в файле появится новый перевод, я сразу его проверю и залаю, если он опасный.',
+      buttons: [asksHow(text) && wantsOff(text, 'duty') && button('Закончить дежурство', 'watch', { on: false })],
       chips: ['Как поставить тебя поверх окон?', 'Ты работаешь ночью?'],
     };
     if (!can.watch) return {
@@ -97,7 +97,7 @@ export const ABOUT_APP = {
     };
   },
   above({ above, can, text }) {
-    if (above) return wantsOff(text)
+    if (above) return wantsOff(text, 'above') && !asksHow(text)
       ? { say: 'Хорошо, возвращаюсь на страницу.', now: { what: 'stand', on: false } }
       : {
         say: 'Я уже стою поверх окон. Спрашивайте прямо там.',
@@ -118,23 +118,27 @@ export const ABOUT_APP = {
     };
   },
   hush({ text, speaking, can }) {
-    if (wantsOff(text))
-      return {
-        say: 'Хорошо, дальше отвечаю только текстом.', now: { what: 'speak', on: false }, chips: ['Отвечай вслух'],
-      };
-    if (!can.speak) return { say: 'Этот браузер не умеет говорить вслух, поэтому отвечаю текстом.', chips: ['Что ты умеешь?'] };
-    return speaking
-      ? { say: 'Я и так отвечаю вслух.', chips: ['Замолчи'] }
-      : { say: 'Хорошо, отвечаю вслух.', now: { what: 'speak', on: true }, chips: ['Замолчи'] };
+    const off = wantsOff(text, 'hush'), chips = [off ? 'Отвечай вслух' : 'Замолчи'];
+    if (!can.speak && !off) return { say: 'Этот браузер не умеет говорить вслух, поэтому отвечаю текстом.', chips: ['Что ты умеешь?'] };
+    if (off !== speaking) return { say: off ? 'Хорошо, дальше отвечаю только текстом.' : 'Я и так отвечаю вслух.', chips };
+    return asksHow(text) || (!off && !/голос|вслух|звук|озвуч|говор|чита|слыш|слуш|скажи|произн/.test(text.toLowerCase()))
+      ? {
+        say: 'Нажмите кнопку под ответом. Голос можно выбрать в разделе «Дежурство».',
+        buttons: [button(off ? 'Отвечать только текстом' : 'Отвечать вслух', 'speak', { on: !off })],
+      }
+      : { say: off ? 'Хорошо, дальше отвечаю только текстом.' : 'Хорошо, отвечаю вслух.', now: { what: 'speak', on: !off }, chips };
   },
   hide({ text, hide }) {
-    const on = !/(верни|покажи|открой|выключ|отключ|сними|перестан)/.test(text.toLowerCase());
-    if (on && hide)
-      return { say: 'Суммы и номера уже спрятаны. Наведите на снег, и число откроется.', chips: ['Верни цифры'] };
-    return on ? {
-      say: 'Спрятал суммы и номера под снег. Вслух их тоже не скажу.', now: { what: 'hide', on },
-      chips: ['Верни цифры', 'Что ты видишь?'],
-    } : { say: 'Вернул суммы и номера.', now: { what: 'hide', on }, chips: ['Спрячь суммы'] };
+    const on = wantsHidden(text), chips = [on ? 'Верни цифры' : 'Спрячь суммы'];
+    if (on === hide) return on
+      ? { say: 'Суммы и номера уже спрятаны. Наведите на снег, и число откроется.', chips }
+      : { say: 'Суммы и номера показал на экране.', chips };
+    if (asksHow(text)) return {
+      say: 'Нажмите кнопку под ответом.', buttons: [button(on ? 'Спрятать суммы и номера' : 'Вернуть суммы и номера', 'hide', { on })],
+    };
+    return on
+      ? { say: 'Спрятал суммы и номера под снег. Вслух их тоже не скажу.', now: { what: 'hide', on }, chips: [...chips, 'Что ты видишь?'] }
+      : { say: 'Вернул суммы и номера.', now: { what: 'hide', on }, chips };
   },
   forget: () => ({
     say: 'Закрою файл, сотру отметки, настройки и наш разговор. Сам файл останется у вас. Точно забыть?',
@@ -253,13 +257,18 @@ export const ABOUT_APP = {
   limit({ limit, text }) {
     const words = text.toLowerCase(), wanted = Number(/\d{2}/.exec(text)?.[0]);
     // «когда ты лаешь, при риске 90?» это вопрос, и менять ничего не надо
-    if (ASKS.test(words) && !BIDS.test(words)) return {
+    if (asksHow(text) || (ASKS.test(words) && !BIDS.test(words))) return {
       say: `Сейчас я лаю, если риск от ${limit}.${wanted ? ` При ${wanted} ${wanted >= limit ? 'залаю' : 'промолчу'}.` : ''}`,
       more: ['Порог, звук и громкость меняются в разделе «Дежурство».'],
       buttons: [button('Открыть «Дежурство»', 'go', { tab: 'dog' })],
       chips: ['Лай только на очень опасные', 'Погавкай'],
     };
-    if (wanted >= 40 && wanted <= 95) return {
+    if (wanted < SUSPICIOUS) return {
+      say: `Сейчас я лаю, если риск от ${limit}. С ${SUSPICIOUS} перевод опасный, ниже тревоги нет.`,
+      more: [`Меньше ${SUSPICIOUS} порог не поставить: такие переводы видны в таблице, но дела из них не складываются.`],
+      chips: ['Покажи средний риск', 'Когда ты лаешь?'],
+    };
+    if (wanted <= 95) return {
       say: `Хорошо, теперь лаю, если риск от ${wanted}.`, now: { what: 'limit', value: wanted },
       chips: ['Когда ты лаешь?'],
     };

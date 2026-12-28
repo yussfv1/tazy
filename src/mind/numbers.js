@@ -55,3 +55,12 @@ function numberOf(run, order) {
   if (order && order < room && size === run.length) return { value: value + order, size: size + 1 };
   return size ? { value, size } : null;
 }
+
+/** «5», «21 е», «пятого» → число. size: сколько слов оно заняло. */
+export function numberAt(words, i) {
+  const word = words[i] ?? '';
+  if (/^\d+$/.test(word)) return { value: Number(word), size: ['го', 'е', 'ое', 'му', 'й', 'я'].includes(words[i + 1]) ? 2 : 1 };
+  if (/^последн/.test(word)) return { value: -1, size: 1 };
+  const order = orderOf(word);
+  return order ? { value: order, size: 1 } : null;
+}

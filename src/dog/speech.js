@@ -17,16 +17,18 @@ const WORDS = [
   [/Enigma/g, 'Энигма'], [/Chrome/g, 'Хром'], [/Edge/g, 'Эдж'],
 ];
 
-const SECRET = /₸|[A-Z]{1,4}\d/;
+const SECRET = /₸|[A-Z]{1,4}\d|\d{5}/;
 
-/** Если рядом чужие, фразы с суммами и номерами вслух не говорим. */
-export const withoutSecrets = text => (SECRET.test(text)
-  ? [...text.split(/(?<=[.!?])\s+/).filter(part => !SECRET.test(part)), 'Суммы и номера показал на экране.'].join(' ') : text);
+/** Если рядом чужие, фразы с суммами и номерами вслух не говорим. split: какие слова это номера счетов, в файле они бывают любыми. */
+export function withoutSecrets(text, split = () => []) {
+  const isSecret = part => SECRET.test(part) || split(part).some(({ id }) => id);
+  return isSecret(text) ? [...text.split(/(?<=[.!?])\s+/).filter(part => !isSecret(part)), 'Суммы и номера показал на экране.'].join(' ') : text;
+}
 
 /** Текст с экрана → текст для голоса устройства: «ACC0162» читаем как «счёт 162», а «900 000 ₸» как «девятьсот тысяч тенге». */
-export function aloud(text, { hide = false } = {}) {
+export function aloud(text, { hide = false, split } = {}) {
   const plain = text.replace(/[\u00A0\u202F]/g, ' ');
-  let words = (hide ? withoutSecrets(plain) : plain).replace(/(\d) (?=\d{3}(?!\d))/g, '$1').replace(/₸/g, 'тенге').replace(/→/g, 'на')
+  let words = (hide ? withoutSecrets(plain, split) : plain).replace(/(\d) (?=\d{3}(?!\d))/g, '$1').replace(/₸/g, 'тенге').replace(/→/g, 'на')
     .replace(/(сч[её]т[а-я]*|владельц[а-я]+) [A-Z]{2,}[\dA-Z]*?0*(\d{1,4})(?![\dA-Z])/gi, '$1 $2')
     .replace(/(?<![A-Z\d])[A-Z]{2,4}[\dA-Z]*?0*(\d{1,4})(?![\dA-Z])/g, 'счёт $1').replace(/(?<![A-Z\d])T0*(\d+)/g, '$1');
   for (const [from, to] of WORDS) words = words.replace(from, to);
@@ -43,9 +45,9 @@ export function speak(text, { name = '', hide = false, split, load, onEnd = () =
   if (hasOwn() && !voices().some(item => item.name === name)) {
     own(text, { hide, split, load, mine, done }).catch(() => {
       broken = true;
-      if (mine === turn) byDevice(aloud(text, { hide }), name, done);
+      if (mine === turn) byDevice(aloud(text, { hide, split }), name, done);
     });
-  } else byDevice(aloud(text, { hide }), name, done);
+  } else byDevice(aloud(text, { hide, split }), name, done);
 }
 
 async function own(text, { hide, split, load, mine, done }) {
@@ -53,7 +55,7 @@ async function own(text, { hide, split, load, mine, done }) {
   await openVoice(load);
   if (context.state !== 'running') await Promise.race([context.resume(), new Promise(resolve => { setTimeout(resolve, WAKING); })]);
   if (mine !== turn) return;
-  if (context.state === 'running') await sayAloud(hide ? withoutSecrets(text) : text, { context, split, onEnd: done });
+  if (context.state === 'running') await sayAloud(hide ? withoutSecrets(text, split) : text, { context, split, onEnd: done });
   else done();
 }
 

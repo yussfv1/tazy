@@ -52,7 +52,9 @@ test('таблицу, которую пёс сохранил для Excel, он 
   const read = readTransactions(reasonsCsv(result.rows));
   assert.equal(read.error, null);
   assert.deepEqual(read.rows.map(plain), rows.map(plain));
-  assert.deepEqual(read.absent, ['sender_account_age_days']);
+  assert.deepEqual(read.absent, []);
+  // возраст счёта тоже сохраняем, иначе в открытой заново таблице часть оценок была бы другой
+  assert.deepEqual(analyze(read.rows).rows.map(({ id, risk }) => [id, risk.score]), result.rows.map(({ id, risk }) => [id, risk.score]));
 });
 
 test('russian-names.csv и four-columns.csv: читаются целиком', () => {

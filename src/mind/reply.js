@@ -28,10 +28,12 @@ const ONE = new Set(Object.keys(ABOUT_ONE)), LISTS = new Set(['danger', 'biggest
 const LOUD = /ла[йяе]|гав|трево|буди|беспоко|порог|планк|чувствит|границ|сигнал/;
 
 // «не отмечай», «сними отметку» и другие просьбы чего-то не делать
-const NOT = /(?<!\p{L})(?:не (?:(?:надо|нужно|стоит) )?(?:\p{L}+ )?(?:отмеча|помеча|добавля|открыва|пуска|запуска|показыва|пиш|писать)|(?:сними|снять|убери|убрать|отмени) )/u;
+const NOT = /(?<!\p{L})(?:не (?:(?:надо|нужно|стоит) )?(?:\p{L}+ )?(?:отмеча|помеча|добавля|открыва|пуска|запуска|показыва|пиш|писать|меня|измен|поменя|трога|став|поднима|опуска|сниж|повыш)|(?:сними|снять|убери|убрать|отмени) )/u;
 const NO_MARK = /(?<!\p{L})не (?:(?:надо|нужно|стоит) )?(?:став\p{L}*|дела\p{L}+) (?:\p{L}+ )?(?:отмет|помет)/u;
 const MARKS = /(?:отмет|отмеч|помет|помеч|отч[её]т)/;
-const DOES = new Set(['mark', 'open', 'run', 'letter', 'danger', 'report']);
+const DOES = new Set(['mark', 'open', 'run', 'letter', 'danger', 'report', 'limit']);
+// просят спрятать или показать числа, а сеть слышит здесь «перестань» и думает про голос
+const COVER = /(?:показыва|прят|пряч|скры)\p{L}* (?:\p{L}+ )?(?:сумм|цифр|номер|числ)/u;
 
 /** Как спросить о каждой теме. Эти же слова стоят на кнопках, когда пёс не уверен. */
 export const QUESTIONS = {
@@ -90,7 +92,7 @@ export function reply(question, world) {
   net ??= unpack(NET);
   const text = digits(question); // «сто шестьдесят два» → «162»
   const asked = world.result ? askedAbout(text, world.result) : NOTHING, guesses = understand(text);
-  const topic = choose(guesses, asked, world, text.toLowerCase()), subject = asked.one ?? world.subject ?? null;
+  const topic = choose(guesses, asked, world, text.toLowerCase()), subject = asked.one ?? (several(asked) ? null : world.subject ?? null);
   const answer = answerFor(topic, { ...world, asked, subject, text, guesses });
   return {
     // назвали дело или счёт: дальше «он» и «это дело» значат уже их
@@ -101,6 +103,8 @@ export function reply(question, world) {
   };
 }
 const list = value => (value ?? []).filter(Boolean);
+/** Назвали сразу несколько: открытое на экране дело тут ни при чём. */
+const several = ({ accounts, cases, rows, groups }) => Math.max(accounts.length, cases.length, rows.length, groups.length) > 1;
 
 /** «Привет, как дела, есть что проверить?» Слушаем вопрос целиком и без приветствия, а верим тому, что понятнее. */
 function understand(text) {
@@ -118,15 +122,17 @@ function choose([best, ...rest], asked, { result, subject }, text) {
   const named = asked.one || asked.accounts.length || asked.cases.length;
   if (asked.strangers.length && !named && (best.share < 0.6 || ONE.has(best.topic))) return 'missing';
   if (asked.bare && named) return 'about';
+  if (COVER.test(text)) return 'hide';
   if (NOT.test(text) || NO_MARK.test(text)) {
     if (MARKS.test(text) && !/не (?:открыва|показыва|пиш)/.test(text)) return 'unmark';
     if (DOES.has(best.topic)) return 'refrain';
   }
   const which = result && !named ? whichOf(text) : null;
   if (which) return which;
+  if (/(?<!\p{L})(?:пусти|запусти) (?:пса|тазы|собаку)/.test(text)) return 'run';
   if (
     asked.accounts.length === 2
-      && (/(связ|знаком|общ|между|друг|вместе|плат|перевод)/.test(text) || COMPARE.test(text)))
+      && (ONE.has(best.topic) || best.share < SURE || /(связ|знаком|общ|между|друг|вместе|плат|перевод)/.test(text) || COMPARE.test(text)))
     return 'pair';
   if ((asked.kind || /странност/.test(text)) && !named && /что (это )?(такое|значит|за)|как работает/.test(text))
     return 'scheme';
@@ -136,7 +142,11 @@ function choose([best, ...rest], asked, { result, subject }, text) {
     'summary', 'parts', 'other', 'count', 'more', 'iban', 'hello', 'mood', 'top', 'leaders',
     ...(asked.one?.type === 'row' ? ['biggest'] : [])
   ];
-  if (best.topic === 'count' && asked.period && !named) return 'date';
+  if (best.topic === 'count' && !named) { // «сколько опасных переводов больше 500 тысяч», а не «сколько всего»
+    const about = whatOf(asked);
+    if (about) return /опасн|подозр/.test(text) ? 'danger' : about;
+  }
+  if (best.topic === 'run' && /программ|приложени|раздел/.test(text)) return 'tour';
   if (best.topic === 'date' && !asked.period && (asked.min > 0 || asked.max < Infinity)) return 'biggest';
   if (best.topic === 'kinds' && asked.night && !asked.kind) return 'night';
   if (best.topic === 'hours' && asked.night) return /опасн|подозр/.test(text) ? 'danger' : 'night';
@@ -144,14 +154,12 @@ function choose([best, ...rest], asked, { result, subject }, text) {
     return 'why';
   if (best.share >= SURE) return result && named && loose.includes(best.topic) ? 'about' : best.topic;
   if (named) return [best, ...rest.slice(0, 2)].find(({ topic }) => ONE.has(topic))?.topic ?? 'about';
-  if (asked.period) return 'date';
-  if (asked.city) return 'city';
-  if (asked.kind) return 'kinds';
-  if (asked.min > 0 || asked.max < Infinity) return 'biggest';
-  if (asked.night) return 'night';
-  if (asked.channel) return 'way';
-  return isForeign(text) ? 'foreign' : 'unsure';
+  return whatOf(asked) ?? (isForeign(text) ? 'foreign' : 'unsure');
 }
+
+/** Номера нет, но назвали день, город, схему или сумму: тогда спросили о них. */
+const whatOf = ({ period, city, kind, min, max, night, channel }) => (period ? 'date' : city ? 'city' : kind ? 'kinds'
+  : min > 0 || max < Infinity ? 'biggest' : night ? 'night' : channel ? 'way' : null);
 
 /** Спросили по-казахски или по-английски. Названия вроде Kaspi и номера счетов не в счёт. */
 function isForeign(text) {

@@ -3,8 +3,8 @@ import { moneyIn } from '../core/cases.js';
 import { SUSPICIOUS } from '../core/score.js';
 import { rowParts, search } from '../core/search.js';
 import { money, number, plural, shortDay } from '../core/words.js';
-import { stillThere } from '../crypto/words.js';
-import { open, redraw, walletsOf } from './app.js';
+import { stillIn } from '../crypto/words.js';
+import { open, redraw } from './app.js';
 import { onOpen } from './files.js';
 import { openChat } from './chat.js';
 import { askDog } from './chat-talk.js';
@@ -23,8 +23,7 @@ onOpen(() => Object.assign(view, { query: '', show: 'all', table: {} }));
 export function dangerScreen() {
   const { cases } = app.result, rows = app.result.rows.filter(row => row.risk.score >= SUSPICIOUS);
   if (!rows.length) return calm();
-  const urgent = cases.map(item => ({ item, left: stillThere(item, walletsOf(item.rows)) })).filter(({ left }) => left > 0)
-    .sort((a, b) => b.left - a.left);
+  const urgent = stillIn(cases, app.crypto);
   const stays = new Set(urgent.flatMap(({ item }) => item.rows.map(row => row.id))), left = urgent.reduce((sum, one) => sum + one.left, 0);
 
   const LISTS = { all: rows, left: rows.filter(row => stays.has(row.id)), marked: rows.filter(row => isMarked('row', row.id)) };

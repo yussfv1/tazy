@@ -11,10 +11,13 @@ const line = cells => cells.map(cell => (/[",\r\n]/.test(cell) ? `"${cell.replac
 export const resultsCsv = rows =>
   table(['transaction_id,risk_score', ...[...rows].sort(byId).map(row => line([row.id, row.risk.score]))]);
 
+/** Доли секунды пишем, только если они есть: иначе два быстрых перевода поменяются местами. */
+const exact = time => (time % 1000 ? new Date(time).toISOString().slice(0, 23).replace('T', ' ') : stamp(time));
+
 /** Переводы в том же виде, в каком их присылает банк. */
 export const transfersCsv = rows => table([
   COLUMNS.map(column => column.key).join(','),
-  ...rows.map(row => line([row.id, stamp(row.time), row.from, row.to, row.amount, row.channel, row.city, row.age])),
+  ...rows.map(row => line([row.id, exact(row.time), row.from, row.to, row.amount, row.channel, row.city, row.age])),
 ]);
 
 /** Правильные ответы для выдуманного города: номер операции и схема. Пусто, если перевод обычный. */

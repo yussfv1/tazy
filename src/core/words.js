@@ -15,8 +15,8 @@ const split = value => String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g
 /** 1000 → «1000», 100166 → «100 166» */
 export const number = value => (value < 10_000 ? String(Math.round(value)) : split(value));
 
-/** 5220 → «5 220 ₸» */
-export const money = value => `${split(value)}${NBSP}₸`;
+/** 5220 → «5 220 ₸». Меньше тенге показываем с тиынами, иначе вышло бы «0 ₸». */
+export const money = value => `${value > 0 && value < 0.995 ? value.toFixed(2).replace('.', ',') : split(value)}${NBSP}₸`;
 
 /** Слово по числу: 1 перевод, 2 перевода, 5 переводов. */
 export function byCount(count, one, few, many) {

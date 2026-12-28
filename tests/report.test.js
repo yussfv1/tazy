@@ -212,12 +212,12 @@ test('у счёта очень много переводов: в отчёте с
 });
 
 const table = reasonsCsv(rows);
-const SCORE = 7, LEVEL = 8, WHY = 9; // номера колонок
+const AGE = 7, SCORE = 8, LEVEL = 9, WHY = 10; // номера колонок
 const lines = table.slice(1).trimEnd().split('\r\n');
 
 test('таблица: метка для Excel, все колонки и все переводы', () => {
   assert.equal(table[0], '\uFEFF');
-  assert.equal(lines[0], 'операция;дата и время;откуда;куда;сумма;канал;город;оценка;уровень;причины');
+  assert.equal(lines[0], 'операция;дата и время;откуда;куда;сумма;канал;город;возраст счёта;оценка;уровень;причины');
   assert.equal(lines.length, 1001);
   assert.equal(new Set(lines.slice(1).map(line => line.split(';')[0])).size, 1000);
 });
@@ -230,7 +230,7 @@ test('таблица: от самых рискованных, оценки те 
   const byId = new Map(rows.map(row => [row.id, row.risk]));
   for (const cells of table) {
     const risk = byId.get(cells[0]);
-    assert.equal(cells.length, 10);
+    assert.equal(cells.length, 11);
     assert.equal(Number(cells[SCORE]), risk.score);
     assert.equal(cells[LEVEL], risk.level.name);
     assert.ok(cells[WHY].length > 10, cells[0]);
@@ -240,7 +240,7 @@ test('таблица: от самых рискованных, оценки те 
 test('таблица: дата, которую понимает Excel, сумма числом и причины одной фразой', () => {
   const line = lines.find(item => item.startsWith('T000743;'));
   assert.equal(line,
-    'T000743;24.11.2026 11:52:47;ACC0158;ACC0148;476000;телефон;Актобе;85;высокий;Отсюда пошёл след: 5 переводов друг за другом за 81 '
+    'T000743;24.11.2026 11:52:47;ACC0158;ACC0148;476000;телефон;Актобе;1899;85;высокий;Отсюда пошёл след: 5 переводов друг за другом за 81 '
       + 'минуту. Сумма в 24 раза выше обычной для счёта: 476 000 ₸ вместо 19 460 ₸. Первый в файле перевод этому получателю');
 });
 
@@ -251,6 +251,6 @@ test('таблица: точка с запятой, кавычки и форму
     risk,
   };
   const [, ...both] = reasonsCsv([{ ...row, id: 'T;"1"' }, { ...row, id: '=1+1' }]).trimEnd().split('\r\n');
-  const rest = ";24.11.2026 11:52:47;A;'+7 701;1500,5;сайт;;5;низкий;Обычная сумма";
+  const rest = ";24.11.2026 11:52:47;A;'+7 701;1500,5;сайт;;;5;низкий;Обычная сумма";
   assert.deepEqual(both.sort(), [`"T;""1"""${rest}`, `'=1+1${rest}`].sort());
 });

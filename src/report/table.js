@@ -13,6 +13,7 @@ const COLUMNS = {
   'сумма': row => String(row.amount).replace('.', ','),
   'канал': row => (row.channel ? channelName(row.channel) : ''),
   'город': row => row.city ?? '',
+  'возраст счёта': row => row.age ?? '',
   'оценка': row => row.risk.score,
   'уровень': row => row.risk.level.name,
   'причины': row => row.risk.reasons.map(reason => reason.text).join('. '),

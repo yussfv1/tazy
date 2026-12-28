@@ -1,5 +1,5 @@
 // Второй файл: сколько и когда пришло на крипто-кошельки. Хватает трёх колонок: кошелёк, сумма, время.
-import { aboutAmount, aboutTime, parseAmount, parseTime } from '../core/csv.js';
+import { COLUMNS, CURRENCY, aboutAmount, aboutCurrency, aboutTime, inForeign, parseAmount, parseTime } from '../core/csv.js';
 import { columnNames, readTable } from '../core/table.js';
 
 export const COIN_COLUMNS = [
@@ -11,7 +11,7 @@ export const COIN_COLUMNS = [
   },
   {
     key: 'amount', title: 'Сколько пришло, в тенге', example: '393400',
-    names: ['amount_kzt', 'сумма', 'сумма_в_тенге'],
+    names: ['amount_kzt', 'сумма', 'сумма_в_тенге'], wrong: inForeign,
   },
   {
     key: 'timestamp',
@@ -22,16 +22,18 @@ export const COIN_COLUMNS = [
 ];
 
 export function readCoins(text) {
-  const table = readTable(text, COIN_COLUMNS, readCoin);
+  const table = readTable(text, [...COIN_COLUMNS, CURRENCY], readCoin);
   return table.error && isBank(text)
     ? { ...table, error: 'Это банковские переводы, а здесь нужен файл с кошельками.' }
     : table;
 }
 
-function readCoin(value, seen, line) {
+function readCoin(value, seen, line, title) {
   const wallet = value('wallet'), when = value('timestamp'), sum = value('amount');
   const time = parseTime(when), amount = parseAmount(sum);
+  const strange = aboutCurrency(value(CURRENCY.key), title('amount'));
   if (!wallet) return { problem: 'не указан кошелёк' };
+  if (strange) return { problem: `${wallet}: ${strange}` };
   if (time === null) return { problem: `${wallet}: ${aboutTime(when)}` };
   if (amount === null) return { problem: `${wallet}: ${aboutAmount(sum)}` };
   return { row: { id: `${wallet}, строка ${line}`, wallet, time, amount } };
@@ -43,4 +45,11 @@ export function looksLikeCoins(text) {
   return !isBank(text) && [key, ...names].some(name => here.includes(name));
 }
 
-const isBank = text => columnNames(text).includes('receiver_account');
+/** Есть и отправитель, и получатель: это переводы, даже если рядом стоит колонка с кошельком. Такую таблицу мы и сами сохраняем. */
+function isBank(text) {
+  const here = columnNames(text);
+  return ['sender_account', 'receiver_account'].every(id => {
+    const { key, names } = COLUMNS.find(column => column.key === id);
+    return [key, ...names].some(name => here.includes(name));
+  });
+}

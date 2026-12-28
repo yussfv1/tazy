@@ -30,7 +30,8 @@ export async function lookAtWindow(names, { onSee, onEnd, clock = window }) {
     throw new Error('Весь экран псу показывать нельзя. Выберите одно окно.');
   }
 
-  const eyes = openEyes();
+  let eyes;
+  try { eyes = openEyes(); } catch (problem) { track.stop(); throw problem; } // смотреть нечем, значит и снимать окно нельзя
   const video = Object.assign(clock.document.createElement('video'), { srcObject: stream, muted: true });
   let timer = 0, over = false, last = null;
   const stop = reason => {

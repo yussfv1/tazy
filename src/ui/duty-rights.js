@@ -1,4 +1,5 @@
 // Правая половина «Дежурства»: что псу можно и как ему себя вести. Каждое разрешение даёт человек и в любой момент забирает.
+import { SUSPICIOUS } from '../core/score.js';
 import { plural } from '../core/words.js';
 import { canHear } from '../dog/ears.js';
 import { askNotify, canNotify } from '../dog/notify.js';
@@ -13,7 +14,7 @@ import { allow, forget, setHide, setLimit, setSound } from './post.js';
 import { look, watch } from './post-watch.js';
 import { app } from './state.js';
 
-const FROM = 40, TO = 95;
+const FROM = SUSPICIOUS, TO = 95;
 let voicesCame = () => {};
 onVoices(() => voicesCame());
 

@@ -25,12 +25,12 @@ export function barkOf(alarm, { hide = false } = {}) {
   const parts = alarmText(alarm).filter(part => !part.wide), known = { accounts: alarm.accounts, rows: alarm.item.rows };
   const split = text => splitSecrets(text, word => isNumber(word, known));
   const safe = text => (hide ? split(text).map(part => (part.secret ? '•••' : part.text)).join('') : text);
+  const ids = phrase => split(phrase).map(part => ({ text: part.text, id: Boolean(part.secret) && !part.text.endsWith('₸') }));
   const words = `Гав! ${parts.map(part => part.strong ?? part).join('')}`;
   const title = safe(parts[0].strong), text = safe(parts.slice(1).map(part => part.strong ?? part).join('').replace(/^[\s.,:]+/, ''));
   return {
     kind: 'say', pose: 'bark', stay: true, title, text: `${text ? `${text[0].toUpperCase()}${text.slice(1)} ` : ''}Риск ${alarm.item.score} из 100.`,
-    aloud: hide ? withoutSecrets(words) : words, // а ids подскажет, какие слова в этой фразе номера счетов
-    ids: phrase => split(phrase).map(part => ({ text: part.text, id: Boolean(part.secret) && !part.text.endsWith('₸') })),
+    aloud: hide ? withoutSecrets(words, ids) : words, ids, // ids подскажет, какие слова в этой фразе номера счетов
     buttons: [{ word: 'open', title: 'Показать путь' }, { word: 'close', title: 'Понятно' }],
   };
 }

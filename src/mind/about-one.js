@@ -5,9 +5,11 @@ import { adviceFor, adviceForRow, explainAccount, idsOf } from '../core/explain.
 import { total } from '../core/ledger.js';
 import { nextStep, trailIn } from '../core/next.js';
 import { channelName, dayAndClock, duration, few, money, transfers } from '../core/words.js';
+import { stillIn } from '../crypto/words.js';
 import { HOT, button, capital, card, cards, cases } from './cards.js';
 import { itemOf } from './about-file.js';
 import { letterAbout } from './letter.js';
+import { wantsMark } from './wish.js';
 
 const WHICH = {
   say: 'Про какой счёт или дело рассказать? Назовите номер, например «счёт 162» или «дело 5». Или откройте его на экране.',
@@ -96,8 +98,8 @@ export const ABOUT_ONE = {
 
   /** Где деньги. Если дело не назвали, показываем все, где их ещё можно остановить. */
   where(world) {
-    const { result, subject } = world, item = subject && itemOf(result, subject), found = item && caseOf(subject, item),
-      chips = ['Что с ним делать?', 'Сколько времени осталось?'];
+    const { result, crypto, asked, text } = world, subject = asked.one || !/счетах|всего|всех/.test(text.toLowerCase()) ? world.subject : null;
+    const item = subject && itemOf(result, subject), found = item && caseOf(subject, item), chips = ['Что с ним делать?', 'Сколько времени осталось?'];
     if (found) return {
       say: found.now.text || 'По файлу не видно, где эти деньги сейчас.',
       more: [found.now.left > 0 && `${found.ask}.`], subject,
@@ -106,8 +108,7 @@ export const ABOUT_ONE = {
     };
     if (item)
       return { say: 'С этим счётом подозрительных дел нет, искать нечего.', subject, chips: ['С чего начать?'] };
-    const list = result.cases.filter(({ now }) => now.left > 0).sort((a, b) => b.now.left - a.now.left),
-      left = list.reduce((sum, { now }) => sum + now.left, 0);
+    const rest = stillIn(result.cases, crypto), list = rest.map(({ item: one }) => one), left = rest.reduce((sum, one) => sum + one.left, 0);
     if (!list.length)
       return { say: 'Судя по файлу, все подозрительные деньги уже ушли дальше.', chips: ['С чего начать?'] };
     return {
@@ -240,6 +241,10 @@ export const ABOUT_ONE = {
   mark: about((world, item, subject) => {
     const done = world.marked.some(({ type, id }) => type === subject.type && id === subject.id);
     const name = NAMES[subject.type](item);
+    if (!done && !wantsMark(world.text)) return { // «ты отметил дело 4?» это вопрос, и сам пёс ничего не отмечает
+      say: `Не отмечено: ${name}.`, items: [card(subject.type, item)],
+      buttons: [button('Отметить для проверки', 'mark', subject)], chips: ['Что я отметил?', 'Почему такой риск?'],
+    };
     return {
       say: done ? `Уже отмечено: ${name}.` : `Отметил для проверки ${name}. Найдёте в отчёте.`,
       now: done ? null : { what: 'mark', on: true, ...subject }, chips: ['Что я отметил?', 'Напиши письмо об этом'],

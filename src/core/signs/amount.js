@@ -1,5 +1,5 @@
 // Сумма сильно выше обычной для этого счёта: одним переводом или по частям, но подряд и одному человеку.
-import { duration, money, times, transfers } from '../words.js';
+import { DAY, duration, money, times, transfers } from '../words.js';
 import { between, distinct, eachWindow, groupBy, total, usualAmount } from '../ledger.js';
 import { NOSE } from '../nose.js';
 
@@ -35,11 +35,9 @@ export default {
           text: `Похоже на покупку: получателю платят много разных людей в разные дни`,
         });
       } else if (huge) {
-        const known = report.isTaken(row), calm = !known && isLandlord(book, row);
+        const known = report.isTaken(row), calm = known ? null : excuse(book, row);
         report.note(row, 'amount', known ? inCaseWeight : calm ? trusted.weight : weight, text);
-        if (calm)
-          report.note(row, 'landlord', 0,
-            'Но этому получателю крупно платят и другие, и больше половины денег остаётся у него: похоже на аренду');
+        if (calm) report.note(row, 'excuse', 0, calm);
         else if (!known) openCase(row, book, report, alibi, text);
       } else if (usual && row.amount >= usual * someRatio && row.amount >= someMin && !toShop) {
         report.note(row, 'amount', someWeight, text);
@@ -123,6 +121,18 @@ function openCase(row, book, report, alibi, text) {
   for (const other of others)
     report.note(other, 'amount', weight,
       `Рядом с крупным переводом ${other.to === row.to ? 'на тот же счёт' : 'с этого же счёта'}. ${text}`);
+}
+
+/** Крупной сумме нашлось обычное объяснение. Совсем спокойной она не станет, но и тревоги не будет. */
+const excuse = (book, row) => (isLandlord(book, row)
+  ? 'Но этому получателю крупно платят и другие, и больше половины денег остаётся у него: похоже на аренду'
+  : isRevenue(book, row) ? 'Но перед этим счёту понемногу платили разные люди в разные дни: похоже на выручку продавца' : null);
+
+/** Выручка: деньги на этот перевод накопились за несколько дней из небольших оплат от разных людей. */
+function isRevenue(book, row) {
+  const { payers, days, part } = NOSE.amount.revenue, came = book.get(row.from).in.filter(({ time }) => time < row.time);
+  return distinct(came, 'from') >= payers && new Set(came.map(({ time }) => Math.floor(time / DAY))).size >= days
+    && total(came) >= row.amount && came.every(({ amount }) => amount <= row.amount * part);
 }
 
 /** Хозяин квартиры: крупно платят разные люди, и за следующие сутки больше половины этих денег остаётся у него. */

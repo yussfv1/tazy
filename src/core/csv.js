@@ -23,7 +23,7 @@ export const COLUMNS = [
   },
   {
     key: 'amount', title: 'Сумма в тенге', example: '49900',
-    names: ['сумма', 'сумма_в_тенге', 'сумма_операции', 'сумма_перевода', 'amount_kzt'],
+    names: ['сумма', 'сумма_в_тенге', 'сумма_операции', 'сумма_перевода', 'amount_kzt'], wrong: name => inForeign(name),
   },
   {
     key: 'channel', title: 'Канал: mobile, atm, card, web', example: 'mobile', free: true,
@@ -48,16 +48,25 @@ const CHANNELS = new Map(Object.entries({
 const MAX_AMOUNT = 1e12; // триллион тенге: таких переводов не бывает, это сбой в файле
 
 /** Валюта, если она стоит в своей колонке. Пёс считает только в тенге: 250 000 долларов не должны стать 250 000 ₸. */
-const CURRENCY = { key: 'currency', names: ['валюта', 'валюта_операции', 'код_валюты', 'currency_code'], free: true };
+export const CURRENCY = { key: 'currency', names: ['валюта', 'валюта_операции', 'код_валюты', 'currency_code'], free: true };
 const TENGE = /^(kzt|398|₸|тг\.?|тнг\.?|тенге|tenge)$/i;
+/** column: как названа колонка с суммой. Там уже сказано «в тенге»: тогда валюта рядом это валюта покупки или монета. */
+export const aboutCurrency = (currency, column) => (currency && !TENGE.test(currency) && !/kzt|тенге|₸/i.test(column)
+  ? `сумма в валюте «${currency}», а пёс считает только в тенге` : null);
+
+/** «Сумма (USD)», «Сумма, $»: валюта стоит прямо в названии колонки. */
+export function inForeign(name) {
+  const [found] = /[$€₽£¥]|(?<!\p{L})(?:usdt?|eur|rub|rur|cny|gbp|kgs|uzs|btc|eth|доллар\p{L}*|евро|руб\p{L}*|юан\p{L}*|сом\p{L}*)(?!\p{L})/iu.exec(name) ?? [];
+  return found ? `В колонке «${name.trim()}» суммы в другой валюте, а пёс считает только в тенге.` : null;
+}
 
 /** Банковские переводы. absent: каких колонок в файле нет, что это значит, скажет aboutGaps(). */
 export function readTransactions(text) {
   const doubtful = []; // суммы вроде «500.000»: это и пятьсот тысяч, и пятьсот с тремя знаками после точки
   let thin = false;
-  const table = readTable(text, [...COLUMNS, CLOCK, CURRENCY], (value, seen, line) => {
-    const result = readRow(value, seen, line), sum = value('amount');
-    thin ||= /^(\d{4,}|0|\d{1,3}(\s\d{3})+)[.,]\d{3}$/.test(sum);
+  const table = readTable(text, [...COLUMNS, CLOCK, CURRENCY], (value, seen, line, title) => {
+    const result = readRow(value, seen, line, title), sum = bareNumber(value('amount'));
+    thin ||= /^(\d{4,}|0)[.,]\d{3}$/.test(sum);
     if (result.row && /^\d{1,3}[.,]\d{3}$/.test(sum)) doubtful.push({ row: result.row, sum });
     return result;
   });
@@ -66,14 +75,13 @@ export function readTransactions(text) {
   return { ...table, absent: table.absent.filter(key => key !== CLOCK.key && key !== CURRENCY.key) };
 }
 
-function readRow(value, seen, line) {
+function readRow(value, seen, line, title) {
   // своего номера нет: берём номер строки
   const own = value('transaction_id'), id = own ?? `№${line}`, name = own ? `${own}: ` : '';
   const from = value('sender_account'), to = value('receiver_account');
   const when = moment(value('timestamp'), value(CLOCK.key)), sum = value('amount');
   const time = parseTime(when), amount = parseAmount(sum);
   const channel = (value('channel') ?? '').toLowerCase();
-  const currency = value(CURRENCY.key);
   const age = value('sender_account_age_days');
 
   if (!id) return { problem: 'нет номера операции' };
@@ -83,8 +91,8 @@ function readRow(value, seen, line) {
   if (!from || !to) return { problem: `${name}не указан счёт отправителя или получателя` };
   if (time === null) return { problem: `${name}${aboutTime(when)}` };
   if (amount === null) return { problem: `${name}${aboutAmount(sum)}` };
-  if (currency && !TENGE.test(currency))
-    return { problem: `${name}сумма в валюте «${currency}», а пёс считает только в тенге` };
+  const strange = aboutCurrency(value(CURRENCY.key), title('amount'));
+  if (strange) return { problem: `${name}${strange}` };
 
   return {
     row: {

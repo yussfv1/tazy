@@ -19,7 +19,7 @@ export function moneyTracker(cases, book) {
     if (!known.has(id)) known.set(id, leftovers(book.get(id), hot));
     return known.get(id);
   };
-  return (rows, item) => moneyNow(rows, item, book, hot, restOf);
+  return (rows, item) => moneyNow(item.away ?? rows, item, book, hot, restOf); // в «Телепорте» первый платёж свой, его не ищем
 }
 
 function moneyNow(all, { hub, winners, way }, book, hot, restOf) {

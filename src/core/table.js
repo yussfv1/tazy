@@ -16,9 +16,10 @@ export function decodeFile(buffer) {
 
 /**
  * Разбирает текст CSV.
- * @param columns какие колонки нужны: { key, names, free }, где names это другие названия той же колонки, а free значит
- *   «можно и без неё»: тогда value(key) вернёт undefined
- * @param read превращает значения одной строки в { row } или { problem }
+ * @param columns какие колонки нужны: { key, names, free, wrong }, где names это другие названия той же колонки, а free значит
+ *   «можно и без неё»: тогда value(key) вернёт undefined. wrong(название из файла) скажет, почему такую колонку читать нельзя
+ * @param read превращает значения одной строки в { row } или { problem }. Получает value(key), номера выше, номер строки и title(key):
+ *   как эта колонка названа в файле
  * @returns {{rows: object[], problems: {line: number, text: string}[], problemCount: number, absent: string[], error: string|null}}
  * absent: каких необязательных колонок нет. error не пустой, если файл прочитать нельзя совсем.
  */
@@ -31,7 +32,7 @@ export function readTable(text, columns, read) {
     return fail('Это не CSV. Если таблица открыта в Excel, сохраните её как «CSV (разделители — запятые)».');
   }
 
-  const lines = splitLines(clean), { top, delimiter, header } = readTop(lines);
+  const lines = splitLines(clean), { top, delimiter, header, names } = readTop(lines);
   if (top < 0) return fail('В файле нет шапки с названиями колонок.');
   const find = ({ key, names = [] }) => header.findIndex(name => name === key || names.includes(name));
   const absent = columns.filter(column => find(column) < 0), missing = absent.filter(({ free }) => !free);
@@ -47,6 +48,8 @@ export function readTable(text, columns, read) {
   }
   const twice = Object.values(place).find(at => header.lastIndexOf(header[at]) !== at);
   if (twice !== undefined) return fail(`Колонка ${header[twice]} встречается дважды, и непонятно, какой верить.`);
+  const strange = columns.map(({ key, wrong }) => wrong?.(place[key] < 0 ? '' : names[place[key]])).find(Boolean);
+  if (strange) return fail(strange);
   const rows = [], problems = [], seen = new Set();
   let problemCount = 0;
 
@@ -56,7 +59,7 @@ export function readTable(text, columns, read) {
     const value = key => (place[key] < 0 ? undefined : tidy(cells[place[key]]));
     const name = value(first) ? `${value(first)}: ` : '';
     const broken = open ? `${name}кавычка открыта, но не закрыта` : wrongLength(cells, header.length, name);
-    const result = broken ? { problem: broken } : read(value, seen, i + 1);
+    const result = broken ? { problem: broken } : read(value, seen, i + 1, key => names[place[key]] ?? '');
     if (result.problem) {
       problemCount++;
       if (problems.length < MAX_PROBLEMS) problems.push({ line: i + 1, text: result.problem });
@@ -82,9 +85,9 @@ export const columnNames = text => readTop(splitLines(text.replace(/^\uFEFF/, ''
 
 function readTop(lines) {
   const top = lines.findIndex(line => line.trim() && !/^"?sep=/i.test(line)); // «sep=;» Excel иногда пишет над шапкой
-  if (top < 0) return { top, header: [] };
-  const delimiter = chooseDelimiter(lines[top]);
-  return { top, delimiter, header: withoutTail(splitLine(lines[top], delimiter).cells).map(normalizeName) };
+  if (top < 0) return { top, header: [], names: [] };
+  const delimiter = chooseDelimiter(lines[top]), names = withoutTail(splitLine(lines[top], delimiter).cells);
+  return { top, delimiter, names, header: names.map(normalizeName) };
 }
 
 const splitLines = text => text.split(/\r\n|\n|\r/);

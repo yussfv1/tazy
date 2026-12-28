@@ -172,7 +172,7 @@ test('сторожит папку: видит новую строку, нову�
     await guard.look(); await guard.look();
     assert.equal(trouble.length, 1, 'о плохом файле говорит один раз');
     assert.match(trouble[0], /чужой\.csv: В файле не хватает колонок/);
-    assert.deepEqual(guard.take(), { came: 2, barked: 2, lost: 0 });
+    assert.deepEqual(guard.take(), { came: 2, barked: 2, lost: 0, blind: 1 });
   } finally { rmSync(folder, { recursive: true }); }
 });
 

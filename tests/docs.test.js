@@ -16,6 +16,7 @@ import { ABOUT_APP } from '../src/mind/about-app.js';
 import { unpack } from '../src/mind/net.js';
 import { reply } from '../src/mind/reply.js';
 import { NET } from '../src/mind/weights.js';
+import { checkTown } from '../src/fox/check.js';
 import { simpleRules } from '../src/fox/rivals.js';
 import { checkPlain, checkTowns } from '../tools/check.mjs';
 import { addMonths, liveMonth, middle } from '../tools/duty.mjs';
@@ -187,6 +188,18 @@ test('docs/pdf.md: телепорт простые правила не видя�
 });
 
 test('docs/pdf.md: где пёс ошибается', () => {
+  // примеры, которые жюри может открыть само: «Точность», поле «Город №»
+  const { extra: [bought] } = checkTown(5023), { extra: crowd } = checkTown(5053), { missed: [jump] } = checkTown(5042);
+  assert.equal(bought.kind, 'покупка');
+  const [, usualSum] = bought.row.risk.reasons[0].text.match(/вместо (.+)$/);
+  has('docs/pdf.md', `город 5023.** Человек обычно платит около ${usualSum}, а тут ${money(bought.row.amount)} незнакомому`);
+  has('docs/pdf.md', `Обмана нет, а риск ${bought.row.risk.score}`);
+  has('src/ui/rules-screen.js', `Там честная покупка на ${money(bought.row.amount)} получила ${bought.row.risk.score}`);
+  const pool = crowd.find(({ row }) => row.risk.reasons[0].text.includes('прислали')).row.risk;
+  const [, many, wait, share] = pool.reasons[0].text.match(/прислали (\d+)\D+(\d+)\D+(\d+)%/);
+  has('docs/pdf.md', `город 5053.** ${many} человек прислали деньги за ${wait} часа, и ${share}% ушло дальше. Риск ${pool.score}`);
+  const [, from, to, , road] = plain(jump.row.risk.reasons[0].text).match(/^(\S+) → (\S+): (.+) за (\d+ минут)/);
+  has('docs/pdf.md', `город 5042.** ${from} и ${to} за ${road}. Других странностей нет, поэтому риск ${jump.row.risk.score}`);
   has('docs/pdf.md',
     `из ${plural(usual.extra, 'ложной тревоги', 'ложных тревог', 'ложных тревог')} ${usual.traps['обычный перевод']} пришлись на обычные переводы`);
   has('docs/pdf.md',

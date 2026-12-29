@@ -4,46 +4,47 @@ import { lowerFirst, money, people, transfers } from './words.js';
 import { distinct, total } from './ledger.js';
 import { QUIET, ROLE_WEIGHT, VICTIM_LIMIT } from './nose.js';
 import { combine, levelOf, mainReason, topReasons } from './score.js';
-import { BY_KIND, ROLES, VICTIMS } from './roles.js';
+import { BY_KIND, ROLES, VICTIMS, linksCases, suffered } from './roles.js';
 
 export function scoreAccounts(book, cases) {
   const notes = new Map(), casesOf = new Map();
   for (const item of cases) {
     item.roles = Object.create(null); // кем был счёт именно в этом деле
-    item.suspects = new Set(); // кто двигал чужие деньги: по ним дела связываются в группы
+    item.suspects = new Set(); // по ним дела связываются в группы
     BY_KIND[item.kind]?.(item, (id, role, text, rows) => { // rows: о каких переводах сказано, если не обо всех
       if (!notes.has(id)) notes.set(id, []);
       const say = typeof text === 'function' ? text : () => text; // в тексте есть номер другого счёта
       notes.get(id).push({ role, weight: ROLE_WEIGHT[role], text: say(hub => hub), say, item, rows });
       item.roles[id] ??= ROLES[role];
-      if (!VICTIMS.has(role)) item.suspects.add(id);
+      if (linksCases(role)) item.suspects.add(id);
     });
     for (const id of item.accounts) casesOf.set(id, [...(casesOf.get(id) ?? []), item]);
   }
 
   for (const account of book.accounts.values()) {
-    const found = oncePerRole(notes.get(account.id) ?? []), strange = strangest(account);
+    const found = weigh(notes.get(account.id) ?? []), strange = strangest(account);
     const reasons = found.length ? topReasons(found) : calmAccount(account, strange);
     const score = found.length ? accountScore(found) : Math.min(QUIET.limit, Math.round(strange.score));
     account.risk = { score, level: levelOf(score), reasons };
     account.notes = found; // всё, что известно про счёт: по одной записи на дело
     account.role = ROLES[found[0]?.role ?? (account.shop ? 'shop' : 'plain')];
-    account.victim = found.some(item => item.role !== 'receiver') && found.every(item => VICTIMS.has(item.role));
+    account.victim = found.some(({ role }) => suffered(role)) && found.every(({ role }) => VICTIMS.has(role));
     account.cases = casesOf.get(account.id) ?? [];
   }
 }
 
 /**
- * Одну и ту же роль считаем один раз, по делу с самой большой суммой. У повторов вес ноль, поэтому на экране
- * его не видно.
+ * Одну и ту же роль считаем один раз, по делу с самой большой суммой. А если счёт в чём-то подозревают, то дела,
+ * где он сам пострадал, оценку не поднимают: от того, что человека обманули, он не подозрительнее. У таких
+ * записей вес ноль, поэтому на экране его не видно.
  */
-function oncePerRole(notes) {
-  const seen = new Set();
+function weigh(notes) {
+  const seen = new Set(), suspect = notes.some(({ role }) => !VICTIMS.has(role));
   return [...notes].sort((a, b) => b.weight - a.weight || b.item.amount - a.item.amount)
     .map(note => {
-      const again = seen.has(note.role);
+      const idle = seen.has(note.role) || (suspect && suffered(note.role));
       seen.add(note.role);
-      return again ? { ...note, weight: 0 } : note;
+      return idle ? { ...note, weight: 0 } : note;
     });
 }
 

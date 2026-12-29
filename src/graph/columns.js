@@ -1,5 +1,5 @@
 // Столбцы графа слева направо: один столбец это один шаг денег. Только числа, без страницы.
-import { captionWidth, idHalf, roleHalf, roleWidth, sumWidth } from './labels.js';
+import { captionLink, captionWidth, idHalf, roleHalf, roleWidth, sumWidth } from './labels.js';
 
 export const SIDE = 56;                // от крайнего столбца до края рисунка
 // расстояние между столбцами. bare: на стрелках нет сумм, wide: стрелки наклонные или рядом с временем ещё и дата
@@ -138,7 +138,7 @@ function margins(nodes, edges, { width, steps, links, words, most, step, near })
         TIGHT[node.place].r
           + 14
           + captionWidth(node,
-            words.get(links.find(link => link.hot.length && [link.from, link.to].includes(node.id))?.key))));
+            words.get(captionLink(node, links)?.key))));
     });
     // все суммы ушли к номерам счетов
     const bare = steps === 1 || (steps === 2 && edges.every(([{ id }]) => aside.has(id)));

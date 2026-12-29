@@ -20,6 +20,7 @@ export function drawRail(rail, { onTour, install }) {
   const link = part => el('a',
     {
       href: `#${part.id}`,
+      title: part.title, // в узком окне от раздела остаётся один значок
       class: [part.apart && 'apart', part.rare && 'rare'].filter(Boolean).join(' '),
       'data-tour': `part-${part.id}`,
       'aria-current': app.tab === part.id ? 'page' : null,
@@ -33,7 +34,7 @@ export function drawRail(rail, { onTour, install }) {
     el('nav', { 'aria-label': 'Разделы' },
       !app.result
         && el('button.quiet',
-          { type: 'button', onclick: () => chooseFile() },
+          { type: 'button', title: 'Открыть файл', onclick: () => chooseFile() },
           icon('file'),
           el('span', null, 'Открыть файл')),
       parts.slice(0, 2).map(link),
@@ -48,8 +49,8 @@ export function drawRail(rail, { onTour, install }) {
       { title: 'Обучение', icon: 'play', onclick: onTour }, ...fileItems(),
     ], { style: 'button.quiet', up: true })),
     el('div.rail-foot', null,
-      install && el('button.quiet', { type: 'button', onclick: install }, icon('save'), el('span', null, 'Установить')),
-      el('button.quiet', { type: 'button', onclick: onTour }, icon('play'), el('span', null, 'Обучение')),
+      install && el('button.quiet', { type: 'button', title: 'Установить', onclick: install }, icon('save'), el('span', null, 'Установить')),
+      el('button.quiet', { type: 'button', title: 'Обучение', onclick: onTour }, icon('play'), el('span', null, 'Обучение')),
       fileMenu()));
 }
 

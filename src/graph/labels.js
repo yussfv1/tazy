@@ -78,12 +78,18 @@ function readable(labels, taken) {
 const covered = (spot, boxes) => Math.max(0, ...boxes.map(box => overlap(spot, box)))
   / ((spot.right - spot.left) * (spot.bottom - spot.top));
 
+/**
+ * Чью сумму писать у номера счёта. У соседа это только его перевод со своим счётом: сборщику платят многие, и чужая
+ * сумма у его номера соврала бы. Она останется на своей стрелке.
+ */
+export const captionLink = ({ id, parent }, links, busy = new Set()) => links.find(({ key, from, to, hot }) =>
+  hot.length && !busy.has(key) && [from, to].includes(id) && (!parent || [from, to].includes(parent)));
+
 /** Если номер счёта стоит сбоку от кружка, сумму пишем под ним, а стрелка остаётся чистой. */
 function besideNodes(links, nodes, words) {
   const labels = new Map();
   for (const node of nodes.filter(({ aside, place, wallet }) => aside && place === 'main' && !wallet)) {
-    const link = links.find(({ key, from, to, hot }) =>
-      hot.length && !labels.has(key) && (from === node.id || to === node.id));
+    const link = captionLink(node, links, labels);
     if (!link) continue;
     const lines = linesOf(node, words.get(link.key));
     const x = node.x + node.aside * (node.r + 9);

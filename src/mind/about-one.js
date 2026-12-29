@@ -99,7 +99,8 @@ export const ABOUT_ONE = {
   /** Где деньги. Если дело не назвали, показываем все, где их ещё можно остановить. */
   where(world) {
     const { result, crypto, asked, text } = world, subject = asked.one || !/счетах|всего|всех/.test(text.toLowerCase()) ? world.subject : null;
-    const item = subject && itemOf(result, subject), found = item && caseOf(subject, item), chips = ['Что с ним делать?', 'Сколько времени осталось?'];
+    const item = subject && itemOf(result, subject), found = item && caseOf(subject, item);
+    const chips = ['Что с ним делать?', 'Сколько времени осталось?'];
     if (found) return {
       say: found.now.text || 'По файлу не видно, где эти деньги сейчас.',
       more: [found.now.left > 0 && `${found.ask}.`], subject,

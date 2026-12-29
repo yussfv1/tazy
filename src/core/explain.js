@@ -16,7 +16,8 @@ const HACKED = new Set(['burst', 'card']); // картой или телефон
 export function explainAccount(account, name = id => id, about = null) {
   const { risk, role } = account, facts = account.notes.slice(0, MAX_FACTS).map(note => fact(account.id, note, name));
   return {
-    who: `Счёт ${name(account.id)}: ${role}. Риск ${risk.score} из 100, ${risk.level.name}.${account.victim ? ' Этот человек мог сам пострадать.' : ''}`,
+    who: `Счёт ${name(account.id)}: ${role}. Риск ${risk.score} из 100, ${risk.level.name}.`
+      + `${account.victim ? ' Этот человек мог сам пострадать.' : ''}`,
     facts: facts.length ? facts : [quietFact(account)],
     calm: calmFacts(account),
     unknown: facts.length ? 'По переводам не видно, знал ли владелец, откуда эти деньги и куда они идут дальше.' : '',

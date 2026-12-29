@@ -27,7 +27,10 @@ marker path { fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linej
 .arrow-hot, .arrow-alarm { stroke: var(--high); }
 .arrow-guess { stroke: var(--focus); }
 
-.link-label { font-size: 13px; paint-order: stroke; stroke: #fff; stroke-width: 5px; stroke-linejoin: round; font-variant-numeric: tabular-nums; pointer-events: none; }
+.link-label {
+  font-size: 13px; paint-order: stroke; stroke: #fff; stroke-width: 5px; stroke-linejoin: round;
+  font-variant-numeric: tabular-nums; pointer-events: none;
+}
 .link-label.beside { cursor: pointer; pointer-events: auto; }
 .link-label .sum { font-size: 14px; font-weight: 700; }
 .link-label .when { fill: var(--mute); }

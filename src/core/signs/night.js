@@ -45,7 +45,8 @@ function nightSeries(rows, report, minTotal) {
     }
     const batch = rows.slice(start, end), large = total(batch) >= minTotal;
     if (large) report.open('night', batch);
-    const text = `${isNight(batch.at(-1).time) ? 'Ночью' : 'Ночью и под утро'} за ${took(batch[0].time, batch.at(-1).time)} со счёта ушло ${transfers(batch.length)} разным людям`;
+    const when = isNight(batch.at(-1).time) ? 'Ночью' : 'Ночью и под утро';
+    const text = `${when} за ${took(batch[0].time, batch.at(-1).time)} со счёта ушло ${transfers(batch.length)} разным людям`;
     for (const row of batch) report.note(row, 'night', large ? weight : NOSE.burst.weight, text);
     return end;
   });

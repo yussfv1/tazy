@@ -20,7 +20,8 @@ export class Guard {
 
   /** Первый взгляд: всё, что уже лежит в файле, считаем прошлым и не лаем. */
   async start() {
-    const { rows, problems, absent, lost, blind } = await this.place.look() ?? { rows: [], problems: [], absent: [], lost: 0, blind: 0 }; // папка пока пустая
+    const empty = { rows: [], problems: [], absent: [], lost: 0, blind: 0 }; // папка пока пустая
+    const { rows, problems, absent, lost, blind } = await this.place.look() ?? empty;
     if (!rows.length && problems.length) throw new Error(problems[0].error);
     this.trouble(named(problems));
     Object.assign(this, { lost, blind });

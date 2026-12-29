@@ -28,7 +28,8 @@ export default {
       ])];
       const back = paid.map(({ payout }) => payout), again = takenAgain(back, book, free);
       report.open('pyramid', [...rows, ...again.flat()], { hub: account.id, next: again.map(([{ to }]) => to) });
-      const text = `Счёт вернул с прибылью ${money(total(back))}, их получили ${people(distinct(back, 'to'))}, а каждую выплату покрыли новые деньги других людей`;
+      const text = `Счёт вернул с прибылью ${money(total(back))}, их получили ${people(distinct(back, 'to'))}, `
+        + 'а каждую выплату покрыли новые деньги других людей';
       for (const row of [...rows, ...again.flat()]) alibi.delete(row.id);
       for (const row of rows) report.note(row, 'pyramid', NOSE.pyramid.weight, text);
       for (const more of again) for (const row of more)

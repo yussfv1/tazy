@@ -23,7 +23,10 @@ const settings = await answers({ demo, again: process.argv.includes('--new'), ca
 if (settings.awake) stayAwake();
 const future = demo ? prepare().future : null, place = placeOf(demo ? LIVE : settings.watch);
 
-const guard = new Guard(place, { limit: settings.limit, on: { rows: show, bark, moved: again => postbox?.refresh(again), trouble: text => console.log(`! ${text}`) } });
+const guard = new Guard(place, {
+  limit: settings.limit,
+  on: { rows: show, bark, moved: again => postbox?.refresh(again), trouble: text => console.log(`! ${text}`) },
+});
 let postbox = null;
 const { count, found } = await guard.start();
 const send = await mailman(settings.mail, firstLetter({ count, found }));

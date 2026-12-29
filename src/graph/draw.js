@@ -118,7 +118,8 @@ function linkTitle(link, step) {
     ? `${money(rows[0].amount)}, ${day(rows[0].time)} в ${clock(rows[0].time)}`
     : `${transfers(rows.length)}, вместе ${money(total(rows))}`;
   if (link.guess) return `Похоже, деньги ушли на кошелёк ${link.to}: ${what}`;
-  return `${step ? `Шаг ${step}. ` : ''}${link.alarm && !link.hot.length ? 'Подозрительный перевод из другого дела. ' : ''}${link.from} ${link.both ? '⇄' : '→'} ${link.to}: ${what}`;
+  const other = link.alarm && !link.hot.length ? 'Подозрительный перевод из другого дела. ' : '';
+  return `${step ? `Шаг ${step}. ` : ''}${other}${link.from} ${link.both ? '⇄' : '→'} ${link.to}: ${what}`;
 }
 
 /** Следы вдоль стрелки: левая лапа, правая лапа. Их не видно, пока там не пробежал пёс. */

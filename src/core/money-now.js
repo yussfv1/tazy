@@ -103,7 +103,8 @@ function cash({ amount, time }) {
 function single({ id, got, left, spent, sent }) {
   if (!spent)
     return {
-      text: `Судя по файлу, ${money(got)} ещё на счёте ${id}: ${sent ? 'потом он отправлял только то, что пришло раньше' : 'после этого он ничего не отправлял'}.`,
+      text: `Судя по файлу, ${money(got)} ещё на счёте ${id}: `
+        + `${sent ? 'потом он отправлял только то, что пришло раньше' : 'после этого он ничего не отправлял'}.`,
       note: `ещё на счёте ${id}, судя по файлу`,
     };
   if (left)
@@ -121,7 +122,8 @@ function several(ends, left) {
   const spent = total(ends.map(end => ({ amount: end.spent })));
   const accounts = `${ends.length}${'\u00A0'}счетам`;
   return {
-    text: `Разошлись по ${accounts}. ${left ? `Судя по файлу, там ещё ${money(left)}` : 'Оттуда они уже могли уйти дальше'}${left && spent ? `, а ${money(spent)} уже ушло` : ''}.`,
+    text: `Разошлись по ${accounts}. ${left ? `Судя по файлу, там ещё ${money(left)}` : 'Оттуда они уже могли уйти дальше'}`
+      + `${left && spent ? `, а ${money(spent)} уже ушло` : ''}.`,
     note: left
       ? `ещё на ${ends.length}${'\u00A0'}счетах, судя по файлу`
       : `Разошлись по ${accounts} и уже могли уйти дальше`,

@@ -59,7 +59,8 @@ export const BY_KIND = {
   amount({ rows, pieces, rush, series }, note) {
     if (rush || series) {
       note(rows[0].from, 'spike',
-        `Отправил ${transfers(rows.length)} подряд на ${money(total(rows))}, ${rush ? 'и каждый' : 'и это'} намного больше обычного. Возможно, счёт взломали`);
+        `Отправил ${transfers(rows.length)} подряд на ${money(total(rows))}, `
+          + `${rush ? 'и каждый' : 'и это'} намного больше обычного. Возможно, счёт взломали`);
       for (const [id, own] of groupBy(rows, row => row.to))
         note(id, 'receiver', `Получил ${money(total(own))}, когда со счёта подряд уходили крупные суммы`);
       return;

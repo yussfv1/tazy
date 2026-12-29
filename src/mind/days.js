@@ -58,7 +58,8 @@ function rangeOf(words, from, to) {
 
 /** «С понедельника по среду»: последние такие дни в файле. */
 function weekRange(words, to) {
-  const at = words.findIndex(word => /^(с|со)$/.test(word)), [first, second] = [at + 1, at + 3].map(i => WEEK.findIndex(name => name.test(words[i] ?? '')));
+  const at = words.findIndex(word => /^(с|со)$/.test(word));
+  const [first, second] = [at + 1, at + 3].map(i => WEEK.findIndex(name => name.test(words[i] ?? '')));
   if (at < 0 || first < 0 || second < 0 || !/^(по|до)$/.test(words[at + 2])) return null;
   const last = dayStart(to), end = last - ((new Date(last).getUTCDay() - second + 7) % 7) * DAY, start = end - ((second - first + 7) % 7) * DAY;
   return { from: start, to: end + DAY - 1, title: `с ${day(start)} до ${day(end)}` };

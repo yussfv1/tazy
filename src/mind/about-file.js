@@ -141,7 +141,8 @@ export const ABOUT_FILE = {
       chips: ['Кто самый опасный?', 'С чего начать?'],
     };
     return {
-      say: `${item ? `${THIS[subject.type]} другие дела не связаны. А всего в файле` : 'Да,'} ${tied(many)} ${cases(many)}. Они сходятся в ${plural(groups.length, 'группу', 'группы', 'групп')}: там одни и те же посредники.`,
+      say: `${item ? `${THIS[subject.type]} другие дела не связаны. А всего в файле` : 'Да,'} ${tied(many)} ${cases(many)}. `
+        + `Они сходятся в ${plural(groups.length, 'группу', 'группы', 'групп')}: там одни и те же посредники.`,
       more: [first.story, `${first.ask}.`], subject: { type: 'group', id: first.number },
       items: cards('group', groups), chips: ['Кто самый опасный?', 'С чего начать?'],
     };

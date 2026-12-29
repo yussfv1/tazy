@@ -55,7 +55,9 @@ export function askedAbout(text, result) {
 
 /** Ничего не открыто или спросили не про файл. */
 export const NOTHING = {
-  accounts: [], rows: [], cases: [], groups: [], strangers: [], one: null, period: null, night: false, city: null, channel: null, kind: null, side: null, min: 0, max: Infinity, over: false, under: false, bare: false,
+  accounts: [], rows: [], cases: [], groups: [], strangers: [], one: null,
+  period: null, night: false, city: null, channel: null, kind: null, side: null,
+  min: 0, max: Infinity, over: false, under: false, bare: false,
 };
 
 function single({ accounts, rows, cases, groups }) {
@@ -116,7 +118,12 @@ function tails(result) {
       return map;
     };
     const ids = new Set(result.rows.map(({ id }) => twins(id.toLowerCase()).toUpperCase()));
-    known.set(result, { ids, shapes: new Set([...ids].map(id => id.replace(/\d/g, '0'))), accounts: index([...result.accounts.keys()], id => id), rows: index(result.rows, row => row.id) });
+    known.set(result, {
+      ids,
+      shapes: new Set([...ids].map(id => id.replace(/\d/g, '0'))),
+      accounts: index([...result.accounts.keys()], id => id),
+      rows: index(result.rows, row => row.id),
+    });
   }
   return known.get(result);
 }
@@ -149,7 +156,8 @@ function sideOf(words, { accounts }) {
 }
 /** «от счёта 162», «на ACC0162»: последние цифры номера, который стоит сразу за словом. «На счёте» это не «на счёт». */
 function numberAfter(words, i) {
-  const at = /^(сч[её]т[ау]?|клиент[ау]?)$/.test(words[i + 1] ?? '') ? i + 2 : i + 1, word = /^(acc|асс)$/.test(words[at] ?? '') ? words[at + 1] : words[at];
+  const at = /^(сч[её]т[ау]?|клиент[ау]?)$/.test(words[i + 1] ?? '') ? i + 2 : i + 1;
+  const word = /^(acc|асс)$/.test(words[at] ?? '') ? words[at + 1] : words[at];
   return /\d$/.test(word ?? '') ? word : 'нет';
 }
 

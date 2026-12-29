@@ -20,7 +20,8 @@ export const ABOUT_MOST = {
     if (!first) return { say: `${capital(words)}: таких переводов нет.`, chips: ['Кто самый опасный?'] };
     const { role } = accounts.get(first.id), next = rest.slice(0, MOST - 1).map(({ id, sum }) => `${id} ${money(sum)}`);
     return {
-      say: `${words ? `${capital(words)}: больше` : 'Больше'} всех ${did} счёт ${first.id}, ${role}. ${capital(transfers(first.count))} на ${money(first.sum)}.`,
+      say: `${words ? `${capital(words)}: больше` : 'Больше'} всех ${did} счёт ${first.id}, ${role}. `
+        + `${capital(transfers(first.count))} на ${money(first.sum)}.`,
       more: [
         next.length > 0 && `Дальше идут ${next.join(', ')}.`,
         'Большая сумма сама по себе не опасна: смотрите на риск.',
@@ -58,7 +59,8 @@ export const ABOUT_MOST = {
     if (!first)
       return { say: capital(`${start}опасных переводов нет ни в один час.`), chips: ['Что нашлось в файле?'] };
     return {
-      say: `${start}${start ? 'чаще' : 'Чаще'} всего опасные переводы идут с ${hour(first.key)} до ${hour((first.key + 1) % 24)}: ${number(first.rows.length)} из ${number(bad.length)}.`,
+      say: `${start}${start ? 'чаще' : 'Чаще'} всего опасные переводы идут с ${hour(first.key)} до ${hour((first.key + 1) % 24)}: `
+        + `${number(first.rows.length)} из ${number(bad.length)}.`,
       more: [`Ночью, с ${NOSE.night.from} до ${NOSE.night.to} часов, их ${number(bad.filter(isNight).length)}.`],
       items: cards('row', first.rows.sort(byRisk)), chips: ['Что было ночью?', 'Самый опасный день'],
     };

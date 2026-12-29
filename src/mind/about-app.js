@@ -3,6 +3,7 @@ import { FINDS } from '../core/signs/index.js';
 import { plural, waits } from '../core/words.js';
 import { SUSPICIOUS } from '../core/score.js';
 import { button, cases } from './cards.js';
+import { inTurn } from './in-turn.js';
 import { asksHow, wantsHidden, wantsOff } from './wish.js';
 
 const SCREENS = {
@@ -26,6 +27,8 @@ const START = ['Что нового сегодня?', 'С чего начать?
   EMPTY = ['Что ты умеешь?', 'Как открыть свой файл?', 'Что делать, если меня обманули?'];
 const chips = ({ result }) => (result ? START : EMPTY);
 
+const GREETS = /^[^\p{L}]*(?:прив|здра|здор|дар|хай|сал|сәл|добр|йоу|ку(?!\p{L}))/iu;
+
 export const ABOUT_APP = {
   hello: world => ({
     say: `${time(world.now)}! Я Тазы. `
@@ -34,11 +37,11 @@ export const ABOUT_APP = {
     chips: chips(world),
   }),
   mood: world => ({
-    say: world.watching
+    say: (GREETS.test(world.text ?? '') ? 'Привет! ' : '') + (world.watching
       ? 'Хорошо, спасибо. Сижу на посту, новых переводов не пропущу.'
       : world.result
-      ? `Хорошо, спасибо! Файл обнюхал, нашёл ${cases(world.result.cases.length)}. Рассказать?`
-      : 'Хорошо, спасибо! Скучаю без работы: откройте файл с переводами.',
+      ? `Хорошо, спасибо! Файл обнюхал, нашёл ${cases(world.result.cases.length)}.`
+      : 'Хорошо, спасибо! Скучаю без работы: откройте файл с переводами.') + ' А у вас как дела?',
     chips: chips(world),
   }),
   who: world => ({
@@ -48,7 +51,7 @@ export const ABOUT_APP = {
       + 'новые переводы и объяснить, что делать, если обманули мошенники.'],
     buttons: [button('Пройти обучение', 'tour')], chips: chips(world),
   }),
-  thanks: world => ({ say: 'Рад помочь! Если что, я рядом.', chips: chips(world) }),
+  thanks: world => ({ say: inTurn(['Рад помочь! Если что, я рядом.', 'Всегда рад! Спрашивайте ещё.'], world.turn), chips: chips(world) }),
   bye: () => ({
     say: 'До встречи! Если оставите меня поверх окон, я продолжу сторожить.',
     chips: ['Как поставить тебя поверх окон?'],
@@ -111,7 +114,8 @@ export const ABOUT_APP = {
     return {
       say: 'Нажмите кнопку, и я сяду в маленькое окно поверх всех программ. Там тоже можно спрашивать, даже голосом.',
       more: [
-        'Хотите совсем без окна? Запустите ночного сторожа, и я сяду прямо на рабочий стол. Как это сделать, написано в разделе «Дежурство».',
+        'Тонкую полоску сверху рисует браузер, её не убрать. Хотите совсем без окна? В Windows дважды щёлкните файл desk.cmd в папке '
+          + 'проекта, и я сяду прямо на рабочий стол.',
       ],
       buttons: [button('Поставить поверх окон', 'stand', { on: true, main: true })],
       chips: ['Как включить дежурство?', 'Можно спросить тебя голосом?'],

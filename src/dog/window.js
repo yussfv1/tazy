@@ -82,6 +82,7 @@ export function dogWindow({ data, home, on = {}, still = false }) {
     root.dataset.mood = now.picture.mood;
     root.toggleAttribute('data-hide', Boolean(data.hide));
     root.toggleAttribute('data-bubble', Boolean(now.bubble));
+    root.toggleAttribute('data-trouble', Boolean(data.trouble) || !data.result);
     fill(say,
       now.close && el('button.close', { type: 'button', 'aria-label': 'Закрыть', onclick: () => show(home()) }, '×'),
       ...speech(now));
@@ -157,6 +158,7 @@ export function dogWindow({ data, home, on = {}, still = false }) {
     const place = host.ownerDocument.defaultView;
     tidy();
     host.append(root);
+    root.toggleAttribute('data-above', place !== window); // поверх программ нужен только сам пёс, без пейзажа и лишних слов
     motionless = still || place.matchMedia('(prefers-reduced-motion: reduce)').matches;
     root.classList.toggle('motionless', motionless);
     draw();

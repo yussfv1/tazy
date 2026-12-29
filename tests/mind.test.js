@@ -32,6 +32,29 @@ test('сеть понимает хотя бы 88 из 100 вопросов, ко
   assert.ok(near / all >= 0.95, `верная тема среди трёх первых: ${near} из ${all}`);
 });
 
+test('понимает, когда пишут как другу: со сленгом и без запятых', () => {
+  const { all, right, near } = exam(unpack(NET), readQuestions('exam-talk'));
+  assert.ok(all > 80 && right / all >= 0.9 && near / all >= 0.95, `поняла ${right} из ${all}`);
+  const asks = {
+    'привет как дела': 'mood', 'здарова братан чё каво': 'mood', 'кароче кто бабки увёл': 'where', 'есть тут кидалы': 'danger', 'фывапр': 'unsure', 'ахахах': 'laugh',
+    'мне кинули деньги на карту': 'stranger', '2+2': 'sum', 'хз': 'dunno', 'не хочу жить': 'sad',
+  };
+  for (const [question, topic] of Object.entries(asks)) assert.equal(reply(question, WORLD).topic, topic, question);
+  assert.match(said('не хочу жить'), /112/);
+  assert.match(said('Меня зовут Асель'), /Приятно познакомиться, Асель/);
+});
+
+test('помнит, что сам предложил: «да», «нет», «ещё» и «объясни проще»', () => {
+  const talk = lines => lines.reduce((last, line, turn) => reply(line, { ...WORLD, last, turn, subject: last?.subject ?? null }), null);
+  assert.equal(talk(['привет как дела', 'норм']).topic, 'fine');
+  assert.equal(talk(['привет как дела', 'норм', 'да']).topic, 'first');
+  assert.equal(talk(['привет как дела', 'не очень']).topic, 'sad');
+  assert.equal(talk(['расскажи шутку', 'ещё']).topic, 'joke');
+  assert.equal(talk(['расскажи шутку', 'нет']).topic, 'no');
+  assert.notEqual(talk(['расскажи шутку', 'ещё']).say, talk(['расскажи шутку']).say);
+  assert.match(talk(['с чего начать', 'объясни проще']).say, /^Сумму разделили/);
+});
+
 test('экзамен честный: ни одного вопроса из него нет в уроках', () => {
   const open = text => {
     const found = text.match(/\{([^}]*)\}/);
@@ -44,7 +67,7 @@ test('экзамен честный: ни одного вопроса из не�
   }));
   const bare = text => { const words = wordsOf(text); return [words, words.slice(1), words.slice(0, -1)].filter((list, i) => list.length && (!i || EXTRA.includes(words.at(i === 1 ? 0 : -1))))
     .map(list => list.join(' ')); };
-  assert.deepEqual(readQuestions('exam').map(({ text }) => text).filter(text => bare(text).some(one => lessons.has(one))), []);
+  assert.deepEqual([...readQuestions('exam'), ...readQuestions('exam-talk')].map(({ text }) => text).filter(text => bare(text).some(one => lessons.has(one))), []);
 });
 
 test('сеть обучена на нынешних фразах', () => {
@@ -68,7 +91,10 @@ test('у каждой темы есть ответ: с файлом, без фа
     ...subjects.map(subject => ({ ...WORLD, subject, marked: subject ? [subject] : [] })),
   ];
   for (const topic of topics) {
-    const question = QUESTIONS[topic] ?? { thanks: 'спасибо', bye: 'пока', other: 'какая завтра погода' }[topic];
+    const question = QUESTIONS[topic] ?? {
+      thanks: 'спасибо', bye: 'пока', other: 'какая завтра погода', sad: 'мне грустно', scared: 'мне страшно', love: 'ты милый', age: 'сколько тебе лет',
+      taste: 'что ты любишь', rude: 'отстань', sorry: 'извини', name: 'меня зовут Асель', clock: 'который час', opinion: 'а ты как думаешь',
+    }[topic];
     assert.ok(question, `нет вопроса для темы ${topic}`);
     for (const world of worlds) {
       const answer = reply(question, world), whole = JSON.stringify(answer);

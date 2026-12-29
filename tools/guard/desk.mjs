@@ -18,6 +18,8 @@ export const canSit = () => process.platform === 'win32';
 /** Строка для PowerShell: русские буквы кодами, потому что кодировка консоли бывает любой. */
 const asCode = letter => `\\u${letter.charCodeAt(0).toString(16).padStart(4, '0')}`;
 export const lineOf = news => `${JSON.stringify(news).replace(/[\u007f-\uffff]/g, asCode)}\n`;
+/** Слово или вопрос от пса: русские буквы и оттуда приходят кодами. */
+export const wordOf = line => line.trim().replace(/\\u([0-9a-f]{4})/g, (_, code) => String.fromCharCode(parseInt(code, 16)));
 export const art = () => ({ kind: 'art', poses: POSES, gallop: GALLOP, colors: COLORS });
 
 /** Слова для облачка. hide: суммы и номера счетов заменяем точками, потому что на экран могут смотреть и другие. */
@@ -45,7 +47,8 @@ export function sayOf({ title = '', text = '', ms = 7000, calm = false }) {
   };
 }
 
-/** Позвать пса на стол. on(слово): press нажали на пса, open показать путь, close понятно, leave ушёл. tell(новость) передаёт ему, что случилось. */
+/** Позвать пса на стол. on(слово): press хотят спросить голосом, ask:вопрос напечатали его, open показать путь,
+ * close понятно, leave ушёл. tell(новость) передаёт ему, что случилось. */
 export function sitDown(on) {
   const child = spawn(
     'powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', SCRIPT],
@@ -61,7 +64,7 @@ export function sitDown(on) {
     if (here) child.stdin.write(lineOf(loud && aloud ? { ...news, sound: record(aloud, ids) } : news));
   };
   createInterface({ input: child.stdout }).on('line', line => {
-    const word = line.trim();
+    const word = wordOf(line);
     if (word !== 'loud' && word !== 'mute') return on(word);
     loud = word === 'loud';
     if (loud) tell(HELLO);

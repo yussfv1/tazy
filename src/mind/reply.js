@@ -3,22 +3,26 @@
 import { ABOUT_APP } from './about-app.js';
 import { ABOUT_BANK } from './about-bank.js';
 import { ABOUT_FILE, itemOf } from './about-file.js';
+import { ABOUT_LIFE, smallTalk } from './about-life.js';
 import { ABOUT_MOST, COMPARE } from './about-most.js';
 import { ABOUT_ONE } from './about-one.js';
 import { ABOUT_ROWS } from './about-rows.js';
 import { ABOUT_WHICH, whichOf } from './about-which.js';
 import { NOTHING, askedAbout } from './asked.js';
 import { button } from './cards.js';
-import { guess, unpack } from './net.js';
+import { inTurn } from './in-turn.js';
+import { guess, isNoise, unpack } from './net.js';
 import { digits } from './numbers.js';
+import { plainTalk } from './slang.js';
 import { NET } from './weights.js';
 
 const SURE = 0.3;    // уверена меньше: сначала смотрим, назвали ли счёт, день или город
 const HINT = 0.12;   // такую тему ещё предложим кнопкой, если не поняли
 const HELLO = new RegExp(
-  '^(?:(?:приветик|привет|здравствуйте|здравствуй|здрасьте|салем|сәлем|салам|добрый день|добрый вечер|доброе утро'
-  + '|как дела|как жизнь)(?!\\p{L})[\\s,.!?]*(?:тазы(?!\\p{L})[\\s,.!?]*)?)+', 'iu');
-const ANSWERS = { ...ABOUT_FILE, ...ABOUT_ROWS, ...ABOUT_MOST, ...ABOUT_ONE, ...ABOUT_APP, ...ABOUT_BANK, ...ABOUT_WHICH };
+  '^(?:(?:приветик|привет|прив|здравствуйте|здравствуй|здрасьте|здарова|дарова|хай|салем|сәлем|салам|добрый день|добрый вечер|доброе утро'
+  + '|как дела|как жизнь|как сам|как ты)(?!\\p{L})[\\s,.!?]*(?:(?:тазы|бро|братан|друг|дружище|пёс|пёсик)(?!\\p{L})[\\s,.!?]*)*)+', 'iu');
+const HOW_ARE = /(?<!\p{L})как (?:дела|жизнь|сам|ты)(?!\p{L})/iu;
+const ANSWERS = { ...ABOUT_FILE, ...ABOUT_ROWS, ...ABOUT_MOST, ...ABOUT_ONE, ...ABOUT_APP, ...ABOUT_BANK, ...ABOUT_WHICH, ...ABOUT_LIFE };
 const NEED_FILE = new Set([
   ...Object.keys(ABOUT_FILE), ...Object.keys(ABOUT_ROWS), ...Object.keys(ABOUT_MOST), ...Object.keys(ABOUT_ONE),
   ...Object.keys(ABOUT_WHICH),
@@ -57,7 +61,7 @@ export const QUESTIONS = {
   who: 'Что ты умеешь?',
   mood: 'Как дела?', ai: 'Ты искусственный интеллект?',
   wrong: 'Ты ошибся', duty: 'Как включить дежурство?', above: 'Как поставить тебя поверх окон?', hush: 'Отвечай вслух',
-  hide: 'Спрячь суммы',
+  hide: 'Спрячь суммы', joke: 'Расскажи шутку', simple: 'Объясни проще', bored: 'Мне скучно', chat: 'Давай поболтаем',
   forget: 'Забудь всё', tour: 'Как пользоваться приложением?',
   report: 'Сделай отчёт', file: 'Как открыть свой файл?', install: 'Как установить приложение на телефон?',
   parts: 'Какие есть разделы?',
@@ -81,7 +85,7 @@ let net = null; // сеть распаковываем при первом во�
 /**
  * @param question что спросил человек
  * @param world что пёс знает сейчас: { result, crypto, file, now, subject, marked, coins, shown, watching,
- * waiting, above, looking, hide,
+ * waiting, above, looking, hide, last (прошлый ответ пса), turn (сколько раз он уже отвечал),
  *   speaking, limit, eyes, can }
  * subject: { type, id } о чём говорили или что открыто на экране; shown: сколько карточек прошлого ответа уже
  * видно, и сами карточки
@@ -90,28 +94,37 @@ let net = null; // сеть распаковываем при первом во�
  */
 export function reply(question, world) {
   net ??= unpack(NET);
-  const text = digits(question); // «сто шестьдесят два» → «162»
+  const text = digits(plainTalk(question)), { last } = world; // «чё за счёт сто шестьдесят два» → «что за счёт 162»
+  const small = smallTalk(text, last);
+  if (small === 'yes' && last) { // «да» значит «да, расскажи то, что предложил»
+    const offer = last.offer ?? (last.say.trim().endsWith('?') ? last.chips[0] : null), main = last.buttons.filter(({ main: first }) => first);
+    if (offer) return reply(offer, { ...world, last: null });
+    if (main.length) return whole({ topic: 'yes', say: 'Тогда нажмите кнопку.', buttons: main });
+  }
   const asked = world.result ? askedAbout(text, world.result) : NOTHING, guesses = understand(text);
-  const topic = choose(guesses, asked, world, text.toLowerCase()), subject = asked.one ?? (several(asked) ? null : world.subject ?? null);
+  const again = last?.topic === 'joke' && guesses[0].topic === 'more';
+  const topic = small ?? (again ? 'joke' : choose(guesses, asked, world, text.toLowerCase())), subject = asked.one ?? (several(asked) ? null : world.subject ?? null);
   const answer = answerFor(topic, { ...world, asked, subject, text, guesses });
-  return {
-    // назвали дело или счёт: дальше «он» и «это дело» значат уже их
-    topic, subject: ONE.has(topic) ? asked.one : null, now: null, draft: null, ...answer, more: list(answer.more),
-    items: list(answer.items),
-    buttons: list(answer.buttons),
-    chips: list(answer.chips).slice(0, 3),
-  };
+  // назвали дело или счёт: дальше «он» и «это дело» значат уже их
+  return whole({ topic, subject: ONE.has(topic) ? asked.one : null, ...answer });
 }
+/** Ответ целиком: чего в нём нет, то пустое. */
+const whole = answer => ({
+  subject: null, now: null, draft: null, ...answer, more: list(answer.more), items: list(answer.items), buttons: list(answer.buttons),
+  chips: list(answer.chips).slice(0, 3),
+});
 const list = value => (value ?? []).filter(Boolean);
 /** Назвали сразу несколько: открытое на экране дело тут ни при чём. */
 const several = ({ accounts, cases, rows, groups }) => Math.max(accounts.length, cases.length, rows.length, groups.length) > 1;
 
 /** «Привет, как дела, есть что проверить?» Слушаем вопрос целиком и без приветствия, а верим тому, что понятнее. */
 function understand(text) {
-  const whole = guess(text, net), rest = text.replace(HELLO, '');
-  if (!rest || rest === text) return whole;
+  const all = guess(text, net), rest = text.replace(HELLO, '');
+  if (isNoise(text, net)) return all.map(({ topic }) => ({ topic, share: 0 }));
+  if (!rest) return [{ topic: HOW_ARE.test(text) ? 'mood' : 'hello', share: 1 }, ...all];
+  if (rest === text || isNoise(rest, net)) return all;
   const main = guess(rest, net);
-  return main[0].share > whole[0].share ? main : whole;
+  return main[0].share > all[0].share ? main : all;
 }
 
 /**
@@ -167,13 +180,19 @@ function isForeign(text) {
   return /[әғқңөұүһі]/.test(text) || latin > letters.length / 2;
 }
 
+// Переспрашиваем по-разному, иначе кажется, что говоришь с автоответчиком
+const GUESSES = ['Не уверен, что понял. Вы об этом?', 'Кажется, я понял не до конца. Вы об этом?', 'Давайте уточню. Вы об этом?'];
+const LOST = [
+  'Не понял вопроса. Спросите проще, например так:', 'Пока не понял. А если сказать по-другому?', 'Тут я потерял след. Подскажите, о чём речь?',
+];
+
 function answerFor(topic, world) {
   const { result, asked, guesses, shown } = world;
   if (topic === 'unsure') {
     const near = guesses.filter(({ topic: id, share }) => share > HINT && QUESTIONS[id] && (result
       || !NEED_FILE.has(id))).slice(0, 3).map(({ topic: id }) => QUESTIONS[id]);
     return {
-      say: near.length ? 'Не уверен, что понял. Вы об этом?' : 'Не понял вопроса. Спросите проще, например так:',
+      say: inTurn(near.length ? GUESSES : LOST, world.turn),
       chips: near.length
         ? near
         : result

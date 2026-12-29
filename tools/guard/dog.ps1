@@ -5,11 +5,15 @@ param([string]$Picture) # для проверки: нарисовать в ка�
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
-$wide = 392; $high = 520; $size = 1.3 # место под пса с облачком и во сколько раз пёс больше рисунка
+$wide = 392; $high = 640; $size = 1.3 # место под пса с облачком и во сколько раз пёс больше рисунка
 $feet = $wide - 112 # где стоят лапы
 
 function Brush($color) { [Windows.Media.BrushConverter]::new().ConvertFrom($color) }
-function Tell($word) { [Console]::Out.WriteLine($word); [Console]::Out.Flush() }
+# Русские буквы отдаём кодами, как и получаем: кодировка консоли бывает любой
+function Tell($word) {
+  $safe = -join ($word.ToCharArray() | ForEach-Object { if ([int]$_ -gt 126) { '\u{0:x4}' -f [int]$_ } else { $_ } })
+  [Console]::Out.WriteLine($safe); [Console]::Out.Flush()
+}
 
 # --- Рисунок ---
 $canvas = [Windows.Controls.Canvas]@{ Width = $wide; Height = $high }
@@ -57,27 +61,50 @@ function Line($text, $weight, $color, $points) {
 
 function Button($word, $title, $main) {
   $text = [Windows.Controls.TextBlock]@{ Text = $title; FontFamily = 'Segoe UI'; FontWeight = 'SemiBold'; FontSize = 13.5; Foreground = Brush $(if ($main) { '#ffffff' } else { '#15181e' }) }
-  $button = [Windows.Controls.Border]@{ Child = $text; Cursor = 'Hand'; Tag = $word; CornerRadius = 8; Padding = '14,7,14,8'; Margin = '0,0,8,0'; BorderThickness = 1; BorderBrush = Brush $(if ($main) { '#15181e' } else { '#c9ced6' }); Background = Brush $(if ($main) { '#15181e' } else { '#ffffff' }) }
-  $button.Add_MouseLeftButtonUp({ param($it) Hush; Tell $it.Tag })
+  $button = [Windows.Controls.Border]@{ Child = $text; Cursor = 'Hand'; Tag = $word; CornerRadius = 8; Padding = '14,7,14,8'; Margin = '0,6,8,0'; BorderThickness = 1; BorderBrush = Brush $(if ($main) { '#15181e' } else { '#c9ced6' }); Background = Brush $(if ($main) { '#15181e' } else { '#ffffff' }) }
+  $button.Add_MouseLeftButtonUp({ param($it) if ("$($it.Tag)".StartsWith('ask:')) { $script:asking = $true } else { Hush }; Tell $it.Tag })
   $button
+}
+
+# --- Вопрос прямо со стола: печатаем в облачке, Enter отправляет ---
+$script:asking = $false # человек разговаривает с псом: под ответом оставляем место для следующего вопроса
+$field = [Windows.Controls.TextBox]@{ BorderThickness = 0; Background = Brush 'Transparent'; FontFamily = 'Segoe UI'; FontSize = 14; Foreground = Brush '#15181e'; MaxLength = 300 }
+[Windows.Automation.AutomationProperties]::SetName($field, 'Вопрос псу')
+$hint = [Windows.Controls.TextBlock]@{ Text = 'Спросите что угодно'; FontFamily = 'Segoe UI'; FontSize = 14; Foreground = Brush '#7a828f'; IsHitTestVisible = $false; Margin = '3,0,0,0' }
+$inner = [Windows.Controls.Grid]::new(); [void]$inner.Children.Add($hint); [void]$inner.Children.Add($field)
+$box = [Windows.Controls.Border]@{ Child = $inner; CornerRadius = 8; BorderThickness = 1; BorderBrush = Brush '#c9ced6'; Padding = '9,7,9,8'; Margin = '0,8,0,2' }
+$field.Add_TextChanged({ $hint.Visibility = if ($field.Text) { 'Hidden' } else { 'Visible' }; if ($field.Text) { $script:until = 0 } }) # пока печатают, облачко не исчезнет
+$field.Add_KeyDown({ param($it, $key)
+  if ($key.Key -eq 'Escape') { return Hush }
+  if ($key.Key -ne 'Return' -or -not $field.Text.Trim()) { return }
+  $question = $field.Text.Trim() -replace '\s+', ' '; $field.Text = ''
+  $script:until = $script:tick + 250; Tell "ask:$question"
+})
+function Ask {
+  $script:asking = $true; Pose 'sit'; $script:until = $script:tick + 750
+  Speak @{ title = 'Слушаю вас'; buttons = @(@{ word = 'app'; title = 'Открыть приложение' }) }
 }
 
 function Speak($news) {
   $words.Children.Clear()
+  $typing = $script:asking -and -not $news.stay
   if ($news.title) { Line $news.title 'Bold' '#15181e' 16 }
   if ($news.text) { Line $news.text 'Normal' '#5a6270' 14 }
+  if ($typing) { [void]$words.Children.Add($box) }
   if ($news.buttons) {
-    $row = [Windows.Controls.StackPanel]@{ Orientation = 'Horizontal'; Margin = '0,8,0,0' }
-    foreach ($item in $news.buttons) { [void]$row.Children.Add((Button $item.word $item.title ($row.Children.Count -eq 0))) }
+    $row = [Windows.Controls.WrapPanel]@{ Margin = '0,2,0,0' }
+    foreach ($item in $news.buttons) { [void]$row.Children.Add((Button $item.word $item.title ($row.Children.Count -eq 0 -and -not $typing))) }
     [void]$words.Children.Add($row)
   }
   $tail.Margin = [Windows.Thickness]::new($feet - $art.poses.($script:now).w / 2 * $size - 12 - $tip, 0, 0, -15) # хвостик смотрит на пасть
+  foreach ($part in $words, $words.Parent, $bubble) { $part.InvalidateMeasure() } # иначе высота останется от прошлого ответа
   $bubble.Measure([Windows.Size]::new($bubble.Width, $high))
   [Windows.Controls.Canvas]::SetLeft($bubble, 14)
   [Windows.Controls.Canvas]::SetTop($bubble, $high - 176 - $bubble.DesiredSize.Height)
   $bubble.Visibility = 'Visible'
+  if ($typing -and $window) { [void]$window.Activate(); [void]$field.Focus() }
 }
-function Hush { $script:until = 0; $bubble.Visibility = 'Hidden'; Quiet; Pose 'sit' }
+function Hush { $script:asking = $false; $script:until = 0; $bubble.Visibility = 'Hidden'; Quiet; Pose 'sit' }
 
 # --- Что пёс делает сейчас ---
 $script:tick = 0; $script:until = 0; $script:idle = 0; $script:run = 0; $script:now = ''
@@ -88,6 +115,7 @@ function Hear($line) {
   switch ($news.kind) {
     'art' { $script:art = $news; Pose 'sit' }
     'calm' { Hush }
+    'ask' { Ask } # открыть место для вопроса, как будто на пса нажали
     'front' { [void](New-Object -ComObject WScript.Shell).AppActivate('Тазы') } # окно приложения поверх остальных
     'sniff' { if ($bubble.Visibility -ne 'Visible') { Pose 'sniff'; $script:until = $script:tick + 24 } }
     'say' {
@@ -125,15 +153,16 @@ $home_ = $desk.Right - $wide; $window.Left = $desk.Right; $window.Top = $desk.Bo
 
 $menu = [Windows.Controls.ContextMenu]::new()
 $open = [Windows.Controls.MenuItem]@{ Header = 'Открыть приложение' }; $open.Add_Click({ Tell 'app' })
+$talk = [Windows.Controls.MenuItem]@{ Header = 'Спросить голосом' }; $talk.Add_Click({ Tell 'press' })
 $aloud = [Windows.Controls.MenuItem]@{ Header = 'Говорить вслух'; IsCheckable = $true; IsEnabled = [bool]$player }
 $aloud.Add_Click({ if ($aloud.IsChecked) { Tell 'loud' } else { Quiet; Tell 'mute' } })
 $leave = [Windows.Controls.MenuItem]@{ Header = 'Убрать пса со стола' }; $leave.Add_Click({ Tell 'leave'; $window.Close() })
-foreach ($item in $open, $aloud, $leave) { [void]$menu.Items.Add($item) }
+foreach ($item in $open, $talk, $aloud, $leave) { [void]$menu.Items.Add($item) }
 $dog.ContextMenu = $menu
 $dog.Add_MouseLeftButtonDown({ # перетащили, значит переставили, а просто нажали, значит позвали
   $from = $window.Left, $window.Top
   $window.DragMove()
-  if ([Math]::Abs($window.Left - $from[0]) + [Math]::Abs($window.Top - $from[1]) -lt 4) { Tell 'press' }
+  if ([Math]::Abs($window.Left - $from[0]) + [Math]::Abs($window.Top - $from[1]) -lt 4) { if ($script:asking) { Hush } else { Ask } }
 })
 
 # Строки от сторожа читает отдельный поток, чтобы пёс не замирал. Сторож закрылся, и пёс уходит вместе с ним.

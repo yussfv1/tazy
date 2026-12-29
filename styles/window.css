@@ -169,6 +169,14 @@
 .dogbox[data-hide] .steppe .secret:hover text { opacity: 1; }
 .dogbox[data-hide] .steppe .secret:hover .heap { opacity: 0; }
 
+/* Поверх чужих программ стоит только пёс. Поле и кнопки появляются, когда к нему подвели мышь или начали печатать */
+.dogbox[data-above] { background: #fff; }
+.dogbox[data-above] .steppe :is(.sun, .far, .near, .drift, .grass) { display: none; }
+.dogbox[data-above] .ask { opacity: 0; transition: opacity .15s; animation: shy 5s; }
+.dogbox[data-above]:is(:hover, :focus-within) .ask, .dogbox[data-above]:not([data-view=doze]) .ask { opacity: 1; animation: none; }
+.dogbox[data-above][data-view=doze]:not([data-trouble]) .say { display: none; }
+@keyframes shy { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+
 /* В маленьком окошке только главное, подробности появляются, когда его растянули */
 .dogbox :is(.narrow, .wide) { display: none; }
 @container (max-width: 319px) {

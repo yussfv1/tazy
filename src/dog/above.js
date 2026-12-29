@@ -1,5 +1,6 @@
 // Настоящее окошко поверх всех программ. Его умеют открывать Edge, Chrome и новый Firefox на компьютере.
-const SIZE = { width: 360, height: 290 };
+// Полоску с адресом сверху рисует сам браузер, убрать её сайт не может. Зато лишнюю кнопку в ней можно не показывать
+const LOOK = { width: 300, height: 250, disallowReturnToOpener: true, preferInitialWindowPlacement: true };
 const STYLES = ['styles/base.css', 'styles/window.css'];
 
 export const canStandAbove = () => 'documentPictureInPicture' in window;
@@ -9,7 +10,7 @@ export const canStandAbove = () => 'documentPictureInPicture' in window;
  * нажатию человека.
  */
 export async function standAbove(put, onClose) {
-  const opened = await window.documentPictureInPicture.requestWindow(SIZE), page = opened.document;
+  const opened = await window.documentPictureInPicture.requestWindow(LOOK), page = opened.document;
   page.documentElement.lang = 'ru';
   page.title = 'Тазы';
   await Promise.all(STYLES.map(path => new Promise(done => {

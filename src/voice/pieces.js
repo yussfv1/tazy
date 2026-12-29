@@ -78,9 +78,10 @@ export function join(sentence, path) {
 }
 
 export const REST = 'Остальное показал на экране.';
+const SHOWN = 'Показал на экране.';
 /** Весь ответ. Предложение, для которого записей нет, пропускаем и честно говорим, что остальное на экране. */
 export function piecesOf(text, records, split) {
-  const all = spoken(text, split).map(sentence => ({ sentence, found: cover(sentence, records) })), rest = spoken(REST)[0];
+  const all = spoken(text, split).map(sentence => ({ sentence, found: cover(sentence, records) })), rest = spoken(all.some(({ found }) => found) ? REST : SHOWN)[0];
   if (all.some(({ found }) => !found)) all.push({ sentence: rest, found: cover(rest, records) });
   return all.flatMap(({ sentence, found }) => (found ? join(sentence, found.path) : []));
 }

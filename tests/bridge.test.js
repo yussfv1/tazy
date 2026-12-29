@@ -6,7 +6,9 @@ import test from 'node:test';
 import { readTransactions } from '../src/core/csv.js';
 import { Duty } from '../src/dog/duty.js';
 import { startBridge } from '../tools/guard/bridge.mjs';
-import { art, barkOf, lineOf, sayOf } from '../tools/guard/desk.mjs';
+import { analyze } from '../src/core/analyze.js';
+import { art, barkOf, lineOf, sayOf, wordOf } from '../tools/guard/desk.mjs';
+import { talker } from '../tools/guard/talk.mjs';
 import { mp3Of, tape } from '../tools/guard/voice.mjs';
 
 const { rows } = readTransactions(readFileSync(new URL('../data/transactions.csv', import.meta.url), 'utf8'));
@@ -102,6 +104,17 @@ test('слова для пса на столе короткие и доходя�
   const line = lineOf({ title: 'Гав, ₸ и «қ»', ...art() });
   assert.match(line, /^[\x20-\x7e]+\n$/);
   assert.equal(JSON.parse(line).title, 'Гав, ₸ и «қ»');
+});
+
+test('на вопрос, напечатанный на столе, пёс отвечает сам и помнит разговор', () => {
+  assert.equal(wordOf('ask:\\u0447\\u0451 \\u043a\\u0430\\u043a\r'), 'ask:чё как');
+  const { rows } = readTransactions(readFileSync(new URL('../data/transactions.csv', import.meta.url), 'utf8')), talk = talker(() => analyze(rows));
+  const hello = talk('привет как дела'), next = talk('норм'), yes = talk('да');
+  assert.match(hello.title, /^Привет! Хорошо/);
+  assert.match(next.title, /за работу/);
+  assert.match(yes.title, /^Начните с дела/);
+  assert.ok(hello.buttons.length && hello.buttons.every(({ word, title }) => word === `ask:${title}` || word === 'app'));
+  assert.match(lineOf(hello), /^[\x20-\x7e]+\n$/);
 });
 
 test('файл пса для Windows сохранён с меткой, иначе русские буквы сломаются', () => {

@@ -52,14 +52,15 @@ function subjectNow() {
 }
 
 function world() {
-  const now = new Date(), last = talk.messages.findLast(({ answer }) => answer?.items.length);
+  const now = new Date(), shown = talk.messages.findLast(({ answer }) => answer?.items.length), said = talk.messages.filter(({ answer }) => answer);
   return {
     result: app.result, crypto: app.crypto, file: app.file, example: app.example, subject: subjectNow(),
     // в файле время без часового пояса, поэтому и часы берём так же
     now: now.getTime() - now.getTimezoneOffset() * MINUTE,
     marked: [...app.marked].map(fromKey).filter(({ type }) => TALKED.has(type)),
     coins: [...app.marked].filter(key => key.startsWith('wallet:')).length, // отмеченные кошельки: в отчёте они есть
-    shown: last && { items: last.answer.items, count: last.count },
+    shown: shown && { items: shown.answer.items, count: shown.count },
+    last: said.at(-1)?.answer ?? null, turn: said.length, // на что человек говорит «да» и сколько раз пёс уже отвечал
     limit: post.limit, hide: post.hide, speaking: post.speak, watching: post.watching, looking: post.looking,
     above: post.above,
     eyes: data.eyes, waiting: waitingAlarms(),

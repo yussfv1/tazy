@@ -230,6 +230,8 @@ test('нейросеть: размер и экзамен', () => {
     has(path, String(all));
     has(path, String(right));
   }
+  const talk = exam(unpack(NET), readQuestions('exam-talk'));
+  has('README.md', `Из ${talk.all} таких фраз сеть поняла ${talk.right}`);
   // вместе с правилами: сколько вопросов пёс понял сразу и сколько раз переспросил
   const world = {
     result, crypto: null, now: 0, subject: null, marked: [], shown: null, limit: 70, eyes: '',

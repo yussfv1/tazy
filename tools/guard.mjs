@@ -2,6 +2,7 @@
 // Придёт опасный перевод, и пёс залает на рабочем столе и напишет вам на почту. Запуск: npm run guard
 //   npm run guard -- --demo   показать на учебном дне, свой файл не нужен
 //   npm run guard -- --new    ответить на вопросы заново
+import { analyze } from '../src/core/analyze.js';
 import { clock, dayAndClock, money, transfers } from '../src/core/words.js';
 import { awakeBy, stayAwake } from './guard/awake.mjs';
 import { startBridge } from './guard/bridge.mjs';
@@ -12,6 +13,7 @@ import { explain } from './guard/mail.mjs';
 import { placeOf } from './guard/place.mjs';
 import { Postbox } from './guard/postbox.mjs';
 import { answers, mailman } from './guard/setup.mjs';
+import { talker } from './guard/talk.mjs';
 import { LIVE, pour, prepare } from './live.mjs';
 import { openWindow } from './window.mjs';
 
@@ -35,6 +37,12 @@ postbox = new Postbox({
   onNews: ({ letter, problem }) => console.log(problem ? `! Письмо не ушло. ${explain(problem)} Попробую ещё раз.` : `✉ ${letter.subject}`),
 });
 
+let seen = { version: null, result: null };
+/** Разбор всей таблицы нужен только для ответов, поэтому считаем его, когда спросили и появились новые строки. */
+const talk = talker(() => {
+  if (seen.version !== guard.version) seen = { version: guard.version, result: guard.rows.length ? analyze(guard.rows) : null };
+  return seen.result;
+});
 let last = null, dog = null; // last: последняя тревога, её и откроем
 const bridge = await startBridge({
   table: () => ({ name: place.name, rows: guard.rows, version: guard.version }),
@@ -67,6 +75,7 @@ function bark(alarms) {
 function hear(word, trouble) {
   if (word === 'open') openApp({ do: 'show', row: last?.row.id });
   if (word === 'app') openApp({ do: 'chat' });
+  if (word.startsWith('ask:')) dog?.tell(talk(word.slice(4)));
   if (word === 'press') { if (bridge.open) bridge.tell({ do: 'listen' }); else openApp({ do: 'chat' }); }
   if (word === 'leave' || word === 'broken') dog = null;
   if (word === 'broken') console.log(`! Пёс не смог сесть на рабочий стол, сторожу без него. ${trouble ?? ''}`);

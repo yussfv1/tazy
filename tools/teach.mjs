@@ -4,11 +4,11 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { randomFrom } from '../src/fox/town.js';
-import { PIECES, WIDTH, forward, guess, piecesOf, unpack, wordsOf } from '../src/mind/net.js';
+import { PIECES, WIDTH, forward, guess, piecesOf, startOf, unpack, wordsOf } from '../src/mind/net.js';
 
 // сколько раз проходим все темы, насколько смело учимся, насколько не уверены даже в верном ответе и какую долю кусочков
 // слова прячем: так сеть не держится за одно слово
-const ROUNDS = 400, STEP = 0.35, SOFT = 0.06, HIDE = 0.3;
+const ROUNDS = 500, STEP = 0.35, SOFT = 0.06, HIDE = 0.3;
 export const EXTRA = ['тазы', 'слушай', 'скажи', 'подскажи', 'пожалуйста', 'а', 'ну', 'можешь', 'мне', 'пёс', 'вот', 'короче', 'блин', 'сейчас'];
 
 /** Отпечаток фраз. Лежит рядом с сетью, и по нему тест видит, что её забыли переучить. */
@@ -28,6 +28,9 @@ export function readQuestions(name) {
 
 /** «{покажи|открой} опасные» → «покажи опасные» или «открой опасные» */
 const choose = (text, pick) => text.replace(/\{([^}]*)\}/g, (_, variants) => pick(variants.split('|')));
+
+/** Начала всех слов с уроков, по одному разу. */
+const startsOf = questions => [...new Set(questions.flatMap(({ text }) => wordsOf(text)).map(startOf))].sort().join(' ');
 
 /** Та же фраза, как её мог бы набрать живой человек: с опечаткой, без одного слова или с лишним. */
 function alive(words, { chance, whole, pick }) {
@@ -99,14 +102,17 @@ export function exam(net, questions) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const lessons = readQuestions('teach'), began = Date.now(), packed = { lessons: printOf(lessons), ...pack(teach(lessons)) }, net = unpack(packed);
+  const lessons = readQuestions('teach'), began = Date.now(), 
+    packed = { lessons: printOf(lessons), starts: startsOf(lessons), ...pack(teach(lessons)) }, net = unpack(packed);
   const file = `// Нейросеть пса. Файл собран машиной (npm run teach), руками его не правят. Как она работает, написано в net.js.\nexport `
     + `const NET = ${JSON.stringify(packed, null, 2)};\n`;
   writeFileSync(new URL('../src/mind/weights.js', import.meta.url), file);
   console.log(`Выучил ${lessons.length} фраз и шаблонов на ${packed.topics.length} тем за ${Math.round((Date.now() - began) / 1000)} с. `
     + `Размер ${Math.round(file.length / 1024)} КБ.`);
-  const { all, right, near, wrong } = exam(net, readQuestions('exam')), share = count => `${(count / all * 100).toFixed(1).replace('.', ',')}%`;
-  console.log(`Экзамен: понял ${right} из ${all}, ${share(right)}. Верная тема среди трёх первых: ${share(near)}.`);
-  if (process.argv.includes('--wrong')) for (const { text, topic, said } of wrong) console.log(`  «${text}»: это ${topic}, а сеть решила `
-    + `${said[0].topic} (${Math.round(said[0].share * 100)}%)`);
+  for (const [name, title] of [['exam', 'Экзамен'], ['exam-talk', 'Разговорная речь']]) {
+    const { all, right, near, wrong } = exam(net, readQuestions(name)), share = count => `${(count / all * 100).toFixed(1).replace('.', ',')}%`;
+    console.log(`${title}: понял ${right} из ${all}, ${share(right)}. Верная тема среди трёх первых: ${share(near)}.`);
+    if (process.argv.includes('--wrong')) for (const { text, topic, said } of wrong) console.log(`  «${text}»: это ${topic}, а сеть решила `
+      + `${said[0].topic} (${Math.round(said[0].share * 100)}%)`);
+  }
 }

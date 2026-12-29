@@ -5,7 +5,9 @@
 // Как устроена: слова режем на кусочки по 3–5 букв, у каждого кусочка есть WIDTH чисел. Их среднее показывает смысл вопроса,
 // а последний слой смотрит, на какую тему этот смысл похож больше всего.
 
-export const PIECES = 8192, WIDTH = 24;
+import { FILLERS, plainTalk } from './slang.js';
+
+export const PIECES = 8192, WIDTH = 28;
 
 const SHORT = 3, LONG = 5;
 // вежливые слова тему не меняют
@@ -13,9 +15,9 @@ const POLITE = new Set(['пожалуйста', 'пожалуста', 'плиз'
 
 /** Вопрос по словам. Числа и номера счетов заменяем одним словом: сети важно, что номер есть, а не какой он. */
 export function wordsOf(text) {
-  const words = String(text).toLowerCase().replaceAll('ё', 'е').split(/[^\p{L}\d]+/u).filter(Boolean)
+  const words = plainTalk(text).toLowerCase().replaceAll('ё', 'е').split(/[^\p{L}\d]+/u).filter(Boolean)
     .map(word => (!/\d/.test(word) ? word : /\p{L}/u.test(word) ? 'номер' : 'число'));
-  const main = words.filter(word => !POLITE.has(word));
+  const main = words.filter(word => !POLITE.has(word) && !FILLERS.has(word));
   return main.length ? main : words;
 }
 
@@ -53,11 +55,18 @@ export function forward({ input, output, bias }, cells) {
 }
 
 /** Обученная сеть лежит в weights.js сжатой: каждое число занимает один байт. */
-export function unpack({ topics, input, output, bias, scale }) {
+export function unpack({ topics, input, output, bias, scale, starts = '' }) {
   const bytes = text => Int8Array.from(atob(text), letter => letter.charCodeAt(0) << 24 >> 24);
   const grow = (text, by) => Float32Array.from(bytes(text), value => value * by);
-  return { topics, input: grow(input, scale.input), output: grow(output, scale.output), bias: grow(bias, scale.bias) };
+  return {
+    topics, starts: new Set(starts.split(' ')), input: grow(input, scale.input), output: grow(output, scale.output), bias: grow(bias, scale.bias),
+  };
 }
+
+/** Начало слова. По нему видно, встречалось ли слово на уроках хоть в какой-нибудь форме. */
+export const startOf = word => word.slice(0, 4);
+/** Ни одного знакомого слова: «фывапр». Сеть всё равно назвала бы какую-нибудь тему, поэтому её не спрашиваем. */
+export const isNoise = (text, { starts }) => !wordsOf(text).some(word => starts.has(startOf(word)));
 
 /** На какие темы похож вопрос: [{ topic, share }], самая похожая первой. share от 0 до 1. */
 export function guess(text, net) {
